@@ -10,6 +10,7 @@ import { GenerationPhaseSteps } from "@/components/ai/generation-phase-steps";
 import { MessageReasoning } from "@/components/ai/message-reasoning";
 import { AIMessageMarkdown } from "@/components/ai/ai-message-markdown";
 import { WorkingDots } from "@/components/ai/working-indicator";
+import { useTranslation } from "react-i18next";
 import { UserAvatar } from "@/components/layout/user-avatar";
 import { generationErrorMessage } from "@/lib/generation-error";
 import { isGenerationCostUncertainError } from "@/lib/canvas/canvas-generation-batch";
@@ -194,13 +195,14 @@ export function CreationUserMessage({ item, shotNumber, onEditUserMessage }: { i
     const [previewType, setPreviewType] = useState<"image" | "video">("image");
     const copyText = useCopyText();
     const visiblePrompt = displayCreationPrompt(item.content, item.references || []);
+    const { t } = useTranslation();
     const user = useUserStore((state) => state.user);
     return (
         <article className="creation-user-message">
             <div className="creation-user-message-meta">
                 {shotNumber > 0 ? <span className="creation-shot-badge">镜 {shotNumber}</span> : null}
                 {item.createdAt ? <time dateTime={item.createdAt}>{formatMessageTime(item.createdAt)}</time> : null}
-                <strong>{user?.displayName || "你"}</strong>
+                <strong>{t("create.history.exportMe")}</strong>
                 {user ? (
                     <UserAvatar user={user} className="creation-user-avatar" />
                 ) : (

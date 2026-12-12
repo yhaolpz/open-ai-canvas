@@ -1,28 +1,46 @@
 import { useTranslation } from "react-i18next";
 import { Popover } from "antd";
-import { Info } from "lucide-react";
+import { ArrowUpRight, Info } from "lucide-react";
 
-const links = [["抖音","https://www.douyin.com/user/MS4wLjABAAAApi3ohs8bSI4ythXAd2-OuD8fAqb99vjDrp8rO5FQrz3SG9wvRKYnMCoEARVDOO50"],["B 站","https://space.bilibili.com/259574794/upload/video"],["晨羽智云镜像","https://www.chenyu.cn/api/s/iJuYJ0uv"],["优云智算镜像","https://www.compshare.cn/images/fpyS49wWsqOl?referral_code=Jhdo182mSeiB8uObxJNFIQ"],["仙宫云镜像","https://www.xiangongyun.com/image/detail/cbb85fe8-4cae-47d9-a9de-63706fff2cf3?r=6FSI3J"]] as const;
+const douyinUrl = "https://www.douyin.com/user/MS4wLjABAAAApi3ohs8bSI4ythXAd2-OuD8fAqb99vjDrp8rO5FQrz3SG9wvRKYnMCoEARVDOO50";
+const guideUrl = "https://gx7htjb4xp.feishu.cn/wiki/LrJLwt06SiCkDpklzK5cF1OSnre";
+
+function SidebarLink({ href, label }: { href: string; label: string }) {
+    return (
+        <a href={href} target="_blank" rel="noopener noreferrer" style={{ color: "inherit" }} className="inline-flex items-center gap-0.5 align-bottom font-medium underline-offset-2 hover:underline">
+            {label}
+            <ArrowUpRight size={13} aria-hidden="true" />
+        </a>
+    );
+}
 
 export function StudioAuthor({ collapsed }: { collapsed: boolean }) {
     const { i18n } = useTranslation();
     const zh = i18n.language.startsWith("zh");
-    const title = zh ? "作者 · 程序员 Ahab" : "By Ahab";
+    const title = zh ? "交流与使用说明" : "Community and user guide";
     const content = (
         <div className="max-w-52 space-y-1.5 text-xs leading-5 text-foreground/80">
-            <p className="font-medium text-foreground/90">{title}</p>
-            <p>{zh ? "欢迎加入抖音交流群" : "Join the Douyin community"}</p>
-            <nav aria-label={title} className="flex flex-wrap gap-x-3 gap-y-1">
-                {links.map(([label, url], i) => (
-                    <a key={url} style={{ color: "inherit" }} href={url} rel="noopener noreferrer" target="_blank" className={`hover:underline text-foreground/80 ${i > 1 ? "w-full" : ""}`}>
-                        {zh ? label : ["Douyin", "Bilibili", "Chenyu Cloud image", "CompShare image", "Xiangong Cloud image"][i]} ↗
-                    </a>
-                ))}
+            <nav aria-label={title} className="space-y-1">
+                <div>
+                    {zh ? "欢迎加入" : "Join the "}
+                    <SidebarLink href={douyinUrl} label={zh ? "抖音交流群" : "Douyin community"} />
+                </div>
+                <div>
+                    <SidebarLink href={guideUrl} label={zh ? "使用说明" : "User guide"} />
+                </div>
             </nav>
-            <p className="text-[11px] leading-4 text-red-500 dark:text-red-400">{zh ? "禁止基于此工作流或镜像做二次开发和发布。" : "Derivative development and redistribution of this workflow or image are prohibited."}</p>
+            <div className="text-balance text-[11px] leading-4 text-red-500 dark:text-red-400">
+                {zh ? "禁止基于此创作台做二次开发和发布。" : "Further development and redistribution of this studio are prohibited."}
+            </div>
         </div>
     );
-    return collapsed
-        ? <Popover placement="rightBottom" content={content} trigger={["click", "hover"]}><button type="button" className="grid h-9 w-full place-items-center" aria-label={title}><Info size={16}/></button></Popover>
-        : <div className="mb-2 max-h-[28vh] overflow-auto border-b border-foreground/10 px-3 pb-3">{content}</div>;
+    return collapsed ? (
+        <Popover placement="rightBottom" content={content} trigger={["click", "hover"]}>
+            <button type="button" className="grid h-9 w-full place-items-center" aria-label={title}>
+                <Info size={16} />
+            </button>
+        </Popover>
+    ) : (
+        <div className="mb-2 max-h-[28vh] overflow-auto border-b border-foreground/10 px-3 pb-3">{content}</div>
+    );
 }
