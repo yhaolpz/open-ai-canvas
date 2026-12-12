@@ -4,19 +4,19 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"math"
 	"strconv"
 	"strings"
 )
 
 type studioVideoOptions struct {
+	pictures                                           studioPicturePlan
 	PromptMode, Upscale                                string
 	Flow                                               int
 	Engine, Style, Face, Frames                        string
 	Steps, Transition, PiSteps                         int
 	Speed                                              *float64
 	Seed                                               *uint64
-	MP, Scale                                          float64
+	Scale                                              float64
 	Realism                                            *bool
 	Cinematic, Mystic, Motion, Drive, Tiling, Optimize bool
 }
@@ -43,12 +43,149 @@ func (g studioGraph) action(model any, opts studioVideoOptions) any {
 	}
 	return model
 }
+
+// Picture numbers visible to the user stay in upload order. H3 numbers
+// ordinary references densely, and receives anchors on independent inputs.
+type studioPicturePlan struct {
+	first, last int
+	refs        []int
+}
+
+func planStudioPictures(in canvasGenerationInput, n, flow int, o studioVideoOptions) (studioPicturePlan, error) {
+	p := studioPicturePlan{first: -1, last: -1}
+	if len(in.ReferenceImages) != 0 && len(in.ReferenceImages) != n {
+		return p, errors.New("视频输入图片数量不一致，请重新选择")
+	}
+	roles := make([]string, n)
+	anyRole := false
+	for i, img := range in.ReferenceImages {
+		roles[i] = img.Role
+		anyRole = anyRole || img.Role != ""
+	}
+	// Explicit canvas frame slots predate the per-image chooser.
+	legacy := o.Frames == "guide" && !anyRole
+	if legacy && (n < 1 || n > 2) {
+		return p, errors.New("请指定一张首帧和可选的尾帧")
+	}
+	piDefault := flow == 2 && (o.Engine == "pi" || ((o.Engine == "auto" || o.Engine == "") && n == 1 && len(in.ReferenceVideos)+len(in.ReferenceAudios) == 0))
+	if !anyRole && (legacy || piDefault) && n >= 1 {
+		roles[0] = "first_frame"
+		if n == 2 {
+			roles[1] = "last_frame"
+		}
+	}
+	for i, role := range roles {
+		switch role {
+		case "first_frame":
+			if p.first >= 0 {
+				return p, fmt.Errorf("图 %d 和图 %d 都是首帧，请只保留一张首帧", p.first+1, i+1)
+			}
+			p.first = i
+		case "last_frame":
+			if p.last >= 0 {
+				return p, fmt.Errorf("图 %d 和图 %d 都是尾帧，请只保留一张尾帧", p.last+1, i+1)
+			}
+			p.last = i
+		case "", "reference":
+			p.refs = append(p.refs, i)
+		default:
+			return p, fmt.Errorf("图 %d 的用途无效", i+1)
+		}
+	}
+	if len(p.refs) > 7 {
+		return p, errors.New("普通参考图最多 7 张，首尾帧各 1 张")
+	}
+	return p, nil
+}
+func (p studioPicturePlan) bind(g studioGraph, source, vae string, flow int, images [][]any, pi, hasMedia bool) (string, []string, string, error) {
+	v := g[source].Inputs
+	var tags, notes []string
+	// Ref2VA numbers pictures by the order of the image inputs it encodes.
+	// Keep that order identical to the composer's, including anchor pictures.
+	// AddGuide also constrains the first/last latent, but creates no Picture tag.
+	if hasMedia {
+		for i, im := range images {
+			v[fmt.Sprintf("ref_images.ref_image_%d", i)] = im
+			label := fmt.Sprintf("<Picture %d>", i+1)
+			tags = append(tags, label)
+			if p.first >= 0 || p.last >= 0 {
+				role := "普通参考图"
+				switch i {
+				case p.first:
+					role = "首帧"
+				case p.last:
+					role = "尾帧"
+				}
+				notes = append(notes, fmt.Sprintf("图 %d 是%s %s", i+1, role, label))
+			}
+		}
+	}
+	if p.first < 0 && p.last < 0 {
+		if hasMedia {
+			return "reference", tags, "", nil
+		}
+		return "text", nil, "", nil
+	}
+	mode := "reference"
+	if !hasMedia {
+		mode = "first"
+		if p.first < 0 {
+			mode = "last"
+		} else if p.last >= 0 {
+			mode = "first_last"
+		}
+		if !pi {
+			delete(v, "ref_image_size")
+			delete(v, "audio_vae")
+			g[source] = studioNode{"MiniMaxH3ImageToVideo", v}
+		}
+	}
+	for _, anchor := range []struct {
+		i, frame    int
+		input, name string
+	}{{p.first, 0, "first_frame", "首帧"}, {p.last, -1, "last_frame", "尾帧"}} {
+		if anchor.i < 0 {
+			continue
+		}
+		im := images[anchor.i]
+		if !hasMedia {
+			note := fmt.Sprintf("图 %d 是%s", anchor.i+1, anchor.name)
+			label := fmt.Sprintf("<Picture %d>", len(tags)+1)
+			tags = append(tags, label)
+			notes = append(notes, note+" "+label)
+			if pi {
+				scale := sv{"image": im, "width": v["width"], "height": v["height"], "upscale_method": g["59"].Inputs["upscale_method"], "crop": g["59"].Inputs["crop"]}
+				id := "59"
+				if anchor.frame < 0 {
+					id = "60"
+				}
+				im = g.attach(id, "ImageScale", scale)
+			}
+			v[anchor.input] = im
+			continue
+		}
+		sample, field := "51", "conditioning"
+		switch flow {
+		case 1:
+			sample, field = "26", "positive"
+		case 2:
+			sample = "176"
+		}
+		inputs := g[sample].Inputs
+		if inputs[field] == nil {
+			return "", nil, "", errors.New("当前工作流缺少首尾帧条件输入")
+		}
+		inputs[field] = g.attach("guide"+strconv.Itoa(anchor.i), "MiniMaxH3AddGuide", sv{"positive": inputs[field], "latent": wire(source, 1), "frame_idx": anchor.frame, "vae": wire(vae, 0), "image": im})
+	}
+	return mode, tags, "\n\n本次图片用途已确定，用户描述中的图片编号以此映射为准。" + strings.Join(notes, "。") + "。仅使用实际分配的素材标签。保留画面起止要求，不要输出编号对照表。", nil
+}
+
 func studioVideoGraph(g studioGraph, pika json.RawMessage, key string, in canvasGenerationInput, files []string) (studioGraph, error) {
 	num, _ := strconv.Atoi(strings.TrimPrefix(key, "ahab-video-"))
 	nvideo, naudio := len(in.ReferenceVideos), len(in.ReferenceAudios)
 	n := len(files) - nvideo - naudio
-	if n < 0 || n > 7 || naudio > 3 || nvideo > 3 || in.Mask != nil {
-		return nil, errors.New("视频参考上限为 7 张图片、3 段视频和 3 段音频")
+	if n < 0 || n > 9 || naudio > 3 || nvideo > 3 || in.Mask != nil {
+		return nil, errors.New("视频参考上限为 7 张普通参考图、首帧和尾帧各 1 张、3 段视频和 3 段音频")
 	}
 	var o studioVideoOptions
 	if in.Config.StudioVideo != nil && in.Config.StudioVideo.Flow == num {
@@ -57,9 +194,12 @@ func studioVideoGraph(g studioGraph, pika json.RawMessage, key string, in canvas
 	if o.PromptMode != "" && o.PromptMode != "natural" && o.PromptMode != "h3" {
 		return nil, errors.New("未知提示词输入方式")
 	}
-	if o.Frames == "guide" && num == 2 && o.Engine == "pika" {
-		return nil, errors.New("首尾帧请选择 pi-H3，多参考请选择 Pika")
+	plan, err := planStudioPictures(in, n, num, o)
+	if err != nil {
+		return nil, err
 	}
+	o.pictures = plan
+	hasMedia := len(plan.refs)+nvideo+naudio > 0
 	if o.Speed != nil && (*o.Speed < -10 || *o.Speed > 10) {
 		return nil, errors.New("动作速度应为 -10 至 10")
 	}
@@ -82,12 +222,12 @@ func studioVideoGraph(g studioGraph, pika json.RawMessage, key string, in canvas
 			pi = true
 		case "pika":
 		case "", "auto":
-			pi = o.Frames == "guide" || (n == 1 && nvideo+naudio == 0)
+			pi = plan.first >= 0 && !hasMedia
 		default:
 			return nil, errors.New("未知极速模式")
 		}
 		if pi {
-			if n < 1 || n > 2 || nvideo+naudio != 0 {
+			if plan.first < 0 || hasMedia {
 				return nil, errors.New("pi-H3 请提供首帧和可选尾帧，多参考请选择 Pika")
 			}
 			steps := o.PiSteps
@@ -125,25 +265,6 @@ func studioVideoGraph(g studioGraph, pika json.RawMessage, key string, in canvas
 		return nil, errors.New("视频工作流输入未就绪")
 	}
 	width, height := studioDimensions(v, in)
-	if o.MP != 0 {
-		maxMP := 16.0
-		if num == 3 {
-			maxMP = 1
-		}
-		if num == 4 {
-			maxMP = 1
-		}
-		if o.MP < .1 || o.MP > maxMP {
-			return nil, fmt.Errorf("当前工作流支持 0.1 到 %g MP", maxMP)
-		}
-		var x, y int
-		if _, e := fmt.Sscanf(in.Config.Size, "%d:%d", &x, &y); e != nil || x <= 0 || x > 100 || y <= 0 || y > 100 {
-			x, y = 16, 9
-		}
-		scale := math.Sqrt(o.MP*1024*1024/float64(x*y)) / 32
-		width = int(math.RoundToEven(float64(x)*scale)) * 32
-		height = int(math.RoundToEven(float64(y)*scale)) * 32
-	}
 	for _, node := range g {
 		for _, k := range []string{"seed", "noise_seed"} {
 			if _, ok := node.Inputs[k]; ok {
@@ -153,53 +274,14 @@ func studioVideoGraph(g studioGraph, pika json.RawMessage, key string, in canvas
 	}
 	v["width"], v["height"], v["length"] = width, height, length
 	images := make([][]any, n)
-	tags := []string{}
+
 	var firstAudio any
 	for i := range images {
 		images[i] = g.attach("reference"+strconv.Itoa(i), "LoadImage", sv{"image": files[i]})
 	}
-	mode := "text"
-	if len(files) > 0 {
-		mode = "reference"
-	}
-	frames := pi || o.Frames == "guide"
-	if frames && (n < 1 || n > 2) {
-		return nil, errors.New("首尾帧模式请放入一至两张图片")
-	}
-	if frames {
-		mode = "first"
-		if n == 2 {
-			mode = "first_last"
-		}
-	}
-	for i, link := range images {
-		if pi {
-			scale := g["59"].Inputs
-			scale["width"], scale["height"] = width, height
-			if i == 1 {
-				scale2 := sv{}
-				for k, val := range scale {
-					scale2[k] = val
-				}
-				scale2["image"] = link
-				v["last_frame"] = g.attach("60", "ImageScale", scale2)
-			}
-			continue
-		}
-		if frames {
-			idx := 0
-			if i == 1 {
-				idx = -1
-			}
-			sample, field := g["26"].Inputs, "positive"
-			if num > 2 {
-				sample, field = g["51"].Inputs, "conditioning"
-			}
-			sample[field] = g.attach("guide"+strconv.Itoa(i), "MiniMaxH3AddGuide", sv{"positive": sample[field], "latent": wire(source, 1), "frame_idx": idx, "vae": wire(vid, 0), "image": link})
-			continue
-		}
-		v[fmt.Sprintf("ref_images.ref_image_%d", i)] = link
-		tags = append(tags, fmt.Sprintf("<Picture %d>", i+1))
+	mode, tags, pictureNotes, err := plan.bind(g, source, vid, num, images, pi, hasMedia)
+	if err != nil {
+		return nil, err
 	}
 	for i := 0; i < nvideo; i++ {
 		s := strconv.Itoa(i)
@@ -223,14 +305,25 @@ func studioVideoGraph(g studioGraph, pika json.RawMessage, key string, in canvas
 	}
 	v["prompt"] = in.Prompt
 	if studioConvertH3(in) {
+		system := in.studioSystem
+		if mode == "last" {
+			// The optimizer exposes the base document via text, first or first_last.
+			mode = "text"
+			rule := "L2VA。仅有尾帧。在第一行按官方 L2VA 格式把 <Picture 1> 对齐实际末镜和结束时刻，空一行再写基础三段。"
+			if strings.Contains(system, "{{mode_instruction}}") {
+				system = strings.ReplaceAll(system, "{{mode_instruction}}", rule)
+			} else {
+				pictureNotes += "\n" + rule
+			}
+		}
 		style := "文戏"
 		if o.Style == "action" {
 			style = "武戏"
 		}
 		model := g.attach("qwen", "ShortDramaQwenGGUFLoader", sv{"model_name": "Qwen3.8-27B-Q4_K_M.gguf", "mmproj_name": "Qwen3.8-mmproj-BF16.gguf"})
 		opt := g.attach("optimize", "ShortDramaH3Optimize", sv{"model": model, "natural_prompt": in.Prompt, "style": style, "mode": mode, "duration": float64(length) / 24, "reference_tags": strings.Join(tags, " "), "visual_style": "follow-description", "use_shot_style": false})
-		if in.studioSystem != "" {
-			g["optimize"].Inputs["system_prompt"] = in.studioSystem
+		if system != "" || pictureNotes != "" {
+			g["optimize"].Inputs["system_prompt"] = system + pictureNotes
 		}
 		v["prompt"] = g.attach("h3prompt", "ShortDramaH3Prompt", sv{"h3_prompt": "", "optimized_prompt": opt, "realism": (num == 1 || num == 3) && o.realism(num == 1)})
 	}
@@ -324,12 +417,14 @@ func (g studioGraph) studioFace(o studioVideoOptions, images [][]any, out sv, mo
 			return errors.New("请选择人脸细化或人脸重绘")
 		}
 		refine := sv{"enabled": true, "face_refine_mode": o.Face, "images": out["images"], "model": wire(model, 0), "clip": wire(clip, 0), "vae": wire(vae, 0), "audio": out["audio"], "audio_vae": wire(audioVAE, 0)}
-		for i, im := range images {
-			field := fmt.Sprintf("ref_image_%d", i+1)
-			if o.Frames == "guide" {
-				field = []string{"first_image", "last_image"}[i]
-			}
-			refine[field] = im
+		for j, i := range o.pictures.refs {
+			refine[fmt.Sprintf("ref_image_%d", j+1)] = images[i]
+		}
+		if i := o.pictures.first; i >= 0 && i < len(images) {
+			refine["first_image"] = images[i]
+		}
+		if i := o.pictures.last; i >= 0 && i < len(images) {
+			refine["last_image"] = images[i]
 		}
 		out["images"] = g.attach("36", "AhabH3MultiFaceRefine", refine)
 	}

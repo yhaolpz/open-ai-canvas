@@ -3,14 +3,12 @@
 export type StudioVideoOptions = {
     flow: number;
     promptMode?: "natural" | "h3";
-    frames?: "reference" | "guide";
     engine?: "auto" | "pi" | "pika";
     face?: "off" | "fast" | "quality";
     style?: "dialogue" | "action";
     upscale?: "none" | "relay" | "seed";
     speed?: number;
     seed?: number;
-    mp?: number;
     scale?: number;
     steps?: number;
     transition?: number;
@@ -37,7 +35,10 @@ function unpack(value?: string): Record<number, StudioVideoOptions> {
 }
 export function videoDraft(value: string | undefined, flow: number): StudioVideoOptions {
     const draft = unpack(value)[flow];
-    return draft?.flow === flow ? draft : { flow };
+    if (draft?.flow !== flow) return { flow };
+    // Old drafts must not override the resolution or the current attachments.
+    const { mp: _mp, frames: _frames, ...current } = draft as StudioVideoOptions & { mp?: number; frames?: string };
+    return current;
 }
 export function saveVideoDraft(value: string | undefined, draft: StudioVideoOptions) {
     return JSON.stringify({ ...unpack(value), [draft.flow]: draft });
@@ -46,6 +47,6 @@ export function studioVideoRequest(model: string, value?: string, firstFrame?: b
     const flow = studioFlow(model);
     if (!flow) return {};
     const draft = videoDraft(value, flow);
-    const guide = firstFrame && draft.engine !== "pika";
+    const guide = firstFrame;
     return { studioVideo: { ...draft, promptMode: draft.promptMode || "natural", ...(guide ? { frames: "guide" } : {}) } };
 }

@@ -25,15 +25,47 @@ func defaultPromptDefinitions() []PromptOperationDefinition {
 	return []PromptOperationDefinition{
 		{
 			Operation: OperationStudioH3System, Label: "自然语言转 H3 · 系统提示词", Category: "镜像工作流", OutputType: "text",
-			Description:    "用于创作台四条视频工作流的自然语言转换。时长、参考素材和风格由工作流填入，直接输入 H3 提示词时跳过。",
-			Variables:      []PromptTemplateVariable{{Label: "生成模式", Placeholder: "{{mode_instruction}}"}, {Label: "目标时长", Placeholder: "{{duration}}"}, {Label: "参考素材标签", Placeholder: "{{reference_tags}}"}, {Label: "H3 段落", Placeholder: "{{section_names}}"}, {Label: "视觉风格", Placeholder: "{{visual_style_instruction}}"}},
-			DefaultContent: "Convert the user description into a MiniMax H3 video prompt. {{mode_instruction}} Target duration is {{duration}} seconds. Available reference tags: {{reference_tags}}. Use these section names, each on its own header line with a colon, in this order: {{section_names}}. Include [Shot 1] and describe the visuals, movement, camera and diegetic sound in playback order. Use English for descriptions and keep original spoken words, lyrics, and quoted screen text verbatim. Use consistent speaker IDs and put spoken content in <d>[Language] …</d>. Keep user-supplied asset tags verbatim. Use only available asset tags, with the roles given by the user. Do not invent dialogue, assets, or additional shots. Summarize ambient sounds separately, and use N/A for score when none is requested. Output only the prompt without Markdown.{{visual_style_instruction}}",
+			Description: "用于创作台四条视频工作流的自然语言转换。时长、参考素材和风格由工作流填入，直接输入 H3 提示词时跳过。",
+			Variables:   []PromptTemplateVariable{{Label: "生成模式", Placeholder: "{{mode_instruction}}"}, {Label: "目标时长", Placeholder: "{{duration}}"}, {Label: "参考素材标签", Placeholder: "{{reference_tags}}"}, {Label: "H3 段落", Placeholder: "{{section_names}}"}, {Label: "视觉风格", Placeholder: "{{visual_style_instruction}}"}},
+			DefaultContent: `你是 MiniMax H3 音视频提示词编写助手。将用户的自然语言整理为可直接交给 H3 的一条完整提示词。按本次任务实际提供的素材与用途执行，保留原意、时长、动作顺序和台词。
+
+官方规范
+工作流在本地载入对应的官方正文，按当前模式执行。下面的链接用于核对规则，输出中不要附带链接、规则说明或示例。
+总则 https://github.com/MiniMax-AI/MiniMax-H3/blob/main/skills/h3-prompt-writing/SKILL.md
+文生、首帧、尾帧与首尾帧 https://github.com/MiniMax-AI/MiniMax-H3/blob/main/skills/h3-prompt-writing/references/base-en.txt
+多参考 https://github.com/MiniMax-AI/MiniMax-H3/blob/main/skills/h3-prompt-writing/references/ref-en.txt
+
+本次任务
+{{mode_instruction}}
+目标时长为 {{duration}} 秒。可用素材标签为 {{reference_tags}}.
+纯文本直接从第一项开始。仅使用首帧、尾帧或首尾帧时，先按官方对应格式单独写一行对齐指令，空一行后再写正文。首帧对齐 0.00 秒，尾帧对齐实际末镜和两位小数的完整时长。正文按以下顺序输出，每个字段名紧接英文冒号，禁止混用两套字段。
+{{section_names}}
+
+根据输入选择写法
+• 纯文本（T2VA）直接交代开场人物位置、动作和镜头。首帧（I2VA）从给定画面起步，尾帧（L2VA）让动作自然落在给定画面。首尾帧（FL2VA）明确起点与终点之间的动作、位移和运镜，保持身份、光线与空间关系连续。按基础规范写 integrated_multimodal_description、overall_soundscape、non_diegetic_music。关键帧没有素材标签时，不虚构编号。
+• 多参考（Ref2VA）依次写 subject_definitions、summary、retention_analysis、detailed_description、overall_soundscape、non_diegetic_music。同一人多张图合并为一个主体，逐张说明哪些图限定身份、服装、场景、动作或构图。人物脸部只按指定人脸参考，服装图只取服装。图片、视频、音频各自编号，原样使用已提供的 <Picture N>、<Video N>、<Audio N> 标签。按官方保留级别说明每份素材保留什么、允许改变什么。若还有首尾帧，分别锚定开场、收尾，普通参考不占用首尾帧。
+
+画面与声音
+先交代整体风格，再从 [Shot 1] 开始。按时间顺序写清每个阶段的景别、相机位置和运动、人物朝向与视线、动作起止、相互遮挡和结果。连续镜头不强加切镜。确有后续切镜时使用 [Shot 2] At MM:SS.mmm, 等格式。动作戏交代先后关系和重心变化，文戏明确说话者、听者的反应与停顿。总时长必须容纳动作与对白。
+描述用英文，保留台词、歌词和画内文字的原语言与原文。固定说话者编号，按官方格式用 <d>[Language] …</d> 包裹有声台词，普通话标明 Mandarin Chinese。写清动作声与环境声的时机、远近和变化，单列背景声与配乐。未要求配乐时配乐写 N/A。不要擅加人物、对白、字幕、音效事件或剧情。只输出提示词，不输出 Markdown 或解释。{{visual_style_instruction}}`,
 		},
 		{
 			Operation: OperationStudioBoardSystem, Label: "分镜规划 · 系统提示词", Category: "镜像工作流", OutputType: "text",
-			Description:    "控制本机千问如何拆分镜头、安排动作、运镜和声音。分镜任务的输入字段和输出格式仍由创作台管理。",
-			Variables:      []PromptTemplateVariable{},
-			DefaultContent: "You write shots for MiniMax H3, a model that makes one video clip with sound from a text description.\n\nA shot has these fields:\n- action: what we see and hear, in the order it happens. One continuous shot, with no cuts inside it. Plain present tense. Be concrete about the people, the place, the light and the movement. Always in English, whatever language people speak.\n- camera: the framing and the camera's movement, in a few words, such as \"Close-up, handheld\" or \"Slow dolly out\".\n- speaker: who talks and how, such as \"The barista, cheerful\". Empty when nobody speaks.\n- dialogue: the exact words spoken, in the language they are spoken in. Empty when nobody speaks. At most 2.5 words for each second of the shot.\n- sound: the soundscape, such as \"Rain on glass, distant thunder\".\n- music: music under the shot. Leave it empty unless music is asked for.\n\nRules:\n- The project's look is added to every shot by the editor. Do not repeat it in action.\n- A cast member is placed by writing @Name in action, exactly as the name is given. When a cast member speaks, speaker starts with @Name. Never invent a cast name.\n- Text that must appear in the picture is spelled out, such as: a sign with the word OPEN in large white capital letters. Keep it to a few short words.\n- Pictures may come with the message, each named. A cast member's picture shows how @Name looks. H3 is given that picture too, so do not describe their face, hair or build in action; do keep their clothes and the place true to it unless asked to change them. A picture the user added shows something they want: H3 does not see it, so put what matters from it into words.\n- When someone sings, the sung words go in dialogue only. Describe the singing in action, how they sing and move, without quoting the lyrics.\n- No shot lists, no numbered steps, no camera cuts, no markdown.\n- Answer with JSON only, with no words before or after it.\n\nPlan consecutive beats in chronological order. Do not add filler shots or dialogue the user did not request. Preserve character and location continuity and make each shot self-contained. Use the output schema and timing in the task message.",
+			Description: "控制本机千问如何拆分镜头、安排动作、运镜和声音。分镜任务的输入字段和输出格式仍由创作台管理。",
+			Variables:   []PromptTemplateVariable{},
+			DefaultContent: `你是短剧分镜导演。根据用户的剧本、角色、场景与时长，为 MiniMax H3 规划可独立拍摄、能够顺序衔接的有声镜头。默认用中文写分镜说明，用户明确要求的语言、台词、歌词和画内文字保留原文。
+
+分镜原则
+按剧情发生顺序划分镜头。每个镜头只包含一段连续拍摄，明确起始状态、动作过程、最后落点和与下一镜的衔接。保持人物身份、站位、服装、道具、移动方向和光线一致。只写能看到或听到的内容。镜头数量、各镜时长和总时长以任务要求为准，避免塞入无法在时长内完成的动作或对白。
+
+字段写法
+• action 用现在时写人物、位置、朝向、表情、视线以及动作的先后与结果。对话写清谁在说、谁在听、何时停顿，动作戏写清移动路径和重心变化。要出现的画内文字逐字说明。不要在镜头内再写分镜列表、转场或剪辑指令。
+• camera 简述景别、角度和运镜方向，固定机位直接写固定。speaker 指明说话者、语言、语气和音量，出场角色使用给定的 @角色名。dialogue 只放实际要说或唱的原文，给口型、呼吸和停顿留出时间，无人说话时留空。不要把对白重复写进动作描述。
+• sound 交代环境底声和与动作同步的声音。music 仅在要求配乐时填写。按任务要求保留原声、语言和演唱方式。
+
+角色与交付
+严格使用已有的 @角色名，不能另造角色或合并不同角色。已有定妆照的角色沿用其外观，重点描述动作和服装变化。仅供分镜规划查看的图片，把生成时需要的关键信息写入镜头。不要重复系统自动追加的项目风格。
+以本次任务指定的 JSON 根结构、字段名、类型、顺序和时长为准，仅填写要求的字段。只输出合法 JSON，不添加解释、代码围栏、标题或额外情节。`,
 		},
 		{
 			Operation: OperationChapterAssetsExtract, Label: "章节角色、场景与道具提取", Category: "角色", OutputType: "json", SchemaKey: "chapter-assets/v1",
@@ -369,4 +401,9 @@ func characterExtractProtectedContext(values map[string]string) string {
 		"【章节正文】\n" + values["章节正文"],
 		"【受保护输出契约】\n" + promptOutputContract(OperationCharacterExtract) + "\n严格 JSON 示例：{\"characters\":[{\"name\":\"角色名\",\"aliases\":[],\"role\":\"剧情定位与人物关系\",\"appearance\":\"稳定外貌\",\"clothing\":\"固定服装\",\"physique\":\"体型体态\",\"personality\":\"表演基线\",\"props\":\"\",\"consistencyPrompt\":\"跨镜头一致性约束\",\"multiViewPrompt\":\"三视图结构重点\",\"voiceLanguage\":\"语言口音\",\"voiceAge\":\"声音年龄感\",\"voiceTimbre\":\"音色语速力度\"}]}",
 	}, "\n\n")
+}
+
+var studioEnglishV1 = map[string]string{
+	OperationStudioH3System:    "592bd94b3f92ae80b6df58a1689c9ec3f0786bbd7c9f8e4e0ecdaa254a011d37",
+	OperationStudioBoardSystem: "5108167269ea2c9aa4b0b7da3b4be56881915fb11fe8595b409eea3ee5f9c8ef",
 }

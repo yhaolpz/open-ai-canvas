@@ -21,7 +21,6 @@ function VideoDialog({ flow, value, onChange, canvas }: Props & { flow: number }
     const patch = (v: Partial<StudioVideoOptions>) => set((old) => ({ ...old, ...v }));
     const steps = d.steps ?? (flow === 1 ? (d.style === "action" ? 12 : 10) : flow === 3 ? 20 : 12);
     const detailed = flow === 1 || flow === 3;
-    const maxMp = flow >= 3 ? 1 : 16;
     const row = (label: string, control: ReactNode, tip?: string) => (
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2">
             <div className="min-w-0">
@@ -129,7 +128,7 @@ function VideoDialog({ flow, value, onChange, canvas }: Props & { flow: number }
                                     ["pika", "Pika"],
                                 ],
                                 (v) => patch({ engine: v as StudioVideoOptions["engine"] }),
-                                l("自动模式下单张图用 pi-H3，纯文本或多参考用 Pika。", "Auto uses pi-H3 for one frame and Pika for text or multiple references."),
+                                l("自动模式下，单张未指定用途的图片、首帧或首尾帧用 pi-H3，文本和多参考用 Pika。", "Auto uses pi-H3 for a single unassigned image or keyframes, and Pika for text or references."),
                             )}
                             {d.engine !== "pika" &&
                                 choice(
@@ -143,18 +142,7 @@ function VideoDialog({ flow, value, onChange, canvas }: Props & { flow: number }
                                     l("pi-H3 需要首帧，可再添加一张尾帧。", "Provide a first frame and an optional last frame."),
                                 )}
                         </>
-                    ) : (
-                        choice(
-                            l("图片用途", "Image input"),
-                            d.frames ?? "reference",
-                            [
-                                ["reference", l("参考图", "References")],
-                                ["guide", l("首尾帧", "Keyframes")],
-                            ],
-                            (v) => patch({ frames: v as StudioVideoOptions["frames"] }),
-                            d.frames === "guide" ? l("第一张作为首帧，第二张作为尾帧。", "First image starts the clip, second image ends it.") : undefined,
-                        )
-                    )}
+                    ) : null}
                     {flow !== 4 &&
                         choice(
                             l("镜头类型", "Shot type"),
@@ -177,13 +165,6 @@ function VideoDialog({ flow, value, onChange, canvas }: Props & { flow: number }
                                     {toggle(l("高分辨率分块", "High-resolution tiling"), !!d.tiling, (v) => patch({ tiling: v }))}
                                 </>
                             )}
-                            {toggle(
-                                l("自定义百万像素", "Custom megapixels"),
-                                !!d.mp,
-                                (v) => patch({ mp: v ? [0, 0.63, 0.63, 1, 0.2][flow] : undefined }),
-                                d.mp ? l("将覆盖外面的清晰度选项，画幅保持不变。", "Overrides resolution, keeping the aspect ratio.") : l("跟随外面的画幅与清晰度。", "Uses the selected ratio and resolution."),
-                            )}
-                            {d.mp ? number(l("百万像素（MP）", "Megapixels (MP)"), d.mp, 0.1, maxMp, (v) => patch({ mp: v }), 0.01) : null}
                             {flow === 3 &&
                                 choice(
                                     l("成片放大", "Upscaling"),

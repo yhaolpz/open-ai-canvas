@@ -2,6 +2,7 @@ package prompts
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -92,6 +93,20 @@ func (s *Service) EnsureDefaultPromptTemplates() error {
 			return err
 		}
 		if count > 0 {
+			// Upgrade only untouched, bundled v1 prompts. Never overwrite user edits.
+			if fingerprint, ok := studioEnglishV1[definition.Operation]; ok {
+				active, err := s.repo.ActivePromptTemplate(definition.Operation)
+				if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
+					return err
+				}
+				if err == nil && active != nil && active.Version == 1 && active.CreatedBy == "" && fmt.Sprintf("%x", sha256.Sum256([]byte(active.Content))) == fingerprint {
+					active.Content = definition.DefaultContent
+					active.UpdatedAt = time.Now()
+					if err := s.repo.SavePromptTemplate(active); err != nil {
+						return err
+					}
+				}
+			}
 			if definition.Operation == OperationStoryboardVideo {
 				active, activeErr := s.repo.ActivePromptTemplate(definition.Operation)
 				if activeErr == nil && active.CreatedBy == "" && strings.HasPrefix(active.Content, legacyStoryboardVideoPromptPreamble) {

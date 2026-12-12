@@ -35,7 +35,7 @@ export const enUS: DeepStringRecord<typeof zhCN> = {
         startFailed: "Couldn't start. Please try again.",
         region: "Canvas Agent mode",
         title: "More than answers: put your ideas on the canvas",
-        description: "Work with the same Agent used on the canvas, with your assets, skills and creative context. Generation and edits still go through the usual approvals and quota checks.",
+        description: "The production assistant can use the current conversation, assets and skills to plan shots, write prompts and edit the canvas.",
         retryEnter: "Retry sync and enter",
         newCanvas: "New canvas with the Agent",
         continueExisting: "Continue in an existing canvas",
@@ -92,7 +92,7 @@ export const enUS: DeepStringRecord<typeof zhCN> = {
         retrying: "Retrying…",
         nodeCount: "{{count}} nodes",
         empty: "No canvases yet. Drop your first idea here.",
-        loginHint: "Sign in to see your recent canvases here.",
+        loginHint: "Recently opened canvases will appear here.",
     },
     references: {
         targetMissing: "The reference to replace doesn't exist",

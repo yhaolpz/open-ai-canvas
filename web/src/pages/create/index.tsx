@@ -1,3 +1,4 @@
+import { studioPictures } from "@/lib/studio-pictures";
 import { workspacePath, workspaceTeamId } from "@/lib/workspace-routes";
 import { captureSkillLibraryAccess, hasSkillLibraryAccess, isSkillLibraryAccessCurrent, useSkillLibraryAccess } from "@/lib/skill-access";
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -56,6 +57,7 @@ import {
     replaceCreationAttachmentReference,
     selectedCreationReferences,
     type CreationReference,
+    displayCreationPrompt,
 } from "./creation-references";
 import {
     creationAttachmentFromAudio,
@@ -1106,7 +1108,21 @@ export default function CreatePage() {
         const settings = { ratio, seconds, quality, videoQuality, count, ...(mode === "video" && studioVideo ? { studioVideo } : {}) };
         const references = selectedCreationReferences(text, mentionReferences);
         // 后端对图片和视频使用不同的参考字段；这里先拆分，避免媒体类型在写入任务时被误判。
-        const { referenceImages, referenceVideos, referenceAudios } = splitCreationAttachments(attachments);
+        const { referenceImages: images, referenceVideos, referenceAudios } = splitCreationAttachments(attachments);
+        const referenceImages = mode === "video"
+            ? studioPictures(images, displayCreationPrompt(text, mentionReferences), selectedModel, studioVideo, !!(referenceVideos.length || referenceAudios.length))
+            : images;
+        if (mode === "video" && referenceImages !== images) {
+            const countRole = (role: string) => referenceImages.filter(item => item.role === role).length;
+            if (countRole("first_frame") > 1 || countRole("last_frame") > 1) {
+                toast.error("首帧和尾帧各只能选一张，请检查图片用途。");
+                return;
+            }
+            if (countRole("reference") > 7) {
+                toast.error("普通参考图最多 7 张，首帧和尾帧各 1 张。");
+                return;
+            }
+        }
         const videoOperation = inferVideoOperation({
             textCount: text ? 1 : 0,
             imageCount: referenceImages.length,

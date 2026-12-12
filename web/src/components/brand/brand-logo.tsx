@@ -1,7 +1,7 @@
 import { useState, type CSSProperties, type ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
-import { appearanceLogoURL, DEFAULT_PUBLIC_APPEARANCE, useAppearanceStore } from "@/stores/use-appearance-store";
+import { appearanceLogoURL, useAppearanceStore } from "@/stores/use-appearance-store";
 import type { ThemeName } from "@/stores/use-theme-store";
 import { useActiveTheme } from "@/stores/canvas/use-canvas-theme-store";
 
@@ -13,7 +13,7 @@ type BrandLogoProps = {
 };
 
 export function StudioMark({ wordmark = false }: { wordmark?: boolean }) {
-    return <img src={wordmark ? "/ahab-wordmark.png" : DEFAULT_PUBLIC_APPEARANCE.logoUrl} className="block size-full object-contain" alt="" aria-hidden="true" draggable={false} />;
+    return <span aria-hidden="true" className="ahab-signature">{wordmark ? "Ahab" : "A"}</span>;
 }
 
 export function BrandLogo({ className, fallback, alt = "", theme = "auto" }: BrandLogoProps) {

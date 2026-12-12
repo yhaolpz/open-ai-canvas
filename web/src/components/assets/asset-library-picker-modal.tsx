@@ -13,7 +13,7 @@ import { AssetLibraryCard } from "@/components/assets/asset-library-card";
 import { CachedResourceImage } from "@/components/cached-resource-image";
 import { PaginationBar } from "@/components/layout/workspace-page";
 import { cn } from "@/lib/utils";
-import { assetCategoryLabel } from "@/lib/asset-category";
+import { ARK_ASSET_CATEGORY, assetCategoryLabel } from "@/lib/asset-category";
 import { translate } from "@/i18n";
 import type { ExternalAssetPickerReference } from "@/lib/plugins/plugin-types";
 import { flushAssetStorePersistence, useAssetStore, type Asset } from "@/stores/use-asset-store";
@@ -386,12 +386,14 @@ export function AssetLibraryPickerModal({
     const sourceFolders = source === "plugin" ? folders : [];
     const showCategories = source === "local" || !sourceFolders.length;
     const normalCategories = useMemo(
-        () =>
-            useRemoteItems
+        () => {
+            const categories = useRemoteItems
                 ? Object.keys(categoryLabels).filter((value) => value !== "archived" && !value.startsWith("external:"))
                 : source === "official"
                   ? ["all", ...Object.keys(officialQuery.data?.categoryCounts || {})]
-                  : ["all", ...Array.from(new Set(activeSourceItems.map((item) => item.category || "other"))).filter((value) => value !== "all")],
+                  : ["all", ...Array.from(new Set(activeSourceItems.map((item) => item.category || "other"))).filter((value) => value !== "all")];
+            return categories.filter(value => value !== ARK_ASSET_CATEGORY);
+        },
         [activeSourceItems, categoryLabels, officialQuery.data, source, useRemoteItems],
     );
     const archivedCount = archivedItems.length;
@@ -676,7 +678,7 @@ export function AssetLibraryPickerModal({
                 <div className="asset-picker-body">
                     <nav className="asset-picker-categories" aria-label={t("library.picker.categories")}>
                         {!projectId && !workspaceTeamId ? (
-                            <div className="asset-picker-source-tabs" role="tablist" aria-label="素材来源">
+                            <div className="asset-picker-source-tabs" role="tablist" aria-label="资产来源">
                                 <button type="button" role="tab" aria-selected={source === "local"} className={cn("asset-picker-source-tab", source === "local" && "is-active")} onClick={() => selectSource("local")}>
                                     <HardDrive aria-hidden="true" />
                                     <span>{t("library.picker.sourceLocal")}</span>
@@ -985,7 +987,7 @@ function projectImageToPickerItem(asset: ProjectAsset): AssetLibraryPickerItem {
         kindLabel: translate("library.picker.kind.image"),
         mediaKind: "image",
         imageStorageKey: asset.storageKey,
-        disabledReason: asset.status === "archived" ? "此素材已归档，请先在素材库恢复" : asset.mediaType !== "image" || !asset.storageKey ? "此素材没有可引用的图片" : undefined,
+        disabledReason: asset.status === "archived" ? "此资产已归档，请先在资产库恢复" : asset.mediaType !== "image" || !asset.storageKey ? "此素材没有可引用的图片" : undefined,
     };
 }
 

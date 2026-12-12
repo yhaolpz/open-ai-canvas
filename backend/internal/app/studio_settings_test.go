@@ -64,7 +64,7 @@ func TestStudioPromptRouting(t *testing.T) {
 		t.Fatal("double conversion")
 	}
 	b.Metadata = sv{"studioOperation": "storyboard"}
-	if got := test(b, user.ID); !strings.Contains(got, "You write shots") {
+	if got := test(b, user.ID); !strings.Contains(got, "你是短剧分镜导演") {
 		t.Fatal("canvas board missing system")
 	}
 	b.Metadata = nil
@@ -81,7 +81,7 @@ func TestStudioFlowOptions(t *testing.T) {
 	for _, num := range []int{1, 2, 3, 4} {
 		key := fmt.Sprintf("ahab-video-%d", num)
 		real := false
-		o := studioVideoOptions{Flow: num, Steps: 14, Style: "action", Face: "quality", MP: .5, Realism: &real, Engine: "pika", Motion: true, Cinematic: true, Mystic: true, Upscale: "seed", Tiling: true, Scale: .5, Transition: 5}
+		o := studioVideoOptions{Flow: num, Steps: 14, Style: "action", Face: "quality", Realism: &real, Engine: "pika", Motion: true, Cinematic: true, Mystic: true, Upscale: "seed", Tiling: true, Scale: .5, Transition: 5}
 		in := canvasGenerationInput{Mode: "video", Config: providerConfig{Model: key, VideoSeconds: "5", StudioVideo: &o}, Prompt: "镜头右移"}
 		g, err := studioBuild(studioFlows()[key], key, in, nil)
 		if err != nil {
@@ -115,6 +115,68 @@ func TestStudioFlowOptions(t *testing.T) {
 			if g["50"].Inputs["steps"] != 14 || g["36"].Inputs != nil {
 				t.Fatal(key)
 			}
+		}
+	}
+}
+
+func TestStudioPictureInputs(t *testing.T) {
+	for _, flow := range []int{1, 2, 3, 4} {
+		key := fmt.Sprintf("ahab-video-%d", flow)
+		opts := studioVideoOptions{Flow: flow, Face: "quality", PromptMode: "natural"}
+		in := canvasGenerationInput{Mode: "video", Prompt: "图一开场，图二参考服装，图三收尾", studioSystem: "{{mode_instruction}}", Config: providerConfig{Model: key, Size: "9:16", VQuality: "480p", VideoSeconds: "5", StudioVideo: &opts}, ReferenceImages: []providerMedia{{Role: "first_frame"}, {Role: "reference"}, {Role: "last_frame"}}}
+		g, err := studioBuild(studioFlows()[key], key, in, []string{"a.png", "b.png", "c.png"})
+		if err != nil {
+			t.Fatal(key, err)
+		}
+		source := []string{"", "20", "172", "72", "72"}[flow]
+		v := g[source].Inputs
+		opt := g["optimize"].Inputs
+		if v["width"] != 480 || v["height"] != 864 || v["length"] != 124 || opt["mode"] != "reference" || opt["reference_tags"] != "<Picture 1> <Picture 2> <Picture 3>" || v["ref_images.ref_image_3"] != nil {
+			t.Fatal(key, v, opt)
+		}
+		for i, role := range []string{"首帧", "普通参考图", "尾帧"} {
+			port := fmt.Sprintf("ref_images.ref_image_%d", i)
+			note := fmt.Sprintf("图 %d 是%s <Picture %d>", i+1, role, i+1)
+			if fmt.Sprint(v[port]) != fmt.Sprintf("[reference%d 0]", i) || !strings.Contains(fmt.Sprint(opt["system_prompt"]), note) {
+				t.Fatal(key, role, v[port], opt)
+			}
+		}
+		for _, i := range []int{0, 2} {
+			guide := g[fmt.Sprintf("guide%d", i)].Inputs
+			if guide["frame_idx"] != -i/2 || fmt.Sprint(guide["image"]) != fmt.Sprintf("[reference%d 0]", i) {
+				t.Fatal(key, guide)
+			}
+		}
+		if flow == 1 || flow == 3 {
+			face := g["36"].Inputs
+			if fmt.Sprint(face["first_image"], face["ref_image_1"], face["last_image"]) != "[reference0 0] [reference1 0] [reference2 0]" {
+				t.Fatal(key, face)
+			}
+		}
+		in.ReferenceImages = []providerMedia{{Role: "last_frame"}, {Role: "first_frame"}}
+		g, err = studioBuild(studioFlows()[key], key, in, []string{"z.png", "a.png"})
+		if err != nil {
+			t.Fatal(key, err)
+		}
+		if flow == 2 {
+			source = "48"
+		}
+		v = g[source].Inputs
+		first, last := v["first_frame"], v["last_frame"]
+		if flow == 2 {
+			first, last = g["59"].Inputs["image"], g["60"].Inputs["image"]
+		}
+		if g["optimize"].Inputs["mode"] != "first_last" || fmt.Sprint(first) != "[reference1 0]" || fmt.Sprint(last) != "[reference0 0]" {
+			t.Fatal(key, "start/end order", v)
+		}
+		in.ReferenceImages[0].Role = "first_frame"
+		if _, err = studioBuild(studioFlows()[key], key, in, []string{"a.png", "b.png"}); err == nil {
+			t.Fatal(key, "duplicate first frame accepted")
+		}
+		in.ReferenceImages = []providerMedia{{Role: "last_frame"}}
+		g, err = studioBuild(studioFlows()[key], key, in, []string{"z.png"})
+		if err != nil || !strings.Contains(fmt.Sprint(g["optimize"].Inputs["system_prompt"]), "L2VA") {
+			t.Fatal(key, "missing L2VA", err)
 		}
 	}
 }

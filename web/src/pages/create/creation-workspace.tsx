@@ -37,9 +37,11 @@ import { modelOptionName, resolveModelChannel, type AiConfig } from "@/stores/us
 import { useUserStore } from "@/stores/use-user-store";
 import { useGenerationBatchLimit, batchQuoteTotal } from "@/lib/generation-batch-limit";
 import type { PromptOptimizerProvider } from "@/lib/plugins/plugin-types";
-import { type CreationReference } from "./creation-references";
+import { displayCreationPrompt, type CreationReference } from "./creation-references";
+import { studioFlow } from "@/lib/studio-video";
+import { studioPictures } from "@/lib/studio-pictures";
 import { hasCreationReferenceDrop, readCreationReferenceDrop, type CreationReferenceDrop } from "./creation-reference-drop";
-import { creationAttachmentKind, type CreationAttachment, type CreationMode } from "./creation-assets";
+import { creationAttachmentKind, splitCreationAttachments, type CreationAttachment, type CreationMode } from "./creation-assets";
 import { countOptions, modeLabels, qualityOptions, resolutionOptions, type CreationShotRailEntry } from "./creation-types";
 import { creationMessageNeedsResultSync } from "./creation-conversations";
 import "./creation-product.css";
@@ -52,7 +54,7 @@ export { CreationEmptyBanner, CreationEmptySuggest, CreationFeaturedWorks } from
 
 const CanvasPromptOptimizerDrawer = lazy(() => import("@/components/canvas/canvas-prompt-optimizer-drawer").then((module) => ({ default: module.CanvasPromptOptimizerDrawer })));
 
-export const creationAssetCategoryLabels: Record<string, string> = { all: "全部素材", ...ASSET_CATEGORY_LABELS };
+export const creationAssetCategoryLabels: Record<string, string> = { all: "全部资产", ...ASSET_CATEGORY_LABELS };
 
 export function CreationWorkspaceToolbar({
     shots,
@@ -504,11 +506,11 @@ export function CreationComposer(props: ComposerProps) {
                                     <div className="creation-reference-panel-actions">
                                         {props.attachments.length ? (
                                             <button type="button" onClick={props.onClearAttachments} disabled={interactionBusy}>
-                                                清空全部素材
+                                                清空全部资产
                                             </button>
                                         ) : null}
-                                        <Tooltip title="收起素材面板">
-                                            <button type="button" className="creation-reference-panel-collapse" onClick={() => setReferencePanelExpanded(false)} aria-label="收起素材面板">
+                                        <Tooltip title="收起资产面板">
+                                            <button type="button" className="creation-reference-panel-collapse" onClick={() => setReferencePanelExpanded(false)} aria-label="收起资产面板">
                                                 <Minimize2 aria-hidden="true" />
                                             </button>
                                         </Tooltip>
@@ -594,6 +596,16 @@ export function CreationComposer(props: ComposerProps) {
                     ) : null}
                 </div>
             </div>
+            {props.mode === "video" && studioFlow(props.model) && props.attachments.length ? (
+                <StudioPictureRoles
+                    attachments={props.attachments}
+                    prompt={displayCreationPrompt(props.prompt, props.references)}
+                    model={props.model}
+                    draft={props.config.studioVideo}
+                    disabled={interactionBusy}
+                    onChange={props.onReorderAttachments}
+                />
+            ) : null}
             <footer className="creation-chat-dock">
                 <div className="creation-chat-controls">
                     {props.variant === "thread" && !workspaceTeamId ? <ModePicker mode={props.mode} onModeChange={props.onModeChange} /> : null}
@@ -1081,4 +1093,54 @@ function ratioPreviewStyle(value: string) {
     // 画幅容器的可用空间是 14×10；同时计算宽高，避免 CSS 的 max-width/max-height 把宽银幕比例压扁。
     const scale = Math.min(14 / width, 10 / height);
     return { width: Math.max(4, Math.round(width * scale)), height: Math.max(4, Math.round(height * scale)) };
+}
+
+function StudioPictureRoles({ attachments, prompt, model, draft, disabled, onChange }: {
+    attachments: CreationAttachment[];
+    prompt: string;
+    model: string;
+    draft?: string;
+    disabled: boolean;
+    onChange: (items: CreationAttachment[]) => void;
+}) {
+    const { i18n } = useTranslation();
+    const en = i18n.language.startsWith("en");
+    const { referenceImages: pictures, referenceVideos, referenceAudios } = splitCreationAttachments(attachments);
+    if (!pictures.length) return null;
+    const resolved = studioPictures(pictures, prompt, model, draft, !!(referenceVideos.length || referenceAudios.length));
+    const labels = en ? { reference: "Reference", first_frame: "First frame", last_frame: "Last frame" } : { reference: "参考图", first_frame: "首帧", last_frame: "尾帧" };
+    const duplicates = resolved.some((image, index) => image.role && image.role !== "reference" && resolved.findIndex(p => p.role === image.role) !== index);
+    return (
+        <div className="studio-picture-roles">
+            <div className="studio-picture-list">
+                {pictures.map((picture, index) => {
+                    const name = (en ? "Image " : "图 ") + (index + 1);
+                    const effective = resolved[index]?.role || "reference";
+                    return (
+                        <label key={picture.id} data-frame={effective !== "reference"}>
+                            <img src={picture.previewUrl || picture.dataUrl || picture.url} alt="" />
+                            <span>{name}</span>
+                            <select
+                                aria-label={name + (en ? " role" : " 用途")}
+                                disabled={disabled}
+                                value={picture.role || ""}
+                                onChange={e => {
+                                    const role = (e.target.value || undefined) as typeof picture.role;
+                                    onChange(attachments.map(item => item.id === picture.id ? { ...picture, role } : item));
+                                }}
+                            >
+                                <option value="">{en ? "Auto" : "自动"}{picture.role ? "" : " · " + labels[effective]}</option>
+                                {Object.entries(labels).map(([value, text]) => <option key={value} value={value}>{text}</option>)}
+                            </select>
+                        </label>
+                    );
+                })}
+            </div>
+            {duplicates ? (
+                <span role="alert">{en ? "Choose at most one first frame and one last frame." : "首帧和尾帧各只能选一张，请检查图片用途。"}</span>
+            ) : (
+                <span>{en ? "Describe the roles, e.g. “Image 1 as first frame”, or set them here." : "可直接写「图 1 做首帧，图 2 只参考服装」，也可以在这里指定。"}</span>
+            )}
+        </div>
+    );
 }

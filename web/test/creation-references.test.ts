@@ -98,7 +98,17 @@ describe("creation references", () => {
         expect(creationMediaAspectRatio("auto", "image")).toBe("1 / 1");
     });
 
-    test("替换图片时保留目标位置且提示词无需修改", () => {
+    test("更换图片时沿用手动指定的用途，自动识别不写入原图", () => {
+  const replacement = imageAttachment("replacement");
+  const first = { ...imageAttachment("old"), role: "first_frame" as const };
+  const result = replaceCreationAttachmentReference("", [first], "old", replacement);
+  expect(result.attachments[0]).toMatchObject({ id: "replacement", role: "first_frame" });
+  expect(replacement).not.toHaveProperty("role");
+  const auto = replaceCreationAttachmentReference("", [imageAttachment("auto")], "auto", replacement);
+  expect(auto.attachments[0]).not.toHaveProperty("role");
+});
+
+test("替换图片时保留目标位置且提示词无需修改", () => {
         const attachments = [imageAttachment("first"), imageAttachment("second"), imageAttachment("third")];
         const references = buildCreationMentionReferences([], attachments);
         const oldToken = canvasResourceMentionToken(references[1]);

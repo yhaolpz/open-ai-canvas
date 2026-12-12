@@ -100,7 +100,7 @@ function WorkspaceSwitcher({ collapsed, onNavigate, onExpand, onCollapse }: { co
             ) : (
                 <Link to="/" onClick={onNavigate} className="app-workspace-sidebar-brand-button group" aria-label={t("shell.brandHome", { brand: appearance.brandName })}>
                     {mark}
-                    {!collapsed ? <span className="app-workspace-brand-wordmark truncate">{appearance.brandName}</span> : null}
+                    {!collapsed ? <span className="app-workspace-brand-wordmark truncate">{appearance.brandName}<span className="ahab-beta">（Beta）</span></span> : null}
                 </Link>
             )}
             <button

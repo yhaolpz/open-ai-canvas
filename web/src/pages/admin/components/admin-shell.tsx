@@ -107,16 +107,23 @@ function AdminShellLayout({ children }: { children?: ReactNode }) {
     const { pathname, search } = useLocation();
     const { visibleSections, activeSection } = usePersonalSettingsSections(pathname === "/settings" ? new URLSearchParams(search).get("section") : null);
     const currentPath = pathname === "/settings" ? `/settings?section=${activeSection}` : pathname;
+    const personalItems = visibleSections.map(({ key, icon: Icon }) => {
+        const label = t(`settings.sections.${key}.label`);
+        return { path: `/settings?section=${key}`, label, shortLabel: label.slice(0, 2), keywords: t(`settings.sections.${key}.description`), icon: <Icon className="size-4" /> };
+    });
+    const systemGroups = actor?.role === "admin" ? adminNavigation : actor ? [] : previewNavigation;
+    const performancePath = "/admin/settings/system-performance";
+    const diagnosis = personalItems.find(item => item.path === "/settings?section=diagnostics");
+    const hasMonitoring = systemGroups.some(group => group.items.some(item => item.path === performancePath));
     const personalGroup: AdminNavigationGroup = {
         key: "personal",
         label: t("studio.personalSettings"),
-        items: visibleSections.map(({ key, icon: Icon }) => {
-            const label = t(`settings.sections.${key}.label`);
-            return { path: `/settings?section=${key}`, label, shortLabel: label.slice(0, 2), keywords: t(`settings.sections.${key}.description`), icon: <Icon className="size-4" /> };
-        }),
+        items: personalItems.filter(item => !hasMonitoring || item !== diagnosis),
     };
-    const systemGroups = actor?.role === "admin" ? adminNavigation : actor ? [] : previewNavigation;
-    const navigationGroups = [personalGroup, ...systemGroups];
+    const navigationGroups = [personalGroup, ...systemGroups.map(group => ({
+        ...group,
+        items: group.items.flatMap(item => item.path === performancePath && diagnosis ? [item, diagnosis] : [item]),
+    }))];
     const searchEntries = navigationGroups.flatMap((group) => group.items.map((item) => ({ path: item.path, label: item.label, group: group.label, keywords: item.keywords })));
     const appearance = useAppearanceStore((state) => state.appearance);
     const [collapsed, setCollapsed] = useState(readWorkspaceSidebarCollapsed);
@@ -150,7 +157,7 @@ function AdminShellLayout({ children }: { children?: ReactNode }) {
                                     logoClassName="size-5 object-contain"
                                     fallback={<StudioMark wordmark={wordmark} />}
                                 />
-                                {!collapsed ? <span className="admin-sidebar-brand-title">{appearance.brandName}</span> : null}
+                                {!collapsed ? <span className="admin-sidebar-brand-title">{appearance.brandName}<span className="ahab-beta">（Beta）</span></span> : null}
                             </div>
                         </div>
                         <AdminNavigation collapsed={collapsed} groups={navigationGroups} currentPath={currentPath} />

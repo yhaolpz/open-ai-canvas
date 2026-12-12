@@ -10,7 +10,7 @@ import { useAssetStore, type Asset } from "@/stores/use-asset-store";
 
 import { CAST_KIND_LABEL } from "../drama-shared";
 
-const CATEGORY_LABELS: Record<string, string> = { all: "全部素材", ...ASSET_CATEGORY_LABELS };
+const CATEGORY_LABELS: Record<string, string> = { all: "全部资产", ...ASSET_CATEGORY_LABELS };
 
 /** 素材里能当设定参考图的：图片；角色设定还可以用角色卡的当前形象。 */
 function pickableReason(asset: Asset, character: boolean) {

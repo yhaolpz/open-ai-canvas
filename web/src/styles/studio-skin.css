@@ -70,9 +70,29 @@
 
 :root .app-user-workspace .app-workspace-sidebar .app-workspace-brand-mark.is-wordmark,
 [data-admin-root] .admin-sidebar-brand-mark.is-wordmark {
-    width: 58px;
+    width: 46px;
     height: 28px;
-    flex-basis: 58px;
+    flex-basis: 46px;
+    border: none;
+    background: transparent;
+    box-shadow: none;
+}
+
+.ahab-signature {
+    color: #087568;
+    font: 800 21px/1 system-ui, sans-serif;
+    letter-spacing: -0.055em;
+}
+
+:root.dark .ahab-signature {
+    color: #56debf;
+}
+
+.ahab-beta {
+    font-size: 11px;
+    font-weight: 550;
+    letter-spacing: normal;
+    opacity: 0.8;
 }
 
 :root[data-skin="classic"] .app-workspace-sidebar .app-workspace-brand-wordmark {
@@ -191,3 +211,36 @@
     background: var(--studio-selected);
     color: var(--studio-accent);
 }
+
+.studio-picture-roles {
+    padding: 0 16px 8px;
+    color: var(--creation-muted, inherit);
+    font-size: 12px;
+    line-height: 1.5;
+}
+.studio-picture-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 5px;
+    max-height: 122px;
+    overflow-y: auto;
+}
+.studio-picture-list label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    border: 1px solid var(--creation-border);
+    border-radius: 9px;
+    padding: 3px 6px 3px 3px;
+    color: var(--creation-text, inherit);
+    background: var(--creation-surface);
+}
+.studio-picture-list label[data-frame="true"] {
+    border-color: color-mix(in srgb, #0baf99 64%, var(--creation-border));
+    background: color-mix(in srgb, #0baf99 7%, var(--creation-surface));
+}
+.studio-picture-list img { width: 26px; height: 26px; border-radius: 6px; object-fit: cover; }
+.studio-picture-list select { background: transparent; color: inherit; cursor: pointer; font: inherit; padding: 2px; }
+.studio-picture-list option { background: var(--creation-surface); }
+.studio-picture-roles [role="alert"] { color: var(--color-error, #d75b4c); }

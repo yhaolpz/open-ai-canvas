@@ -75,7 +75,11 @@ export function replaceCreationAttachmentReference(prompt: string, attachments: 
 
     const remainingAttachments = attachments.filter((attachment) => attachment.id !== targetAttachmentId && attachment.id !== replacement.id);
     const insertionIndex = Math.min(targetIndex, remainingAttachments.length);
-    const nextAttachments = [...remainingAttachments.slice(0, insertionIndex), replacement, ...remainingAttachments.slice(insertionIndex)];
+    const target = attachments[targetIndex];
+  const nextAttachment = "role" in target && target.role && creationAttachmentKind(target) === "image" && creationAttachmentKind(replacement) === "image"
+    ? { ...replacement, role: target.role }
+    : replacement;
+  const nextAttachments = [...remainingAttachments.slice(0, insertionIndex), nextAttachment, ...remainingAttachments.slice(insertionIndex)];
     const replacementReference = buildCreationMentionReferences([], nextAttachments).find((reference) => reference.attachmentId === replacement.id);
     if (!replacementReference) throw new Error(translate("create.references.replacementInvalid"));
 
@@ -98,7 +102,8 @@ export function expandCreationPrompt(prompt: string, references: CreationReferen
 
     const contexts: string[] = [];
     const mediaMappings: string[] = [];
-    const attachmentPositions = new Map(attachments.map((attachment, index) => [attachment.id, index + 1]));
+    const counts = { image: 0, audio: 0, video: 0, file: 0 };
+    const attachmentPositions = new Map(attachments.map(attachment => [attachment.id, ++counts[creationAttachmentKind(attachment)]]));
     references.forEach((reference) => {
         if (reference.attachmentId) {
             const position = attachmentPositions.get(reference.attachmentId);
