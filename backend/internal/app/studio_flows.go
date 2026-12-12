@@ -5,11 +5,13 @@ import (
 	_ "embed"
 	"encoding/json"
 	"fmt"
+	"log"
 	"os"
 	"path"
 	"sort"
 	"strings"
 	"sync"
+	"time"
 
 	"yingce/backend/internal/model"
 )
@@ -26,6 +28,7 @@ const studioInternalURL = "studio://comfyui"
 type studioFlow struct {
 	File  string
 	Graph json.RawMessage
+	Pika  json.RawMessage
 }
 
 func studioFlows() map[string]studioFlow {
@@ -48,6 +51,14 @@ func studioRequest(key string, f studioFlow) ChannelModelRequest {
 	case strings.HasPrefix(key, "ahab-video"):
 		r.Capability = "video"
 		r.Protocol = "newapi"
+	case strings.HasPrefix(key, "ahab-audio"):
+		r.Capability = "audio"
+		r.Protocol = "openai-audio"
+		if key == "ahab-audio-2" {
+			r.Description = "连接一段已获授权的参考音频，输入要朗读的文字"
+		} else {
+			r.Description = "描述音乐风格、乐器与节奏，可附歌词"
+		}
 	case strings.HasPrefix(key, "ahab-image"):
 		r.Capability = "image"
 		r.Protocol = "openai-image"
@@ -83,12 +94,11 @@ func studioRequest(key string, f studioFlow) ChannelModelRequest {
 		v.References.MaxImages = 7
 		v.References.MaxVideos = 0
 		v.References.MaxAudios = 0
-		if key == "ahab-video-2" {
-			v.DefaultOperation = "image_to_video"
-			v.Operations = []string{"image_to_video"}
-			v.References.MinImages = 1
-			v.References.MaxImages = 1
-			r.Description = "首帧驱动，请连接一张图片"
+		if key == "ahab-video-1" || key == "ahab-video-2" {
+			v.References.MaxAudios = 3
+			v.References.MaxVideos = 3
+			v.Ratios = append(v.Ratios, "4:3", "3:4")
+			v.DefaultOperation = "text_to_video"
 		}
 	}
 	if im := c.Image; im != nil {
@@ -128,6 +138,9 @@ var studioFlowSync sync.Mutex
 func (s *Service) SyncStudioWorkflows(ctx context.Context, actor *model.User) error {
 	if os.Getenv("AHAB_COMFYUI_URL") == "" {
 		return nil
+	}
+	if err := s.repo.RecordWorkflowSuccesses(studioChannelID, "", time.Now().AddDate(0, 0, -7)); err != nil {
+		log.Printf("studio availability backfill failed: %v", err)
 	}
 	_, err := s.StudioCatalog(ctx, actor)
 	return err

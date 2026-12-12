@@ -378,6 +378,195 @@
     }
   },
   "ahab-video-2": {
+    "pika": {
+      "43": {
+        "class_type": "CLIPLoader",
+        "inputs": {
+          "clip_name": "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
+          "type": "minimax",
+          "device": "default"
+        }
+      },
+      "44": {
+        "class_type": "VAELoader",
+        "inputs": {
+          "vae_name": "minimax_h3_video_vae_int8_convrot.safetensors"
+        }
+      },
+      "45": {
+        "class_type": "VAELoader",
+        "inputs": {
+          "vae_name": "minimax_h3_audio_vae_fp32.safetensors"
+        }
+      },
+      "46": {
+        "class_type": "SaveVideo",
+        "inputs": {
+          "video": [
+            "188",
+            0
+          ],
+          "filename_prefix": "Ahab/video",
+          "format": "auto",
+          "format.codec": "auto"
+        }
+      },
+      "172": {
+        "class_type": "MiniMaxH3ReferenceToVideo",
+        "inputs": {
+          "clip": [
+            "43",
+            0
+          ],
+          "prompt": "",
+          "width": 1088,
+          "height": 608,
+          "length": 362,
+          "ref_image_size": "match",
+          "vae": [
+            "44",
+            0
+          ],
+          "audio_vae": [
+            "45",
+            0
+          ]
+        }
+      },
+      "173": {
+        "class_type": "UNETLoader",
+        "inputs": {
+          "unet_name": "minimax_h3_ref2va_pruned_int8_convrot.safetensors",
+          "weight_dtype": "default"
+        }
+      },
+      "174": {
+        "class_type": "LoraLoaderModelOnly",
+        "inputs": {
+          "model": [
+            "173",
+            0
+          ],
+          "lora_name": "pika_h3_flex_ref2va_v1_bf16.safetensors",
+          "strength_model": 1
+        }
+      },
+      "189": {
+        "class_type": "ModelPreviewOverrideKJ",
+        "inputs": {
+          "max_resolution": 1024,
+          "jpeg_quality": 80,
+          "suppress_default_preview": true,
+          "preview_frames": 1024,
+          "preview_fps": 24,
+          "tiny_vae": "taeh3.safetensors",
+          "model": [
+            "174",
+            0
+          ],
+          "vae": [
+            "44",
+            0
+          ]
+        }
+      },
+      "176": {
+        "class_type": "BasicGuider",
+        "inputs": {
+          "model": [
+            "189",
+            0
+          ],
+          "conditioning": [
+            "172",
+            0
+          ]
+        }
+      },
+      "177": {
+        "class_type": "RandomNoise",
+        "inputs": {
+          "noise_seed": 42
+        }
+      },
+      "180": {
+        "class_type": "KSamplerSelect",
+        "inputs": {
+          "sampler_name": "lcm"
+        }
+      },
+      "181": {
+        "class_type": "ManualSigmas",
+        "inputs": {
+          "sigmas": "1.0, 0.972973, 0.923077, 0.8, 0.571429, 0.333333, 0.0"
+        }
+      },
+      "185": {
+        "class_type": "SamplerCustomAdvanced",
+        "inputs": {
+          "noise": [
+            "177",
+            0
+          ],
+          "guider": [
+            "176",
+            0
+          ],
+          "sampler": [
+            "180",
+            0
+          ],
+          "sigmas": [
+            "181",
+            0
+          ],
+          "latent_image": [
+            "172",
+            1
+          ]
+        }
+      },
+      "186": {
+        "class_type": "VAEDecode",
+        "inputs": {
+          "samples": [
+            "185",
+            0
+          ],
+          "vae": [
+            "44",
+            0
+          ]
+        }
+      },
+      "187": {
+        "class_type": "VAEDecodeAudio",
+        "inputs": {
+          "samples": [
+            "185",
+            0
+          ],
+          "vae": [
+            "45",
+            0
+          ]
+        }
+      },
+      "188": {
+        "class_type": "CreateVideo",
+        "inputs": {
+          "images": [
+            "186",
+            0
+          ],
+          "audio": [
+            "187",
+            0
+          ],
+          "fps": 24
+        }
+      }
+    },
     "file": "2. 视频生成 - 极速 - pi+Pika.app.json",
     "graph": {
       "52": {
@@ -1541,6 +1730,153 @@
             "7",
             0
           ]
+        }
+      }
+    }
+  },
+  "ahab-audio-1": {
+    "file": "1. 文生音乐 - MiniMax Music 3.app.json",
+    "graph": {
+      "6": {
+        "class_type": "UNETLoader",
+        "inputs": {
+          "unet_name": "minimax_music3_dit_fp16.safetensors",
+          "weight_dtype": "default"
+        }
+      },
+      "3": {
+        "class_type": "CLIPLoader",
+        "inputs": {
+          "clip_name": "minimax_music3_text_encoder_pruned_int8_convrot.safetensors",
+          "type": "minimax",
+          "device": "default"
+        }
+      },
+      "7": {
+        "class_type": "VAELoader",
+        "inputs": {
+          "vae_name": "minimax_music3_dav.safetensors"
+        }
+      },
+      "13": {
+        "class_type": "MiniMaxMusic3TextEncode",
+        "inputs": {
+          "clip": [
+            "3",
+            0
+          ],
+          "caption": "",
+          "lyrics": "",
+          "seed": 0,
+          "max_duration": 30,
+          "cfg_scale": 1.7,
+          "top_k": 50
+        }
+      },
+      "10": {
+        "class_type": "ConditioningZeroOut",
+        "inputs": {
+          "conditioning": [
+            "13",
+            0
+          ]
+        }
+      },
+      "15": {
+        "class_type": "EmptyMiniMaxMusic3LatentAudio",
+        "inputs": {
+          "seconds": [
+            "13",
+            1
+          ],
+          "batch_size": 1
+        }
+      },
+      "9": {
+        "class_type": "KSampler",
+        "inputs": {
+          "model": [
+            "6",
+            0
+          ],
+          "positive": [
+            "13",
+            0
+          ],
+          "negative": [
+            "10",
+            0
+          ],
+          "latent_image": [
+            "15",
+            0
+          ],
+          "seed": 0,
+          "steps": 30,
+          "cfg": 1.7,
+          "sampler_name": "euler",
+          "scheduler": "simple",
+          "denoise": 1
+        }
+      },
+      "12": {
+        "class_type": "VAEDecodeAudio",
+        "inputs": {
+          "samples": [
+            "9",
+            0
+          ],
+          "vae": [
+            "7",
+            0
+          ]
+        }
+      },
+      "35": {
+        "class_type": "SaveAudioAdvanced",
+        "inputs": {
+          "audio": [
+            "12",
+            0
+          ],
+          "filename_prefix": "Ahab/MiniMax-Music-3",
+          "format": "mp3",
+          "format.quality": "V0"
+        }
+      }
+    }
+  },
+  "ahab-audio-2": {
+    "file": "2. 音色克隆 - Qwen 1.7B Base.app.json",
+    "graph": {
+      "1": {
+        "class_type": "LoadAudio",
+        "inputs": {
+          "audio": ""
+        }
+      },
+      "2": {
+        "class_type": "AhabVoiceClone",
+        "inputs": {
+          "reference_audio": [
+            "1",
+            0
+          ],
+          "text": "",
+          "provider": "Qwen3-TTS 1.7B",
+          "seed": 666,
+          "reference_text": ""
+        }
+      },
+      "3": {
+        "class_type": "SaveAudioAdvanced",
+        "inputs": {
+          "audio": [
+            "2",
+            0
+          ],
+          "filename_prefix": "Ahab/Qwen-Voice",
+          "format": "flac"
         }
       }
     }

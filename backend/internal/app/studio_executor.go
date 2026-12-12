@@ -65,14 +65,14 @@ func (c studioComfy) request(ctx context.Context, route, content string, body io
 	return b, err
 }
 
-func (s *Service) studioImage(ctx context.Context, c studioComfy, m providerMedia) (string, error) {
-	_, data, err := s.decodeDataURL(m.DataURL)
+func (s *Service) studioUpload(ctx context.Context, c studioComfy, kind string, m providerMedia) (string, error) {
+	mimeType, data, err := s.decodeDataURL(m.DataURL)
 	if err != nil {
 		return "", err
 	}
-	ext := map[string]string{"image/png": "png", "image/jpeg": "jpg", "image/webp": "webp"}[http.DetectContentType(data)]
+	ext := studioMediaExt(kind, mimeType, data)
 	if ext == "" {
-		return "", errors.New("请选择 PNG、JPEG 或 WebP 图片")
+		return "", fmt.Errorf("参考文件类型与 %s 不符或格式未支持", kind)
 	}
 	var buf bytes.Buffer
 	w := multipart.NewWriter(&buf)
@@ -95,7 +95,7 @@ func (s *Service) studioImage(ctx context.Context, c studioComfy, m providerMedi
 	}
 	var resp struct{ Name, Subfolder string }
 	if json.Unmarshal(b, &resp) != nil || resp.Name == "" || resp.Subfolder != "Ahab" || resp.Name != path.Base(resp.Name) {
-		return "", errors.New("参考图上传失败")
+		return "", errors.New("参考文件上传失败")
 	}
 	return path.Join(resp.Subfolder, resp.Name), nil
 }
@@ -109,19 +109,23 @@ func studioDimensions(v map[string]any, in canvasGenerationInput) (int, int) {
 	var a, b int
 	if in.Mode == "video" {
 		width, height := int(w), int(h)
-		switch strings.ToLower(strings.TrimSpace(in.Config.VQuality)) {
-		case "352p":
+		switch strings.TrimSuffix(strings.ToLower(strings.TrimSpace(in.Config.VQuality)), "p") {
+		case "352":
 			width, height = 608, 352
-		case "480p":
+		case "480":
 			width, height = 864, 480
-		case "608p":
+		case "608":
 			width, height = 1088, 608
-		case "768p":
+		case "768":
 			width, height = 1344, 768
 		}
 		switch size {
 		case "9:16":
 			return height, width
+		case "4:3":
+			return (height*4/3 + 16) / 32 * 32, height
+		case "3:4":
+			return height, (height*4/3 + 16) / 32 * 32
 		case "1:1":
 			return height, height
 		}
@@ -159,6 +163,12 @@ func studioBuild(f studioFlow, key string, in canvasGenerationInput, files []str
 	if studioRequest(key, f).Capability != in.Mode {
 		return nil, errors.New("工作流与生成类型不匹配")
 	}
+	if in.Mode == "audio" {
+		return studioAudioGraph(graph, key, in, files)
+	}
+	if in.Mode == "video" {
+		return studioVideoGraph(graph, f.Pika, key, in, files)
+	}
 	if len(in.ReferenceVideos)+len(in.ReferenceAudios) > 0 || in.Mask != nil {
 		return nil, errors.New("该工作流仅接收文本和图片")
 	}
@@ -170,9 +180,6 @@ func studioBuild(f studioFlow, key string, in canvasGenerationInput, files []str
 		} else if len(files) > 0 {
 			return nil, errors.New("请切换到图像编辑工作流后使用参考图")
 		}
-	}
-	if key == "ahab-video-2" && len(files) != 1 {
-		return nil, errors.New("极速工作流需要一张首帧图")
 	}
 	if len(files) > 7 {
 		return nil, errors.New("最多支持 7 张参考图")
@@ -192,10 +199,6 @@ func studioBuild(f studioFlow, key string, in canvasGenerationInput, files []str
 			}
 		}
 		switch n.Class {
-		case "CreateVideo":
-			if strings.EqualFold(in.Config.VideoGenerateAudio, "false") {
-				delete(v, "audio")
-			}
 		case "TextEncodeQwenImage21":
 			v["prompt"] = in.Prompt
 			for i, link := range refs {
@@ -203,19 +206,6 @@ func studioBuild(f studioFlow, key string, in canvasGenerationInput, files []str
 			}
 		case "EmptyLatentImage", "ImageScale":
 			v["width"], v["height"] = studioDimensions(v, in)
-		case "MiniMaxH3ReferenceToVideo", "MiniMaxH3ImageToVideo":
-			sec, err := strconv.Atoi(strings.TrimSuffix(firstNonEmpty(in.Config.VideoSeconds, "15"), "s"))
-			if err != nil || (sec != 5 && sec != 10 && sec != 15) {
-				return nil, errors.New("工作流支持 5、10 或 15 秒")
-			}
-			v["prompt"] = in.Prompt
-			v["length"] = sec*24 + 2
-			v["width"], v["height"] = studioDimensions(v, in)
-			if n.Class == "MiniMaxH3ReferenceToVideo" {
-				for i, link := range refs {
-					v[fmt.Sprintf("ref_images.ref_image_%d", i)] = link
-				}
-			}
 		case "ZealmanLLM_Generate":
 			system, prompt, err := studioConversation(in)
 			if err != nil {
@@ -268,16 +258,23 @@ func (s *Service) runStudioWorkflow(ctx context.Context, in canvasGenerationInpu
 	if id := resumedProviderRequestID(ctx); id != "" {
 		return c.wait(ctx, id, in)
 	}
-	files := make([]string, len(in.ReferenceImages))
+	files := make([]string, len(in.ReferenceImages)+len(in.ReferenceVideos)+len(in.ReferenceAudios))
 	if _, err := studioBuild(flow, key, in, files); err != nil {
 		return nil, err
 	}
-	for i, m := range in.ReferenceImages {
-		file, err := s.studioImage(ctx, c, m)
-		if err != nil {
-			return nil, err
+	index := 0
+	for _, group := range []struct {
+		kind string
+		refs []providerMedia
+	}{{"image", in.ReferenceImages}, {"video", in.ReferenceVideos}, {"audio", in.ReferenceAudios}} {
+		for _, m := range group.refs {
+			file, err := s.studioUpload(ctx, c, group.kind, m)
+			if err != nil {
+				return nil, err
+			}
+			files[index] = file
+			index++
 		}
-		files[i] = file
 	}
 	graph, err := studioBuild(flow, key, in, files)
 	if err != nil {
@@ -300,7 +297,7 @@ func (s *Service) runStudioWorkflow(ctx context.Context, in canvasGenerationInpu
 }
 
 func (s *Service) executeStudioGraph(ctx context.Context, c studioComfy, graph studioGraph, in canvasGenerationInput) (map[string]any, error) {
-	body, err := json.Marshal(map[string]any{"prompt": graph, "client_id": newID()})
+	body, err := json.Marshal(studioSubmission(ctx, graph, in))
 	if err != nil {
 		return nil, err
 	}
@@ -322,8 +319,8 @@ func (s *Service) executeStudioGraph(ctx context.Context, c studioComfy, graph s
 }
 
 type studioOutput struct {
-	Text                 []string
-	Images, Videos, Gifs []struct{ Filename, Subfolder, Type string }
+	Text                                []string
+	Images, Videos, Gifs, Audio, Audios []struct{ Filename, Subfolder, Type string }
 }
 
 func (c studioComfy) wait(ctx context.Context, id string, in canvasGenerationInput) (map[string]any, error) {
@@ -368,7 +365,11 @@ func (c studioComfy) wait(ctx context.Context, id string, in canvasGenerationInp
 			if in.Mode == "text" {
 				continue
 			}
-			for _, f := range append(append(out.Images, out.Videos...), out.Gifs...) {
+			outputs := append(append(out.Images, out.Videos...), out.Gifs...)
+			if in.Mode == "audio" {
+				outputs = append(out.Audio, out.Audios...)
+			}
+			for _, f := range outputs {
 				if f.Type != "output" || f.Filename == "" {
 					continue
 				}
@@ -378,6 +379,17 @@ func (c studioComfy) wait(ctx context.Context, id string, in canvasGenerationInp
 					return nil, err
 				}
 				mime := http.DetectContentType(data)
+				if in.Mode == "audio" {
+					if bytes.HasPrefix(data, []byte("fLaC")) {
+						mime = "audio/flac"
+					}
+					if len(data) >= 2 && (bytes.HasPrefix(data, []byte("ID3")) || data[0] == 255 && data[1]&224 == 224) {
+						mime = "audio/mpeg"
+					}
+					if strings.HasPrefix(mime, "audio/") {
+						return map[string]any{"mode": "audio", "audio": workflowOutputValue(mime, data)}, nil
+					}
+				}
 				if in.Mode == "video" && strings.HasPrefix(mime, "video/") {
 					return map[string]any{"mode": "video", "video": workflowOutputValue(mime, data)}, nil
 				}
@@ -386,7 +398,7 @@ func (c studioComfy) wait(ctx context.Context, id string, in canvasGenerationInp
 				}
 			}
 		}
-		return nil, errors.New("工作流已结束，未找到匹配的成片或图片")
+		return nil, errors.New("工作流已结束，未找到匹配的输出文件")
 	}
 }
 

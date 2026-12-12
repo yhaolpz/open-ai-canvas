@@ -522,6 +522,12 @@ func (s *Service) finishTaskRouteAttempt(attempt *model.RouteAttempt, task *mode
 	}
 	if err := s.repo.SaveRouteAttempt(attempt); err != nil {
 		log.Printf("route attempt terminal state save failed attempt_id=%s task_id=%s: %v", attempt.ID, attempt.TaskID, err)
+		return
+	}
+	if taskErr == nil && attempt.ChannelID == studioChannelID {
+		if err := s.repo.RecordWorkflowSuccesses(studioChannelID, attempt.ID, time.Time{}); err != nil {
+			log.Printf("studio availability write failed attempt=%s: %v", attempt.ID, err)
+		}
 	}
 }
 

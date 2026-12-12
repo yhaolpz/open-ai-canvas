@@ -30,7 +30,7 @@ func TestStudioModelCatalog(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(cat.Channels) != 1 || len(cat.Channels[0].Models) != 9 {
+	if len(cat.Channels) != 1 || len(cat.Channels[0].Models) != 11 {
 		t.Fatalf("catalog channels=%d models=%d", len(cat.Channels), len(cat.Models))
 	}
 }
@@ -87,7 +87,7 @@ func TestStudioGraphOptions(t *testing.T) {
 				}
 				if n.Class != "ImageScale" {
 					gen = true
-					if v["length"] != 122 {
+					if v["length"] != 124 {
 						t.Fatal(k, v["length"])
 					}
 				}
@@ -171,12 +171,6 @@ func TestStudioDramaMediaReferences(t *testing.T) {
 		}
 		v := cfg.Video
 		profile := dramaVideoProfile{Operations: v.Operations}
-		if key == "ahab-video-2" {
-			if profile.supports("reference_to_video") || v.maxImagesFor("image_to_video") != 1 {
-				t.Fatal(key, "first frame only")
-			}
-			continue
-		}
 		if !profile.supports("reference_to_video") || v.maxImagesFor("reference_to_video") != 7 {
 			t.Fatal(key, v.Operations, v.maxImagesFor("reference_to_video"))
 		}

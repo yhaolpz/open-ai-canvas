@@ -90,6 +90,7 @@ type providerConfig struct {
 	ImageParameters       map[string]any          `json:"imageParameters,omitempty"`
 	TransparentBackground string                  `json:"transparentBackground"`
 	Count                 string                  `json:"count"`
+	StudioVideo           *studioVideoOptions     `json:"studioVideo,omitempty"`
 	VideoSeconds          string                  `json:"videoSeconds"`
 	VQuality              string                  `json:"vquality"`
 	VideoGenerateAudio    string                  `json:"videoGenerateAudio"`
