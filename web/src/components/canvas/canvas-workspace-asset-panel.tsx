@@ -90,7 +90,7 @@ export function CanvasWorkspaceAssetPanel({ onInsert, onManage, onProjectAssets 
     const userId = useUserStore((state) => state.user?.id);
     const hydrated = useUserStore((state) => state.hydrated);
     const [category, setCategory] = useState<AssetCategory>("material");
-    const [source, setSource] = useState<"personal" | "official">("personal");
+    const [source] = useState<"personal" | "official">("personal");
     const [kind, setKind] = useState("all");
     const [input, setInput] = useState("");
     const [search, setSearch] = useState("");
@@ -159,14 +159,6 @@ export function CanvasWorkspaceAssetPanel({ onInsert, onManage, onProjectAssets 
                 <strong className="text-sm">资产</strong>
                 <span className="text-muted-foreground">{displayedTotal}</span>
             </header>
-            <div className="sidebar-subtabs border-b border-border p-2" role="tablist" aria-label="资产来源">
-                <button type="button" className={source === "personal" ? "active" : ""} aria-selected={source === "personal"} role="tab" onClick={() => setSource("personal")}>
-                    个人资产
-                </button>
-                <button type="button" className={source === "official" ? "active" : ""} aria-selected={source === "official"} role="tab" onClick={() => setSource("official")}>
-                    官方素材
-                </button>
-            </div>
             <div className="sidebar-subtabs border-b border-border p-2">
                 {categories.map((id) => (
                     <button key={id} type="button" className={category === id ? "active" : ""} aria-pressed={category === id} onClick={() => setCategory(id)}>

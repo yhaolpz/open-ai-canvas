@@ -1,12 +1,11 @@
 import { Button } from "antd";
-import { Copy, ExternalLink, Heart, Pencil, Trash2, ArrowUpRight } from "lucide-react";
+import { Copy, ExternalLink, Heart, ArrowUpRight } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { Tooltip } from "@/components/ui/base/tooltip";
 import { AppModal } from "@/components/ui/product/app-modal";
 import { MediaPlaceholder } from "@/components/ui/product/media-placeholder";
-import { catalogIdOf, inspirationSourceOf, type CreationInspiration } from "@/lib/inspirations/catalog";
-import { isCustomInspiration } from "@/lib/inspirations/resolve";
+import { inspirationSourceOf, type CreationInspiration } from "@/lib/inspirations/catalog";
 import { modeLabels } from "@/pages/create/creation-types";
 import { useUserStore } from "@/stores/use-user-store";
 
@@ -25,8 +24,6 @@ export function InspirationDetailModal({
     favorite,
     onClose,
     onUse,
-    onEdit,
-    onDelete,
     onToggleFavorite,
     onCopy,
 }: {
@@ -35,15 +32,12 @@ export function InspirationDetailModal({
     favorite: boolean;
     onClose: () => void;
     onUse: (item: CreationInspiration) => void;
-    onEdit: (item: CreationInspiration) => void;
-    onDelete: (item: CreationInspiration) => void;
     onToggleFavorite: (item: CreationInspiration) => void;
     onCopy: (text: string, label: string) => void;
 }) {
     const showSources = useUserStore((state) => state.features.inspirationSourcesVisible);
     const [usingPrompt, setUsingPrompt] = useState(false);
     const source = item ? inspirationSourceOf(item) : null;
-    const custom = item ? isCustomInspiration(catalogIdOf(item)) : false;
 
     return (
         <AppModal
@@ -76,20 +70,6 @@ export function InspirationDetailModal({
                                         <button type="button" data-icon-only className="inspiration-icon-button" aria-label={favorite ? "取消收藏灵感" : "收藏灵感"} aria-pressed={favorite} onClick={() => onToggleFavorite(item)}>
                                             <span aria-hidden="true">
                                                 <Heart className="size-4" fill={favorite ? "currentColor" : "none"} />
-                                            </span>
-                                        </button>
-                                    </Tooltip>
-                                    <Tooltip title="编辑">
-                                        <button type="button" data-icon-only className="inspiration-icon-button" aria-label="编辑灵感" onClick={() => onEdit(item)}>
-                                            <span aria-hidden="true">
-                                                <Pencil className="size-4" />
-                                            </span>
-                                        </button>
-                                    </Tooltip>
-                                    <Tooltip title={custom ? "删除" : "从库中隐藏"}>
-                                        <button type="button" data-icon-only className="inspiration-icon-button" aria-label={custom ? "删除灵感" : "隐藏灵感"} onClick={() => onDelete(item)}>
-                                            <span aria-hidden="true">
-                                                <Trash2 className="size-4" />
                                             </span>
                                         </button>
                                     </Tooltip>

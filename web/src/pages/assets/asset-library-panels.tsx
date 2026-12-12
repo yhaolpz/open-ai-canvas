@@ -1,4 +1,4 @@
-// 素材库的批量操作条、空态、筛选组、详情抽屉与图片放大。
+// 资产库的批量操作条、空态、筛选组、详情抽屉与图片放大。
 
 import { Button, Drawer, Tag } from "antd";
 import { Box, CheckCheck, Clapperboard, Copy, Download, FileText, FileUp, Link2, Maximize2, Mic, Plus, RotateCcw, ShieldCheck, Trash2, ZoomIn, ZoomOut, type LucideIcon } from "lucide-react";
@@ -52,7 +52,7 @@ export function AssetsBatchBar({
     return (
         <div className="assets-batch-bar" role="toolbar" aria-label="批量操作">
             <span className="assets-batch-count">
-                已选择 <strong>{count}</strong> 个素材 · 点击卡片多选，Shift 连选
+                已选择 <strong>{count}</strong> 个资产 · 点击卡片多选，Shift 连选
             </span>
             <div className="assets-batch-actions">
                 <Button size="small" icon={<CheckCheck className="size-3.5" />} disabled={allSelected || busy || pageLoading} onClick={onSelectAll}>
@@ -113,7 +113,7 @@ export function AssetsEmptyState({ onNew, onImport, onGoCanvas }: { onNew: () =>
                     </figure>
                 ))}
                 <span className="assets-empty-banner-caption">
-                    <span>{brandName}素材库</span>把每次创作的结果，留档成可复用的资产
+                    <span>{brandName}资产库</span>把每次创作的结果，留档成可复用的资产
                 </span>
             </div>
             <div className="assets-empty-cards">
@@ -121,22 +121,22 @@ export function AssetsEmptyState({ onNew, onImport, onGoCanvas }: { onNew: () =>
                     <span className="assets-empty-card-icon">
                         <Plus />
                     </span>
-                    <strong>新建素材</strong>
+                    <strong>新建资产</strong>
                     <span>录入提示词、说明文案，或上传图片资产。</span>
                 </button>
                 <button type="button" className="assets-empty-card" onClick={onImport}>
                     <span className="assets-empty-card-icon">
                         <FileUp />
                     </span>
-                    <strong>导入素材包</strong>
-                    <span>从素材压缩包一键恢复旧资产，继续创作。</span>
+                    <strong>导入资产包</strong>
+                    <span>从资产压缩包一键恢复旧资产，继续创作。</span>
                 </button>
                 <button type="button" className="assets-empty-card" onClick={onGoCanvas}>
                     <span className="assets-empty-card-icon">
                         <Clapperboard />
                     </span>
                     <strong>去画布保存</strong>
-                    <span>把画布上满意的镜头与画面留档进素材库。</span>
+                    <span>把画布上满意的镜头与画面留档进资产库。</span>
                 </button>
             </div>
         </div>
@@ -200,7 +200,7 @@ const CHARACTER_PROFILE_FIELDS: Array<[string, string]> = [
     ["voiceTimbre", "音色气质"],
 ];
 
-/** 素材档案里的角色卡：立绘主视觉 + 声音试听 + 已填写的设定，只读；编辑在画布角色卡里完成。 */
+/** 资产档案里的角色卡：立绘主视觉 + 声音试听 + 已填写的设定，只读；编辑在画布角色卡里完成。 */
 function CharacterArchive({ asset }: { asset: Extract<LibraryAsset, { kind: "entity" }> }) {
     const definition = asset.data.definition;
     const aliases = Array.isArray(definition.aliases) ? definition.aliases.filter((item): item is string => typeof item === "string" && Boolean(item.trim())) : [];
@@ -267,7 +267,7 @@ export function AssetDrawer({
     onClose: () => void;
     onCopy: (asset: LibraryAsset) => void;
     onDownload: (asset: LibraryAsset) => void;
-    /** 方舟素材库已开放时传入：认证进度与提交、管理入口。 */
+    /** 方舟资产库已开放时传入：认证进度与提交、管理入口。 */
     ark?: { progress?: ArkLibraryProgress; onCertify: (asset: Extract<LibraryAsset, { kind: "image" }>) => void; onManage: () => void };
 }) {
     const audio = asset?.kind === "audio" ? asset : null;
@@ -276,7 +276,7 @@ export function AssetDrawer({
     const kind = asset && isKnownAssetKind(asset.kind) ? asset.kind : undefined;
     const KindIcon = asset ? (kind ? assetKindIcons[kind] : FileText) : Clapperboard;
     return (
-        <Drawer className="library-drawer" title="素材档案" open={Boolean(asset)} size="large" onClose={onClose}>
+        <Drawer className="library-drawer" title="资产档案" open={Boolean(asset)} size="large" onClose={onClose}>
             {asset ? (
                 <div className="space-y-4">
                     <div className="asset-archive-header">
@@ -326,7 +326,7 @@ export function AssetDrawer({
                             </Tag>
                         ))}
                         {asset.arkAssetId && !ark ? (
-                            <Tag className="m-0" color="geekblue" title="火山方舟素材 ID，生成视频时可直接 asset:// 引用">
+                            <Tag className="m-0" color="geekblue" title="火山方舟资产 ID，生成视频时可直接 asset:// 引用">
                                 方舟 {asset.arkAssetId}
                             </Tag>
                         ) : null}
@@ -372,7 +372,7 @@ export function AssetDrawer({
     );
 }
 
-/** 素材档案里的方舟认证：已认证时列出认证类型、素材组、方舟素材 ID 与授权期限；未认证的图片可以直接提交认证。 */
+/** 资产档案里的方舟认证：已认证时列出认证类型、资产组、方舟资产 ID 与授权期限；未认证的图片可以直接提交认证。 */
 function ArkArchiveSection({ asset, progress, onCertify, onManage }: { asset: LibraryAsset; progress?: ArkLibraryProgress; onCertify: (asset: Extract<LibraryAsset, { kind: "image" }>) => void; onManage: () => void }) {
     const { t } = useTranslation();
     const copyText = useCopyText();
@@ -530,7 +530,7 @@ export function assetArchiveFacts(asset: LibraryAsset, audioSampleRate?: number)
     }
     if (asset.kind === "audio") {
         const sampleRate = formatAudioSampleRate(audioSampleRate);
-        // Apple 播客音频规范把 44.1 kHz 作为最低采样率；低于它的素材做配乐或成片时音质会受限。
+        // Apple 播客音频规范把 44.1 kHz 作为最低采样率；低于它的资产做配乐或成片时音质会受限。
         const belowRecommended = audioSampleRate && audioSampleRate < RECOMMENDED_MIN_AUDIO_SAMPLE_RATE;
         facts.push({ label: "采样率", value: sampleRate ? `${sampleRate}${belowRecommended ? "（低于 44.1 kHz）" : ""}` : "未知" });
         const bitrate = audioAverageBitrateKbps(asset.data.bytes, asset.data.durationMs);

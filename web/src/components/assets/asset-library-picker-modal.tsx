@@ -256,7 +256,7 @@ export function AssetLibraryPickerModal({
     // 两个来源同时读取，角标不能随当前选中的来源切换统计口径。
     const remoteEnabled = (remoteLibrary || Boolean(projectId)) && Boolean(userId);
     const officialMediaKind = officialAssetMediaKind(remoteKind, mediaKind);
-    const officialAvailable = !remoteKind || Boolean(officialMediaKind);
+    const officialAvailable = false;
     const officialEnabled = open && Boolean(userId) && sessionHydrated && officialAvailable;
     useEffect(() => {
         const timer = window.setTimeout(() => setRemoteKeyword(keyword.trim()), 250);
@@ -363,7 +363,7 @@ export function AssetLibraryPickerModal({
           }
         : pagination;
     const pluginItems = useMemo(() => allItems.filter((item) => Boolean(item.external)), [allItems]);
-    const hasPluginSource = useMemo(() => Object.keys(categoryLabels).some((value) => value.startsWith("external:")) || pluginItems.some((item) => item.category.startsWith("external:")), [categoryLabels, pluginItems]);
+    const hasPluginSource = false;
     // 媒体类型在分类之前收窄数据源，让左侧分类计数、网格和分页始终描述同一批素材。
     const sourceItems = useMemo(() => {
         const base =

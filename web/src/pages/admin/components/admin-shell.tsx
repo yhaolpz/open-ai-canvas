@@ -1,6 +1,6 @@
 import { ConfigProvider, Dropdown } from "antd";
 import type { MenuProps } from "antd";
-import { Activity, ArrowLeft, Blocks, ChevronDown, Home, MessageCircleMore, MessageSquareText, Moon, PanelLeftClose, PanelLeftOpen, RadioTower, Rows3, Shapes, Sun } from "lucide-react";
+import { Activity, ArrowLeft, History, ChevronDown, Home, MessageCircleMore, MessageSquareText, Moon, PanelLeftClose, PanelLeftOpen, RadioTower, Rows3, Shapes, Sun } from "lucide-react";
 import { createContext, Suspense, useContext, useEffect, useState, type ReactNode } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router";
 import { useTranslation } from "react-i18next";
@@ -43,7 +43,7 @@ const adminIcons: Record<string, ReactNode> = {
     "/admin/channels": <RadioTower className="size-4" />,
     "/admin/prompt-templates": <MessageSquareText className="size-4" />,
     "/admin/workbench-tools": <Shapes className="size-4" />,
-    "/admin/plugins": <Blocks className="size-4" />,
+    "/admin/tasks": <History className="size-4" />,
 };
 
 const adminNavigation: AdminNavigationGroup[] = workspaceAdminGroups.map(({ key, label, pages }) => ({

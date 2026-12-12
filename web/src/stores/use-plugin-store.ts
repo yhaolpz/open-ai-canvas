@@ -67,11 +67,7 @@ export const usePluginStore = create<PluginStore>()(
     ),
 );
 
-export function isPluginEffectivelyEnabled(pluginId: string, fallbackEnabled?: boolean) {
-    const state = usePluginStore.getState();
-    const serverState = state.pluginStates[pluginId];
-    if (serverState) return serverState.effectiveEnabled;
-    if (pluginId in state.runtimeStatuses) return state.runtimeStatuses[pluginId] === "enabled";
-    if (fallbackEnabled !== undefined) return fallbackEnabled;
-    return Boolean(state.installations.find((item) => item.manifest.id === pluginId)?.enabled);
+// 创作台只使用镜像工作流，不执行浏览器之前缓存的扩展。
+export function isPluginEffectivelyEnabled(_pluginId: string, _fallbackEnabled?: boolean) {
+    return false;
 }

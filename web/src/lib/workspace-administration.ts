@@ -12,6 +12,7 @@ export const workspaceAdminGroups: readonly { key: string; label: string; pages:
         label: "监控与排查",
         pages: [
             { path: "/admin/settings/system-performance", title: "系统性能", description: "查看数据库和运行时的就绪状态。" },
+            { path: "/admin/tasks", title: "创作历史", description: "查看生成记录与任务队列。" },
         ],
     },
     {
@@ -21,7 +22,6 @@ export const workspaceAdminGroups: readonly { key: string; label: string; pages:
             { path: "/admin/channels", title: "系统渠道", description: "查看镜像工作流及配套模型。" },
             { path: "/admin/prompt-templates", title: "提示词模板", description: "管理创作提示词和模板版本。", columns: ["模板", "用途", "更新时间"] },
             { path: "/admin/workbench-tools", title: "工作台工具", description: "管理创作入口和工具预设。", columns: ["工具", "能力", "状态"] },
-            { path: "/admin/plugins", title: "插件管理", description: "选择并配置创作插件。", adminOnly: true },
         ],
     },
 ];

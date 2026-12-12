@@ -78,5 +78,9 @@ export function groupModelsForPicker(config: AiConfig, options: string[]): Model
             return leftIndex - rightIndex;
         });
     }
-    return result;
+    // Reorder just the four image-bundled video workflows, preserving personal channels.
+    const rank = (group: ModelPickerGroup) => Number(/^ahab-comfy::ahab-video-([1-4])$/.exec(group.models[0]?.models[0] || "")?.[1] || 0);
+    const studio = result.filter(rank).sort((a, b) => rank(a) - rank(b));
+    let next = 0;
+    return result.map((group) => rank(group) ? studio[next++] : group);
 }

@@ -36,7 +36,7 @@ export function WorkspaceCommandPalette({ open, onClose }: { open: boolean; onCl
             { id: "home", title: t("shell.palette.home"), icon: Home, to: "/" },
             ...(features.shortDramaEnabled ? [toolEntry("projects", "/projects")] : []),
             toolEntry("canvas", "/canvas"),
-            ...(features.taskCenterEnabled ? [toolEntry("tasks", "/tasks")] : []),
+            ...(features.taskCenterEnabled ? [toolEntry("tasks", "/admin/tasks")] : []),
             toolEntry("assets", "/assets"),
             toolEntry("skills", "/skills"),
             toolEntry("settings", "/settings"),

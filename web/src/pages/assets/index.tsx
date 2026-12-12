@@ -1,11 +1,11 @@
 import { workspacePath, workspaceTeamId } from "@/lib/workspace-routes";
 import { uploadImage } from "@/services/image-storage";
-import { assetStorageUsageQueryKey, AssetStorageUsage } from "./asset-storage-usage";
+import { assetStorageUsageQueryKey } from "./asset-storage-usage";
 import { readFileAsDataUrl, readImageMeta, formatBytes } from "@/lib/image-utils";
 import { uploadMediaFile } from "@/services/file-storage";
 import { exportAssets, readAssetPackage } from "./asset-transfer";
 import { WorkspacePage, CollectionGrid, PaginationBar } from "@/components/layout/workspace-page";
-import { Trash2, RotateCcw, Plus, Images, FolderOpen, FileUp, Upload, Download, MoreHorizontal, LayoutGrid, FolderPlus, PencilLine, AlertTriangle, ShieldCheck } from "lucide-react";
+import { Trash2, RotateCcw, Plus, Images, FileUp, Upload, Download, MoreHorizontal, LayoutGrid, FolderPlus, PencilLine, AlertTriangle, ShieldCheck } from "lucide-react";
 import { ListSearchInput } from "@/components/ui/base/list-search-input";
 import { CollectionToolbar } from "@/components/layout/collection-toolbar";
 import { Select } from "@/components/ui/base/select";
@@ -112,7 +112,7 @@ const categoryOptions = [
     },
     ...ASSET_ASSIGNABLE_CATEGORY_OPTIONS,
 ];
-// 方舟认证分类只能由认证结果写入：未认证素材从可选分类里排除，已认证素材只展示锁定的方舟认证分类。
+// 方舟认证分类只能由认证结果写入：未认证资产从可选分类里排除，已认证资产只展示锁定的方舟认证分类。
 const arkLockedCategoryOptions = [{ label: ASSET_CATEGORY_LABELS[ARK_ASSET_CATEGORY], value: ARK_ASSET_CATEGORY }];
 const ASSET_LIBRARY_QUERY_KEY = ["asset-library"] as const;
 const ASSET_FOLDER_QUERY_KEY = ["asset-folders"] as const;
@@ -137,7 +137,7 @@ export default function AssetsPage() {
     const userId = useUserStore((state) => state.user?.id || "");
     const teamsEnabled = useUserStore((state) => state.features.teamsEnabled) && !workspaceTeamId;
     const retentionDays = useUserStore((state) => (workspaceTeamId ? 0 : (state.runtimeLimits.recycleBinRetentionDays ?? 30)));
-    // 方舟审核由服务端定时刷新；有审核中的素材时降频轮询概览，让认证角标跟上结果。
+    // 方舟审核由服务端定时刷新；有审核中的资产时降频轮询概览，让认证角标跟上结果。
     const arkQuery = useQuery({
         queryKey: arkPortraitOverviewQueryKey,
         queryFn: ({ signal }) => getArkPortraitOverview(signal),
@@ -230,7 +230,7 @@ export default function AssetsPage() {
         const start = (page - 1) * pageSize;
         return filteredAssets.slice(start, start + pageSize);
     }, [filteredAssets, page, pageSize]);
-    // 远端成功且本页有可展示素材时用远端。真正的空结果保持空页。
+    // 远端成功且本页有可展示资产时用远端。真正的空结果保持空页。
     // 仅在「远端空、本地仍有筛选结果」或「远端总数>0 但本页全是被排除的 entity」时回退本地。
     const remotePageAssets = useMemo(() => assetPageQuery.data?.assets || [], [assetPageQuery.data?.assets]);
     const remoteTotal = assetPageQuery.data?.total ?? 0;
@@ -344,7 +344,7 @@ export default function AssetsPage() {
 
     const openEdit = async (asset: LibraryAsset) => {
         let editableAsset = useAssetStore.getState().assets.find((item) => item.id === asset.id);
-        // 服务端会直接改写素材（方舟认证通过后移入「方舟认证」分类）；列表里的版本更新时先刷新本机副本，避免拿旧版本编辑。
+        // 服务端会直接改写资产（方舟认证通过后移入「方舟认证」分类）；列表里的版本更新时先刷新本机副本，避免拿旧版本编辑。
         const remoteNewer = Boolean(editableAsset && Date.parse(asset.updatedAt) > Date.parse(editableAsset.updatedAt));
         if (!editableAsset || remoteNewer) {
             try {
@@ -513,7 +513,7 @@ export default function AssetsPage() {
                 .getState()
                 .assets.filter((asset) => (asset.status === "archived") === (status === "archived"))
                 .map((asset) => asset.id);
-        // 先提交本机待保存素材，再固定完整集合；删除期间不继续翻页，避免页偏移漏项。
+        // 先提交本机待保存资产，再固定完整集合；删除期间不继续翻页，避免页偏移漏项。
         await flushAssetStorePersistence();
         await saveRemoteUserDataNow([]);
         const ids = new Set<string>();
@@ -554,7 +554,7 @@ export default function AssetsPage() {
                 delete payload.id;
                 delete payload.createdAt;
                 delete payload.updatedAt;
-                // 方舟认证属于原素材与原账号，导入的副本不带认证：去掉认证记录与平台写入的方舟素材 ID，并恢复认证前的分类。
+                // 方舟认证属于原资产与原账号，导入的副本不带认证：去掉认证记录与平台写入的方舟资产 ID，并恢复认证前的分类。
                 if (asset.arkCertification || asset.category === ARK_ASSET_CATEGORY) {
                     const restored = normalizeAssetCategory(asset.arkCertification?.previousCategory, defaultAssetCategoryForKind(asset.kind));
                     payload.category = restored === ARK_ASSET_CATEGORY ? defaultAssetCategoryForKind(asset.kind) : restored;
@@ -676,7 +676,6 @@ export default function AssetsPage() {
                                 <h1>{viewMode === "trash" ? t("library.assets.page.trashTitle") : t("library.assets.page.title")}</h1>
                                 <span>{t("library.assets.page.count", { count: totalAssets })}</span>
                             </div>
-                            <AssetStorageUsage />
                             {viewMode === "trash" ? <p>{t("library.assets.page.trashDescription")}</p> : null}
                         </div>
                         <div className="assets-header-action-buttons">
@@ -724,7 +723,6 @@ export default function AssetsPage() {
                                         trigger={["click"]}
                                         menu={{
                                             items: [
-                                                { key: "eagle", icon: <FolderOpen />, label: t("library.assets.page.eagle"), onClick: () => navigate("/plugins/eagle") },
                                                 { key: "package", icon: <FileUp />, label: t("library.assets.page.importPackage"), onClick: () => assetInputRef.current?.click() },
                                                 { key: "model", icon: <Upload />, label: t("library.assets.page.uploadModel"), onClick: () => modelInputRef.current?.click() },
                                                 { key: "export", icon: <Download />, label: t("library.assets.page.exportAll"), onClick: () => void exportAllAssets() },

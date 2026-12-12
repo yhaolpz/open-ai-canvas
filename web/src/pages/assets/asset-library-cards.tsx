@@ -1,6 +1,6 @@
-// 素材库卡片与封面：图片/视频/音频/文本/3D 各自的封面渲染、选中态与卡片菜单。
+// 资产库卡片与封面：图片/视频/音频/文本/3D 各自的封面渲染、选中态与卡片菜单。
 //
-// 纯展示组件，数据与操作回调由素材库页面传入。
+// 纯展示组件，数据与操作回调由资产库页面传入。
 
 import { Dropdown, type MenuProps } from "antd";
 import type { MouseEvent } from "react";
@@ -71,12 +71,12 @@ export function AssetCard({
     onDelete: () => void;
     folderOptions: Array<{ label: string; value: string }>;
     onMoveToFolder: (folderId: string) => void;
-    /** 这张图片最近一次方舟认证提交；已认证的展示以素材自身的 arkCertification 为准。 */
+    /** 这张图片最近一次方舟认证提交；已认证的展示以资产自身的 arkCertification 为准。 */
     arkProgress?: ArkLibraryProgress;
 }) {
     const summary = assetSummary(asset);
     const menuItems: MenuProps["items"] = isTrash
-        ? [{ key: "restore", icon: <RotateCcw className="size-3.5" />, label: "还原到素材库", onClick: onRestore }, { type: "divider" as const }, { key: "delete", danger: true, icon: <Trash2 className="size-3.5" />, label: "彻底删除", onClick: onDelete }]
+        ? [{ key: "restore", icon: <RotateCcw className="size-3.5" />, label: "还原到资产库", onClick: onRestore }, { type: "divider" as const }, { key: "delete", danger: true, icon: <Trash2 className="size-3.5" />, label: "彻底删除", onClick: onDelete }]
         : [
               ...(onRename ? [{ key: "rename", icon: <PencilLine className="size-3.5" />, label: "修改名称", onClick: onRename }] : []),
               ...(asset.kind === "text" || asset.kind === "image" ? [{ key: "edit", icon: <PencilLine className="size-3.5" />, label: "编辑", onClick: onEdit }] : []),
@@ -128,7 +128,7 @@ export function AssetCard({
                     </div>
                 </button>
                 {!isTrash && onRename ? (
-                    <button type="button" className="product-icon-button absolute right-1 top-1" aria-label={`修改素材名称：${asset.title}`} title="修改名称" onClick={onRename}>
+                    <button type="button" className="product-icon-button absolute right-1 top-1" aria-label={`修改资产名称：${asset.title}`} title="修改名称" onClick={onRename}>
                         <PencilLine className="size-3.5" />
                     </button>
                 ) : null}
@@ -169,7 +169,7 @@ export function AssetCover({
     const visualMedia = asset.kind === "image" || asset.kind === "video";
     return (
         <AssetLibraryCardMedia className={isLight ? "assets-cover is-light" : "assets-cover"}>
-            <button type="button" className="assets-cover-link" onClick={onOpen} aria-label={`查看素材：${asset.title}`}>
+            <button type="button" className="assets-cover-link" onClick={onOpen} aria-label={`查看资产：${asset.title}`}>
                 {asset.kind === "audio" ? (
                     <AudioWaveCover asset={asset} />
                 ) : asset.kind === "entity" && (asset.category === "environment" || asset.category === "prop") ? (
@@ -205,7 +205,7 @@ export function AssetCover({
                 {visualMedia ? null : (
                     <span className="assets-cover-badge is-kind">
                         <KindIcon />
-                        {kind ? assetKindLabel(kind, asset.category) : "素材"}
+                        {kind ? assetKindLabel(kind, asset.category) : "资产"}
                     </span>
                 )}
                 {isTrash ? (
@@ -226,7 +226,7 @@ export function AssetCover({
                 aria-label={`选择 ${asset.title}`}
             />
             <Dropdown trigger={["click"]} menu={{ items: menuItems }}>
-                <button type="button" className="assets-cover-more" aria-label="更多素材操作" title="更多操作">
+                <button type="button" className="assets-cover-more" aria-label="更多资产操作" title="更多操作">
                     <MoreHorizontal className="size-4" />
                 </button>
             </Dropdown>
@@ -283,7 +283,7 @@ export function AudioWaveCover({ asset }: { asset: LibraryAsset & { kind: "audio
 export function TextCover({ asset }: { asset: LibraryAsset & { kind: "text" } }) {
     return (
         <div className="assets-cover-text">
-            <p>{asset.data.content || "空白文本素材"}</p>
+            <p>{asset.data.content || "空白文本资产"}</p>
         </div>
     );
 }

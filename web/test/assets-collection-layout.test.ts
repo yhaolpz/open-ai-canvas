@@ -10,12 +10,12 @@ describe("asset library category sidebar", () => {
         const css = readFileSync(resolve(import.meta.dir, "../src/styles/workspace-product.css"), "utf8");
         expect(page).toContain('className="assets-collection-layout"');
         expect(page).toContain('aria-label={t("library.assets.page.filters")}');
-        expect(libraryZh.assets.page.filters).toBe("素材分类");
+        expect(libraryZh.assets.page.filters).toBe("资产分类");
         expect(page).toContain('title={t("library.assets.page.kindFilter")}');
         expect(page).toContain('title={t("library.assets.batch.category")}');
         expect(page).toMatch(/const categoryOptions[^=]*=[\s\S]*?\.\.\.ASSET_ASSIGNABLE_CATEGORY_OPTIONS,\s*\];/);
         expect(page).toContain('t("library.assets.page.myFolders")');
-        expect(libraryZh.assets.page).toMatchObject({ kindFilter: "素材类型", myFolders: "我的分类" });
+        expect(libraryZh.assets.page).toMatchObject({ kindFilter: "资产类型", myFolders: "我的分类" });
         expect(libraryZh.assets.batch.category).toBe("业务分类");
         expect(JSON.stringify(libraryZh)).not.toContain("全部自定义分类");
         expect(css).toMatch(/\.assets-collection-layout\s*\{[^}]*grid-template-columns:\s*220px minmax\(0, 1fr\)/s);

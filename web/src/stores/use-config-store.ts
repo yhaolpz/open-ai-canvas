@@ -134,6 +134,8 @@ export type ModelChannel = {
 };
 
 export type AiConfig = {
+    /** Apply the studio defaults once per profile. Keep subsequent manual choices. */
+    studioDefaults?: { image?: boolean; video?: boolean };
     channelMode: "remote";
     baseUrl: string;
     apiKey: string;
@@ -457,7 +459,11 @@ export function normalizeConfigSnapshot(snapshot: ConfigStoreSnapshot | undefine
     const videoModels = filterModelsByCapability(models, "video", channels);
     const textModels = filterModelsByCapability(models, "text", channels);
     const audioModels = filterModelsByCapability(models, "audio", channels);
-    const model = normalizeSelectedModel(config.model || config.imageModel || config.textModel, channels, models);
+    const presetImage = imageModels.find((item) => item === "ahab-comfy::ahab-image-2");
+    const presetVideo = videoModels.find((item) => item === "ahab-comfy::ahab-video-1");
+    const image = config.studioDefaults?.image ? undefined : presetImage;
+    const video = config.studioDefaults?.video ? undefined : presetVideo;
+    const model = normalizeSelectedModel(image || config.model || config.imageModel || config.textModel, channels, models);
     return {
         config: {
             ...config,
@@ -466,8 +472,12 @@ export function normalizeConfigSnapshot(snapshot: ConfigStoreSnapshot | undefine
             channels,
             models,
             model,
-            imageModel: normalizeSelectedModel(config.imageModel || model, channels, imageModels),
-            videoModel: normalizeSelectedModel(config.videoModel, channels, videoModels),
+            ...(presetImage || presetVideo ? { studioDefaults: {
+                image: Boolean(config.studioDefaults?.image || presetImage),
+                video: Boolean(config.studioDefaults?.video || presetVideo),
+            } } : {}),
+            imageModel: normalizeSelectedModel(image || config.imageModel || model, channels, imageModels),
+            videoModel: normalizeSelectedModel(video || config.videoModel, channels, videoModels),
             textModel: normalizeSelectedModel(config.textModel || model, channels, textModels),
             audioModel: normalizeSelectedModel(config.audioModel || defaultConfig.audioModel, channels, audioModels),
             audioVoice: config.audioVoice || defaultConfig.audioVoice,

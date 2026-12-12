@@ -1,5 +1,5 @@
-import { App, Button, Dropdown } from "antd";
-import { ChevronDown, Download, Heart, Import, MoreHorizontal, Pencil, Plus, RotateCcw, SlidersHorizontal, Trash2 } from "lucide-react";
+import { App, Button } from "antd";
+import { ChevronDown, Heart, RotateCcw, SlidersHorizontal } from "lucide-react";
 import { ListSearchInput } from "@/components/ui/base/list-search-input";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
@@ -16,15 +16,13 @@ import { loadInspirationCatalog, type InspirationCatalog } from "@/services/insp
 import { useInspirationStore } from "@/stores/use-inspiration-store";
 import { useUserStore } from "@/stores/use-user-store";
 import { InspirationCover, InspirationDetailModal } from "./inspiration-detail-modal";
-import { InspirationEditorModal, type InspirationCategoryChoice } from "./inspiration-editor-modal";
 import "./inspirations.css";
 
 type SourceFilter = "all" | InspirationSourceId;
 type ViewFilter = "all" | "favorites" | "hidden";
 type ModeFilter = "all" | CreationInspiration["mode"];
 type SortKey = "daily" | "latest" | "title";
-/** 分类标签比编辑器里的选项多一个条目数，用于在标签上显示数量。 */
-type CategoryChoice = InspirationCategoryChoice & { count: number };
+type CategoryChoice = { label: string; value: string; count: number };
 
 /** 来源筛选的顺序。必须覆盖 inspirationSources 里全部有内容的来源，漏掉就会有条目筛不到。 */
 const SOURCE_ORDER: InspirationSourceId[] = ["original", "chatgpt-prompts", "seedance", "youmind"];
@@ -53,21 +51,8 @@ function useLocalDayKey(): string {
 }
 
 /** 导出文件名带上日期，重复导出不会互相覆盖。 */
-function exportFileName() {
-    return `ahab-studio-inspirations-${new Date().toISOString().slice(0, 10)}.json`;
-}
-
-function downloadText(text: string, fileName: string) {
-    const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
-    const anchor = document.createElement("a");
-    anchor.href = url;
-    anchor.download = fileName;
-    anchor.click();
-    URL.revokeObjectURL(url);
-}
-
 export function InspirationHall({ onUse }: { onUse: (item: CreationInspiration) => void }) {
-    const { message, modal } = App.useApp();
+    const { message } = App.useApp();
     const inspirationSourcesVisible = useUserStore((state) => state.features.inspirationSourcesVisible);
 
     const custom = useInspirationStore((state) => state.custom);
@@ -75,13 +60,8 @@ export function InspirationHall({ onUse }: { onUse: (item: CreationInspiration) 
     const hidden = useInspirationStore((state) => state.hidden);
     const favorites = useInspirationStore((state) => state.favorites);
     const hydrated = useInspirationStore((state) => state.hydrated);
-    const createEntry = useInspirationStore((state) => state.createEntry);
-    const updateEntry = useInspirationStore((state) => state.updateEntry);
-    const removeEntry = useInspirationStore((state) => state.removeEntry);
     const restoreEntry = useInspirationStore((state) => state.restoreEntry);
     const toggleFavorite = useInspirationStore((state) => state.toggleFavorite);
-    const exportPayload = useInspirationStore((state) => state.exportPayload);
-    const importPayload = useInspirationStore((state) => state.importPayload);
 
     const [catalog, setCatalog] = useState<InspirationCatalog | null>(null);
     const [shouldLoadCatalog, setShouldLoadCatalog] = useState(false);
@@ -102,9 +82,6 @@ export function InspirationHall({ onUse }: { onUse: (item: CreationInspiration) 
     const [pageSize, setPageSize] = useState(30);
 
     const [detail, setDetail] = useState<CreationInspiration | null>(null);
-    const [editorOpen, setEditorOpen] = useState(false);
-    const [editing, setEditing] = useState<CreationInspiration | null>(null);
-    const importRef = useRef<HTMLInputElement>(null);
 
     useEffect(() => {
         const section = sectionRef.current;
@@ -293,68 +270,6 @@ export function InspirationHall({ onUse }: { onUse: (item: CreationInspiration) 
         [message],
     );
 
-    const handleDelete = useCallback(
-        (item: CreationInspiration) => {
-            const id = catalogIdOf(item);
-            const isCustom = isCustomInspiration(id);
-            modal.confirm({
-                className: "workspace-modal workspace-modal-compact",
-                title: isCustom ? "删除这条灵感？" : "从库中隐藏这条灵感？",
-                content: isCustom ? `「${item.title}」会从本地灵感库移除，此操作不可撤销。` : `「${item.title}」来自外部目录，不能真正删除；隐藏后可用「已隐藏」视图恢复，重新导入外部目录也不会让它复现。`,
-                okText: isCustom ? "删除" : "隐藏",
-                okButtonProps: { danger: true },
-                cancelText: "保留",
-                onOk: () => {
-                    removeEntry(id);
-                    if (detail && catalogIdOf(detail) === id) setDetail(null);
-                    message.success(isCustom ? "已删除" : "已隐藏");
-                },
-            });
-        },
-        [detail, message, modal, removeEntry],
-    );
-
-    const handleSubmit = useCallback(
-        (draft: Parameters<typeof createEntry>[0]) => {
-            if (editing) {
-                updateEntry(catalogIdOf(editing), draft);
-                message.success("已保存修改");
-                setDetail((current) => (current && catalogIdOf(current) === catalogIdOf(editing) ? { ...current, ...draft } : current));
-                setEditing(null);
-                return;
-            }
-            createEntry(draft);
-            // 新建后把筛选整体清掉：自建条目的来源固定是「原创」、分类也常和当前筛选不符，
-            // 不清的话用户刚点完"创建"却看不到自己建的东西。
-            setSource("all");
-            setModeFilter("all");
-            setCategory("all");
-            setView("all");
-            setSort("daily");
-            setSearch("");
-            setPage(1);
-            message.success("灵感已创建");
-        },
-        [createEntry, editing, message, updateEntry],
-    );
-
-    const handleExport = useCallback(() => {
-        downloadText(exportPayload(), exportFileName());
-        message.success("已导出本地改动（自建条目 / 改写 / 隐藏 / 收藏）");
-    }, [exportPayload, message]);
-
-    const handleImportFile = useCallback(
-        async (file: File) => {
-            try {
-                const result = importPayload(await file.text());
-                message.success(`导入完成：新增 ${result.created}，覆盖 ${result.updated}${result.skipped ? `，跳过 ${result.skipped} 条无效数据` : ""}`);
-            } catch (error) {
-                message.error(error instanceof Error ? error.message : "导入失败");
-            }
-        },
-        [importPayload, message],
-    );
-
     const advancedFilterCount = Number(source !== "all") + Number(category !== "all") + Number(view !== "all") + Number(sort !== "daily");
     const hasFilters = Boolean(advancedFilterCount || modeFilter !== "all" || search.trim());
     const resetFilters = () => {
@@ -379,32 +294,6 @@ export function InspirationHall({ onUse }: { onUse: (item: CreationInspiration) 
                         更多筛选{advancedFilterCount ? ` · ${advancedFilterCount}` : ""}
                         <ChevronDown className={filtersOpen ? "is-open" : undefined} aria-hidden="true" />
                     </Button>
-                    <Button
-                        disabled={!hydrated}
-                        icon={<Plus className="size-4" />}
-                        onClick={() => {
-                            setEditing(null);
-                            setEditorOpen(true);
-                        }}
-                    >
-                        新建灵感
-                    </Button>
-                    <Dropdown
-                        trigger={["click"]}
-                        placement="bottomRight"
-                        menu={{
-                            items: [
-                                { key: "import", label: "导入灵感", icon: <Import className="size-4" />, disabled: !hydrated },
-                                { key: "export", label: "导出本地灵感", icon: <Download className="size-4" />, disabled: !hydrated },
-                            ],
-                            onClick: ({ key }) => {
-                                if (key === "import") importRef.current?.click();
-                                if (key === "export") handleExport();
-                            },
-                        }}
-                    >
-                        <Button type="text" icon={<MoreHorizontal className="size-4" />} aria-label="更多灵感管理操作" title="更多操作" />
-                    </Dropdown>
                 </div>
             </header>
             {catalog && hydrated ? (
@@ -490,11 +379,6 @@ export function InspirationHall({ onUse }: { onUse: (item: CreationInspiration) 
                                             restoreEntry(id);
                                             message.success("灵感已恢复显示");
                                         }}
-                                        onEdit={() => {
-                                            setEditing(item);
-                                            setEditorOpen(true);
-                                        }}
-                                        onDelete={() => handleDelete(item)}
                                     />
                                 );
                             })}
@@ -512,17 +396,6 @@ export function InspirationHall({ onUse }: { onUse: (item: CreationInspiration) 
                 )}
             </div>
 
-            <input
-                ref={importRef}
-                type="file"
-                accept="application/json,.json"
-                className="hidden"
-                onChange={(event) => {
-                    const file = event.target.files?.[0];
-                    event.target.value = "";
-                    if (file) void handleImportFile(file);
-                }}
-            />
             <InspirationDetailModal
                 item={detail}
                 favorite={detail ? favorites.includes(catalogIdOf(detail)) : false}
@@ -531,22 +404,6 @@ export function InspirationHall({ onUse }: { onUse: (item: CreationInspiration) 
                 onUse={handleUse}
                 onCopy={handleCopy}
                 onToggleFavorite={(item) => toggleFavorite(catalogIdOf(item))}
-                onEdit={(item) => {
-                    setDetail(null);
-                    setEditing(item);
-                    setEditorOpen(true);
-                }}
-                onDelete={handleDelete}
-            />
-            <InspirationEditorModal
-                open={editorOpen}
-                item={editing}
-                categoryOptions={categoryChoices}
-                onClose={() => {
-                    setEditorOpen(false);
-                    setEditing(null);
-                }}
-                onSubmit={handleSubmit}
             />
         </section>
     );
@@ -561,8 +418,6 @@ function InspirationCard({
     onOpen,
     onToggleFavorite,
     onRestore,
-    onEdit,
-    onDelete,
 }: {
     item: CreationInspiration;
     favorite: boolean;
@@ -572,10 +427,7 @@ function InspirationCard({
     onOpen: () => void;
     onToggleFavorite: () => void;
     onRestore: () => void;
-    onEdit: () => void;
-    onDelete: () => void;
 }) {
-    const [menuOpen, setMenuOpen] = useState(false);
     const favoriteLabel = favorite ? "取消收藏" : "收藏";
     return (
         <article className="inspiration-card">
@@ -595,7 +447,7 @@ function InspirationCard({
                     </span>
                 </span>
             </button>
-            <div className={`inspiration-card-actions${favorite || menuOpen ? " is-visible" : ""}`}>
+            <div className={`inspiration-card-actions${favorite ? " is-visible" : ""}`}>
                 <Tooltip title={favoriteLabel}>
                     <button type="button" data-icon-only className="inspiration-card-action" aria-label={`${favoriteLabel}：${item.title}`} aria-pressed={favorite} onClick={onToggleFavorite}>
                         <span aria-hidden="true">
@@ -611,26 +463,7 @@ function InspirationCard({
                             </span>
                         </button>
                     </Tooltip>
-                ) : (
-                    <Dropdown
-                        trigger={["click"]}
-                        placement="bottomRight"
-                        open={menuOpen}
-                        onOpenChange={setMenuOpen}
-                        menu={{
-                            items: [
-                                { key: "edit", icon: <Pencil className="size-3.5" />, label: "编辑", onClick: onEdit },
-                                { key: "delete", icon: <Trash2 className="size-3.5" />, label: isCustomInspiration(catalogIdOf(item)) ? "删除" : "隐藏", danger: true, onClick: onDelete },
-                            ],
-                        }}
-                    >
-                        <button type="button" data-icon-only className="inspiration-card-action" aria-label={`更多灵感操作：${item.title}`} aria-haspopup="menu" aria-expanded={menuOpen}>
-                            <span aria-hidden="true">
-                                <MoreHorizontal className="size-3.5" />
-                            </span>
-                        </button>
-                    </Dropdown>
-                )}
+                ) : null}
             </div>
         </article>
     );

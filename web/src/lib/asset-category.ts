@@ -6,7 +6,7 @@ export const ASSET_CATEGORY_LABELS: Record<AssetCategory, string> = {
     character: "角色",
     environment: "场景",
     prop: "道具",
-    material: "素材",
+    material: "资产",
     other: "其他",
     ark: "方舟认证",
 };

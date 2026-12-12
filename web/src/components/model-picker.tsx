@@ -555,6 +555,22 @@ export function ModelLabel({
     const textReferences = capability === "text" ? modelCapabilityConfigFor(config, model).text?.references : undefined;
     const capabilityTag = referenceCapabilityTag(videoProfile?.references ?? textReferences);
     const modelTags = capabilityTag ? [capabilityTag, ...(logicalCost?.tags || [])] : logicalCost?.tags;
+    const studioVideo = /^ahab-comfy::ahab-video-([1-4])$/.exec(model)?.[1];
+    if (studioVideo) {
+        const title = logicalCost?.displayName || pickerModelDisplayName(config, model, showConfiguredModelName);
+        const details = studioVideo === "2"
+            ? ["pi-H3 · 首帧或首尾帧", "Pika · 文生视频、图生视频、多参考"]
+            : ["文生视频、图生视频、多参考", studioVideo === "1" ? "支持 7 张图、3 段视频、3 段音频" : "最多 7 张参考图"];
+        return (
+            <span className="flex w-full min-w-0 items-start gap-2 py-1 text-left" style={{ whiteSpace: "normal", lineHeight: 1.5 }}>
+                <span className="mt-0.5 grid size-5 shrink-0 place-items-center"><ModelIcon config={config} model={model} /></span>
+                <span className="min-w-0 flex-1" style={{ overflowWrap: "anywhere" }}>
+                    <strong className="block text-[var(--fs-label)] font-semibold">{title}</strong>
+                    {details.map((text) => <span key={text} className="mt-0.5 block text-xs" style={{ color: theme.node.muted }}>{text}</span>)}
+                </span>
+            </span>
+        );
+    }
     const capabilitySummary = disabledReason || logicalCost?.description?.trim() || (isDirectSystemModel(config, model) ? "" : logicalSpec ? logicalCapabilitySummary(logicalSpec) : videoProfile ? videoSummary : meta.description);
     return (
         <span className="flex w-full min-w-0 items-center gap-2 overflow-hidden py-0">

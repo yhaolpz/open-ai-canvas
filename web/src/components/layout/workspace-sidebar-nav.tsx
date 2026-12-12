@@ -1,5 +1,5 @@
 import { StudioAuthor } from "./studio-author";
-import { ChevronRight, History, ImagePlay, PanelLeftClose, PanelLeftOpen, SlidersHorizontal, Store, UsersRound, Video } from "lucide-react";
+import { ChevronRight, ImagePlay, PanelLeftClose, PanelLeftOpen, SlidersHorizontal, Store, UsersRound, Video } from "lucide-react";
 import { LayoutGroup, motion, useReducedMotion } from "motion/react";
 import { useEffect, useMemo, useRef, useState, type ComponentType, type CSSProperties } from "react";
 import { Link, useLocation, useSearchParams } from "react-router";
@@ -72,12 +72,11 @@ function buildNav(features: FeatureAvailability, t: TFunction): WorkspaceNavGrou
             items: [
                 ...(features.imageWorkbenchEnabled ? [{ id: "toolbox-image", title: t("nav.sidebar.toolboxImage"), icon: ImagePlay, to: "/toolbox/image" }] : []),
                 ...(features.videoWorkbenchEnabled ? [{ id: "toolbox-video", title: t("nav.sidebar.toolboxVideo"), icon: Video, to: "/toolbox/video" }] : []),
-                ...(features.taskCenterEnabled ? [{ id: "tasks", title: t("nav.sidebar.history"), icon: History, to: "/tasks" }] : []),
             ],
         },
     ];
 
-    return groups;
+    return groups.filter((group) => group.items.length > 0);
 }
 
 function WorkspaceSwitcher({ collapsed, onNavigate, onExpand, onCollapse }: { collapsed: boolean; onNavigate: () => void; onExpand: () => void; onCollapse: () => void }) {

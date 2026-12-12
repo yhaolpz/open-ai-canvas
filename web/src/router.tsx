@@ -31,13 +31,8 @@ const FeatureAvailabilityPage = lazyAdminPage(() => import("@/pages/admin/admin-
 const AgentLessonsPage = lazyAdminPage(() => import("@/pages/admin/admin-route-pages").then((module) => ({ default: module.AgentLessonsPage })));
 const ChannelsPage = lazyAdminPage(() => import("@/pages/admin/channels/channels-page"));
 const ComfyUIChannelPage = lazyAdminPage(() => import("@/pages/admin/channels/comfyui-channel-page"));
-const RequestProtocolsPage = lazyAdminPage(() => import("@/pages/admin/request-protocols/protocols-page"));
 const LogicalModelsPage = lazyAdminPage(() => import("@/pages/admin/logical-models/logical-models-page"));
-const AdminPluginsPage = lazyAdminPage(() => import("@/pages/admin/plugins/plugins-page"));
-const AdminPluginSettingsPage = lazyAdminPage(() => import("@/pages/plugins"));
-const AdminOfficialAssetsPage = lazyAdminPage(() => import("@/pages/admin/official-assets-page"));
 const AdminDiscoverCanvasesPage = lazyAdminPage(() => import("@/pages/admin/discover-canvases-page"));
-const AdminOfficialAssetRecommendationsPage = lazyAdminPage(() => import("@/pages/admin/official-asset-recommendations-page"));
 const AdminMCPPage = lazyAdminPage(() => import("@/pages/admin/mcp/mcp-page"));
 const SkillCurationPage = lazyAdminPage(() => import("@/pages/admin/skill-curation-page"));
 const AdminSkillsPage = lazyAdminPage(() => import("@/pages/admin/skills/skills-page"));
@@ -72,7 +67,6 @@ const VideoWorkbenchPage = workspaceRoutePages.videoWorkbench;
 const NotFound = preloadableLazy(() => import("@/pages/not-found"));
 const SkillsPage = workspaceRoutePages.skills;
 const SkillWorkbenchPage = workspaceRoutePages.skillWorkbench;
-const EagleLibraryPage = workspaceRoutePages.eagleLibrary;
 const TasksPage = workspaceRoutePages.tasks;
 const ProjectsPage = workspaceRoutePages.projects;
 const ProjectDetailPage = workspaceRoutePages.projectDetail;
@@ -199,15 +193,6 @@ const routes: RouteObject[] = [
             },
             { path: "/skills", element: deferred(<SkillsPage />) },
             { path: "/skills/:skillId/edit", element: <RequireSkillAdmin>{deferred(<SkillWorkbenchPage />)}</RequireSkillAdmin> },
-            { path: "/plugins", element: <Navigate to="/admin/plugins" replace /> },
-            {
-                path: "/plugins/eagle",
-                element: (
-                    <RequireAuth>
-                        <RequireFeature feature="pluginCenterEnabled">{deferred(<EagleLibraryPage />)}</RequireFeature>
-                    </RequireAuth>
-                ),
-            },
             { path: "/settings", element: deferred(<SettingsPage />) },
             { path: "/referral", element: <RequireAuth>{deferred(<ReferralPage />)}</RequireAuth> },
             {
@@ -249,7 +234,6 @@ const routes: RouteObject[] = [
                     { path: "email-logs", element: <EmailLogsPage /> },
                     { path: "channels", element: <ComfyUIChannelPage /> },
                     { path: "channels/models", element: <ChannelsPage /> },
-                    { path: "request-protocols", element: <RequestProtocolsPage /> },
                     // 关闭前台模型只影响用户端模型来源；后台仍可进入，便于开启前先配置。
                     { path: "models", element: <LogicalModelsPage /> },
                     { path: "ecommerce", element: <Navigate to="/admin/ecommerce/agent" replace /> },
@@ -263,12 +247,9 @@ const routes: RouteObject[] = [
                     { path: "ecommerce-knowledge", element: <Navigate to="/admin/ecommerce/library" replace /> },
                     { path: "ecommerce-skills", element: <Navigate to="/admin/ecommerce/library/skills" replace /> },
                     { path: "ecommerce-categories", element: <Navigate to="/admin/ecommerce/library/categories" replace /> },
-                    { path: "plugins", element: <AdminPluginsPage /> },
-                    { path: "plugins/settings", element: <AdminPluginSettingsPage /> },
-                    { path: "official-assets", element: <AdminOfficialAssetsPage /> },
                     { path: "discover-canvases", element: <AdminDiscoverCanvasesPage /> },
-                    { path: "official-asset-recommendations", element: <AdminOfficialAssetRecommendationsPage /> },
                     { path: "mcp", element: <AdminMCPPage /> },
+                    { path: "tasks", element: deferred(<TasksPage />) },
                     { path: "workbench-tools", element: <WorkbenchToolsPage /> },
                     { path: "pose-library", element: <PoseLibraryAdminPage /> },
                     { path: "skills", element: <AdminSkillsPage /> },

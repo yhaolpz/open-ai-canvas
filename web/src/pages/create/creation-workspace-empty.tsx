@@ -238,21 +238,12 @@ export function CreationEmptySuggest({ onStartPrompt, onOpenLibrary, onRequireLo
         tiles.push({
             id: "assets",
             title: "资产库",
-            subtitle: "素材管理 · Eagle 与团队共享",
+            subtitle: "管理图片、视频和音频资产",
             cover: "/skill-covers/dialogue-tracks.webp",
             to: "/assets",
         });
-        if (features.taskCenterEnabled) {
-            tiles.push({
-                id: "tasks",
-                title: "创作历史",
-                subtitle: "生成记录与任务队列",
-                cover: "/skill-covers/edit-points.webp",
-                to: "/tasks",
-            });
-        }
         return tiles.slice(0, 4);
-    }, [features.ecommerceEnabled, features.imageWorkbenchEnabled, features.shortDramaEnabled, features.taskCenterEnabled, features.videoWorkbenchEnabled]);
+    }, [features.ecommerceEnabled, features.imageWorkbenchEnabled, features.shortDramaEnabled, features.videoWorkbenchEnabled]);
 
     const recentPopoverContent = recentProjects.length ? (
         <div className="creation-recent-popover-list">
