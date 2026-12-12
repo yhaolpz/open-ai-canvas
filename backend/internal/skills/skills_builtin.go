@@ -129,8 +129,17 @@ func (s *Service) EnsureBuiltinSkills() error {
 		if current.AdminContentEditedAt != nil && current.CurrentVersionID != "" {
 			continue
 		}
-		current.Instruction = item.skill.Instruction
-		if err := s.addSkillArchiveVersion(&current, item.archive, "builtin", "", "", "", "", false); err != nil {
+		// AddSkillVersion persists the whole row. Use the freshly seeded metadata,
+		// including preserved admin edits, rather than the pre-upgrade snapshot.
+		updated, err := s.repo.SkillAnyStatus(item.skill.ID)
+		if err != nil {
+			return fmt.Errorf("读取更新后的内置技能 %s 失败: %w", item.skill.ID, err)
+		}
+		if updated.AdminContentEditedAt != nil && updated.CurrentVersionID != "" {
+			continue
+		}
+		updated.Instruction = item.skill.Instruction
+		if err := s.addSkillArchiveVersion(updated, item.archive, "builtin", "", "", "", "", false); err != nil {
 			return fmt.Errorf("同步内置技能 %s 文件包失败: %w", item.skill.ID, err)
 		}
 	}
@@ -396,7 +405,7 @@ func normalizeBuiltinSkillMetadata(skillID string, metadata builtinSkillMetadata
 		metadata.Owner = "yingce-system"
 	}
 	if metadata.Author == "" {
-		metadata.Author = "影策"
+		metadata.Author = "内置技能"
 	}
 	if metadata.Tag == "" {
 		metadata.Tag = "others"

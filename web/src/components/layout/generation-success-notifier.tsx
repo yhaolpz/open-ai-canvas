@@ -1,3 +1,4 @@
+import { openCanvasTab } from "@/lib/canvas/editor-tab";
 import { App, Button } from "antd";
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
@@ -85,7 +86,8 @@ export function GenerationSuccessNotifier() {
                         size="small"
                         onClick={() => {
                             notification.destroy(key);
-                            navigate(target);
+                            if (canvasId) openCanvasTab(target);
+                            else navigate(target);
                         }}
                     >
                         {translate(canvasId ? "shell.generationNotice.viewCanvas" : "shell.generationNotice.viewTasks")}

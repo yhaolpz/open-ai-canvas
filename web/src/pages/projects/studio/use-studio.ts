@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { App } from "antd";
-import { useNavigate } from "react-router";
+import { reserveCanvasTab } from "@/lib/canvas/editor-tab";
+import { workspacePath } from "@/lib/workspace-routes";
 
 import { dramaKeys } from "@/lib/drama/drama-query-keys";
 import { dramaSummaryQuery } from "@/lib/drama/drama-summary-query";
@@ -81,7 +82,6 @@ export function useDramaInvalidate(projectId: string) {
  * opening 是正在打开的对象键（无对象时为 canvas），用于按钮的加载态。
  */
 export function useOpenDramaCanvas(summary: DramaSummary | undefined) {
-    const navigate = useNavigate();
     const { message } = App.useApp();
     const [opening, setOpening] = useState<string | null>(null);
     const openingRef = useRef(false);
@@ -90,18 +90,21 @@ export function useOpenDramaCanvas(summary: DramaSummary | undefined) {
     const open = useCallback(
         async (focus?: DramaCanvasFocus, editor: DramaCanvasEditor = "canvas") => {
             if (!id || openingRef.current) return;
+            const tab = reserveCanvasTab();
+            if (!tab) return;
             openingRef.current = true;
             setOpening(focus ? encodeDramaCanvasFocus(focus) : "canvas");
             try {
-                navigate(await openDramaCanvasPath({ id, name }, focus, editor));
+                tab.show(workspacePath(await openDramaCanvasPath({ id, name }, focus, editor)));
             } catch (error) {
                 message.error(error instanceof Error && error.message ? error.message : "打开精修画布失败");
             } finally {
+                tab.cancel();
                 openingRef.current = false;
                 setOpening(null);
             }
         },
-        [id, message, name, navigate],
+        [id, message, name],
     );
     return { open, opening };
 }

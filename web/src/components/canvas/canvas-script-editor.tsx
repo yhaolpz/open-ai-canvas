@@ -1,3 +1,4 @@
+import { translate } from "@/i18n";
 import { Button, Dropdown, Input, InputNumber, Popconfirm, Popover, Segmented, Table } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import { ArrowLeft, ArrowRight, ChevronLeft, ChevronRight, Clapperboard, Columns3, Copy, Expand, Film, Image as ImageIcon, LockKeyhole, MessageSquare, Minimize2, MoreHorizontal, Pencil, Plus, Search, Square, Trash2, X } from "lucide-react";
@@ -638,8 +639,8 @@ export function CanvasScriptEditor({
                                     )}
                                 </div>
                                 <div className="canvas-script-editor-detail-footer">
-                                    <Button type="text" icon={<MessageSquare size={16} />} disabled={writeDisabled} onClick={discussRow} aria-label={`与小影讨论镜头 ${activeRow.shotNumber}`}>
-                                        与小影讨论
+                                    <Button type="text" icon={<MessageSquare size={16} />} disabled={writeDisabled} onClick={discussRow} aria-label={`${translate("studio.discussShot", { number: activeRow.shotNumber })}`}>
+                                        {translate("studio.discussWithAssistant")}
                                     </Button>
                                     <Dropdown
                                         trigger={["click"]}

@@ -166,7 +166,7 @@ export function CreationEmptySuggest({ onStartPrompt, onOpenLibrary, onRequireLo
             id: "canvas",
             tag: "自由无限画布",
             title: "节点编排 · 视频复刻与预演",
-            desc: "多模型串联 · 3D 导演台 · 姿势库与小影协作",
+            desc: "多模型串联 · 3D 导演台 · 姿势库 · 制作助手",
             cover: "/short-drama-styles/cyberpunk-neon.jpg",
             to: "/canvas",
         });
@@ -263,7 +263,7 @@ export function CreationEmptySuggest({ onStartPrompt, onOpenLibrary, onRequireLo
                 </Link>
             </div>
             {recentProjects.map((project) => (
-                <Link key={project.id} to={workspacePath(`/canvas/${project.id}`)} className="creation-recent-popover-item" onPointerEnter={preload} onClick={() => setRecentPopoverOpen(false)}>
+                <Link key={project.id} target="_blank" rel="noopener noreferrer" to={workspacePath(`/canvas/${project.id}`)} className="creation-recent-popover-item" onPointerEnter={preload} onClick={() => setRecentPopoverOpen(false)}>
                     <span className="creation-recent-popover-thumb">
                         <ProjectPreview project={{ id: project.id, nodes: project.previewNodes }} preferLatestImage />
                     </span>
@@ -354,7 +354,7 @@ export function CreationEmptySuggest({ onStartPrompt, onOpenLibrary, onRequireLo
                         classNames={{ root: "creation-control-popover", container: "creation-control-popover-surface", content: "creation-control-popover-content" }}
                         content={recentPopoverContent}
                     >
-                        <Link to={workspacePath(`/canvas/${latestCanvas.id}`)} className="creation-bento-tile" onPointerEnter={preload} onFocus={preload} title={latestCanvas.title}>
+                        <Link target="_blank" rel="noopener noreferrer" to={workspacePath(`/canvas/${latestCanvas.id}`)} className="creation-bento-tile" onPointerEnter={preload} onFocus={preload} title={latestCanvas.title}>
                             <span className="creation-bento-tile-thumb">
                                 <ProjectPreview project={{ id: latestCanvas.id, nodes: latestCanvas.previewNodes }} preferLatestImage />
                             </span>

@@ -363,7 +363,10 @@ test("Create forwards owned result assets through one new canvas and the project
     expect(createPage).toContain("if (ids.length !== Math.max(resultStorageKeys.length, resultUrls.length)) throw new Error");
     const saved = createPage.indexOf("await saveConversationHistory(next)", createPage.indexOf("continueCreationConversationOnCanvas(source)"));
     expect(saved).toBeGreaterThan(-1);
-    expect(saved).toBeLessThan(createPage.indexOf("navigate(workspacePath(`/canvas/${result.id}?${params.toString()}`))", saved));
+    const reserved = createPage.indexOf("tab = reserveCanvasTab();");
+    expect(reserved).toBeGreaterThan(-1);
+    expect(reserved).toBeLessThan(createPage.indexOf("await saveRemoteUserDataNow([])", reserved));
+    expect(saved).toBeLessThan(createPage.indexOf("tab.show(workspacePath(`/canvas/${result.id}?${params.toString()}`))", saved));
     expect(canvasIndex).toContain('const handoffMode = mode === "handoff"');
     expect(canvasIndex).toContain('mode !== "new" && mode !== "recent" && mode !== "handoff"');
     expect(canvasProject).toContain('import { canvasAssetHandoffAttempt, finalizeCanvasAssetHandoff, uninsertedCanvasAssetHandoffPayloads } from "@/lib/canvas/canvas-asset-handoff"');

@@ -3,10 +3,11 @@ import { useTranslation } from "react-i18next";
 import { useRef, useState } from "react";
 import { App, Button } from "antd";
 import { ArrowUpRight, FolderOpen, ArrowRight } from "lucide-react";
+import { openCanvasTab } from "@/lib/canvas/editor-tab";
 import { useNavigate } from "react-router";
 import { useAuthEntry } from "@/hooks/use-auth-entry";
 import { AgentOrb } from "@/components/ui/agent-orb";
-import { canvasDraftNavigationState, useCanvasStore } from "@/stores/canvas/use-canvas-store";
+import { useCanvasStore } from "@/stores/canvas/use-canvas-store";
 import { useUserStore } from "@/stores/use-user-store";
 import { hasRemoteUserDataSyncSession } from "@/services/user-data-sync";
 
@@ -20,7 +21,6 @@ export function CreationAgentEntry() {
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
     const lock = useRef(false);
-    const created = useRef<{ id: string; userId: string } | null>(null);
     const start = async () => {
         if (lock.current) return;
         if (!useUserStore.getState().user) {
@@ -34,13 +34,7 @@ export function CreationAgentEntry() {
         try {
             if (!userId || !hasRemoteUserDataSyncSession()) throw new Error(t("create.agentEntry.sessionNotReady"));
             if (!hydrated) throw new Error(t("create.agentEntry.canvasRestoring"));
-            if (created.current?.userId !== userId) created.current = null;
-            if (!created.current) {
-                const id = useCanvasStore.getState().createDraftProject(t("create.agentEntry.canvasTitle"));
-                created.current = { id, userId };
-            }
-            if (useUserStore.getState().user?.id !== userId) return;
-            navigate(workspacePath(`/canvas/${encodeURIComponent(created.current.id)}?agent=1`), { state: canvasDraftNavigationState(created.current.id) });
+            openCanvasTab(workspacePath("/canvas?mode=new&agent=1"));
         } catch (cause) {
             if (useUserStore.getState().user?.id === userId) {
                 const detail = cause instanceof Error ? cause.message : t("create.agentEntry.startFailed");
@@ -64,7 +58,7 @@ export function CreationAgentEntry() {
             </div>
             <div className="creation-agent-actions">
                 <Button type="primary" icon={<ArrowRight />} loading={busy} disabled={!hydrated} onClick={() => void start()}>
-                    {created.current ? t("create.agentEntry.retryEnter") : t("create.agentEntry.newCanvas")}
+                    {error ? t("create.agentEntry.retryEnter") : t("create.agentEntry.newCanvas")}
                     <ArrowUpRight />
                 </Button>
                 <Button icon={<FolderOpen />} disabled={busy} onClick={() => navigate(workspacePath("/canvas?agent=1"))}>

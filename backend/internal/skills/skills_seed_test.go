@@ -128,7 +128,7 @@ func TestInstalledDramaWorkflowUpgradeExposesStudioMethods(t *testing.T) {
 			t.Fatalf("writing method preview unreadable: %s, %v", path, err)
 		}
 	}
-	shipped, err := builtin.FS.ReadFile("影策短剧制作工作流/" + segmentPath)
+	shipped, err := builtin.FS.ReadFile("短剧制作工作流/" + segmentPath)
 	if err != nil {
 		t.Fatal(err)
 	}

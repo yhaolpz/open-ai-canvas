@@ -4,13 +4,14 @@ import { useMemo, useRef, useState } from "react";
 import { App } from "antd";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowUpRight, Clock3, LoaderCircle, PanelsTopLeft, Plus } from "lucide-react";
-import { Link, useNavigate } from "react-router";
+import { openCanvasTab } from "@/lib/canvas/editor-tab";
+import { Link } from "react-router";
 
 import { ProjectPreview } from "@/components/canvas/canvas-project-card";
 import { getActiveUserScope } from "@/lib/user-scope";
 import { loadCanvasProjectPage } from "@/lib/workspace-route-modules";
 import { listRemoteCanvasProjectsPage, type CanvasLibrarySummary } from "@/services/api/user-data";
-import { canvasDraftNavigationState, useCanvasStore } from "@/stores/canvas/use-canvas-store";
+import { useCanvasStore } from "@/stores/canvas/use-canvas-store";
 import { useUserStore } from "@/stores/use-user-store";
 import { RelativeTime } from "@/components/ui/product/relative-time";
 import { trackSiteTrafficAction } from "@/services/site-traffic";
@@ -20,7 +21,6 @@ const RECENT_COUNT = 4;
 export function useRecentCanvases(onRequireLogin: () => void) {
     const { t } = useTranslation();
     const { message } = App.useApp();
-    const navigate = useNavigate();
     const userId = useUserStore((state) => state.user?.id);
     const sessionHydrated = useUserStore((state) => state.hydrated);
     const canvasHydrated = useCanvasStore((state) => state.hydrated);
@@ -57,9 +57,8 @@ export function useRecentCanvases(onRequireLogin: () => void) {
         creatingRef.current = true;
         setCreating(true);
         try {
-            const id = useCanvasStore.getState().createDraftProject(t("create.recent.untitledCanvas"));
             if (getActiveUserScope() !== scope || useUserStore.getState().user?.id !== userId) return;
-            navigate(workspacePath(`/canvas/${id}`), { state: canvasDraftNavigationState(id) });
+            openCanvasTab(workspacePath("/canvas?mode=new"));
         } catch (error) {
             if (getActiveUserScope() === scope) message.error(error instanceof Error ? error.message : t("create.recent.createFailed"));
         } finally {
@@ -124,7 +123,7 @@ export function CreationRecentCanvases({ onRequireLogin }: { onRequireLogin: () 
                 ) : recentProjects.length ? (
                     recentProjects.map((project) => (
                         <div className="creation-canvas-strip-item" role="listitem" key={project.id}>
-                            <Link to={workspacePath(`/canvas/${project.id}`)} className="creation-canvas-tile" onPointerEnter={preload} onFocus={preload} title={project.title}>
+                            <Link target="_blank" rel="noopener noreferrer" to={workspacePath(`/canvas/${project.id}`)} className="creation-canvas-tile" onPointerEnter={preload} onFocus={preload} title={project.title}>
                                 <span className="creation-canvas-thumbnail" aria-hidden="true">
                                     <ProjectPreview project={{ id: project.id, nodes: project.previewNodes }} preferLatestImage />
                                 </span>

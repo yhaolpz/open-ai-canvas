@@ -10,7 +10,7 @@ import (
 )
 
 func TestCloudAgentStoryboardSkillRowRoundTrip(t *testing.T) {
-	guide, err := builtin.FS.ReadFile("影策短剧制作工作流/references/artifact-schemas.md")
+	guide, err := builtin.FS.ReadFile("短剧制作工作流/references/artifact-schemas.md")
 	if err != nil {
 		t.Fatal(err)
 	}

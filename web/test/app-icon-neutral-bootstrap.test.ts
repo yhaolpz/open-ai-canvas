@@ -15,13 +15,15 @@ describe("app icon bootstrap", () => {
         expect(indexHtml).not.toContain('href="data:,"');
         expect(indexHtml).toContain("<!--site-metadata:start-->");
         expect(indexHtml).toContain("<!--site-metadata:end-->");
-        expect(indexHtml).toContain('<link rel="icon" href="/favicon.ico"');
-        expect(indexHtml).toContain('<link rel="icon" href="/favicon-32x32.png" type="image/png"');
-        expect(indexHtml).toContain('<link rel="apple-touch-icon" href="/apple-touch-icon.png" />');
+        expect(indexHtml).toContain('<link rel="icon" href="/ahab-mark.png" type="image/png"');
+        expect(indexHtml).toContain('<link rel="apple-touch-icon" href="/ahab-mark.png" />');
     });
 
     test("the static default never points at the runtime brand logo", () => {
         expect(indexHtml).not.toContain('href="/logo.svg"');
+        const scene = readProjectFile("src/pages/auth/auth-scene.tsx");
+        expect(scene).not.toContain("/logo.svg");
+        expect(scene).toContain("<StudioMark />");
     });
 
     test("the appearance store keeps writing the configured brand icon", () => {

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { App, Button, Modal, Spin } from "antd";
 import { CheckCircle2, Eye, Heart, Layers, Loader2, LockKeyhole, Sparkles, X } from "lucide-react";
-import { useNavigate } from "react-router";
+import { reserveCanvasTab } from "@/lib/canvas/editor-tab";
 
 import { ReadOnlyCanvasStage } from "@/components/canvas/read-only-canvas-stage";
 import { useAuthEntry } from "@/hooks/use-auth-entry";
@@ -27,7 +27,11 @@ function formatBytes(bytes: number) {
 
 export function DiscoverPreviewModal({ item, open, adminMode = false, onClose, onItemUpdated }: DiscoverPreviewModalProps) {
     const { message } = App.useApp();
-    const navigate = useNavigate();
+    const cloneTab = useRef<ReturnType<typeof reserveCanvasTab>>(null);
+    const releaseTab = () => {
+        cloneTab.current?.cancel();
+        cloneTab.current = null;
+    };
     const { openAuth } = useAuthEntry();
 
     const [detail, setDetail] = useState<PublicDiscoverCanvasDetail | null>(null);
@@ -50,12 +54,14 @@ export function DiscoverPreviewModal({ item, open, adminMode = false, onClose, o
         activeRef.current = true;
         return () => {
             activeRef.current = false;
+            releaseTab();
             stopPolling();
         };
     }, []);
 
     useEffect(() => {
         stopPolling();
+        releaseTab();
         setCloneJob(null);
         setCloning(false);
         if (!open || !item) {
@@ -130,8 +136,9 @@ export function DiscoverPreviewModal({ item, open, adminMode = false, onClose, o
         setCloning(false);
         setCloneJob(null);
         message.success(job.copiedAssetCount > 0 ? `已复刻画布与 ${job.copiedAssetCount} 份素材到你的账号` : "已复刻画布到你的账号");
+        cloneTab.current?.show(workspacePath(`/canvas/${encodeURIComponent(canvasId)}`));
+        releaseTab();
         onClose();
-        navigate(workspacePath(`/canvas/${encodeURIComponent(canvasId)}`));
     };
 
     const handleClone = async () => {
@@ -140,6 +147,8 @@ export function DiscoverPreviewModal({ item, open, adminMode = false, onClose, o
             openAuth({ preferDialog: true });
             return;
         }
+        cloneTab.current = reserveCanvasTab();
+        if (!cloneTab.current) return;
         setCloning(true);
         try {
             const { clone } = await cloneDiscoverCanvas(currentItem.id);
@@ -151,6 +160,7 @@ export function DiscoverPreviewModal({ item, open, adminMode = false, onClose, o
             }
             if (clone.status === "failed") {
                 setCloning(false);
+                releaseTab();
                 message.error(clone.error || "复刻画布失败");
                 return;
             }
@@ -165,6 +175,7 @@ export function DiscoverPreviewModal({ item, open, adminMode = false, onClose, o
                         } else if (latest.status === "failed") {
                             stopPolling();
                             setCloning(false);
+                            releaseTab();
                             message.error(latest.error || "复刻画布失败");
                         }
                     })
@@ -172,6 +183,7 @@ export function DiscoverPreviewModal({ item, open, adminMode = false, onClose, o
                         stopPolling();
                         if (!activeRef.current) return;
                         setCloning(false);
+                        releaseTab();
                         message.error(error instanceof Error ? error.message : "查询复刻进度失败");
                     });
             }, 800);
@@ -179,6 +191,7 @@ export function DiscoverPreviewModal({ item, open, adminMode = false, onClose, o
             if (!activeRef.current) return;
             setCloning(false);
             setCloneJob(null);
+            releaseTab();
             message.error(error instanceof Error ? error.message : "创建同款画布失败");
         }
     };

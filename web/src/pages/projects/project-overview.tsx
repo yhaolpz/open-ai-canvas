@@ -1,3 +1,4 @@
+import { translate } from "@/i18n";
 import { ArrowRight, Check, CircleAlert, Clapperboard, Clock3, FileText, Image, Loader2, MessageSquare, Settings2, Sparkles, Video } from "lucide-react";
 import { useMemo, useState } from "react";
 
@@ -290,7 +291,7 @@ export function ProjectOverview({
 
                         <section className="drama-overview-section drama-live-status" aria-labelledby="drama-live-title">
                             <div className="drama-overview-section-head">
-                                <h3 id="drama-live-title">小影制作助手</h3>
+                                <h3 id="drama-live-title">{translate("studio.assistant")}</h3>
                                 <MessageSquare className="size-4" aria-hidden="true" />
                             </div>
                             <div className="drama-overview-shortcuts">

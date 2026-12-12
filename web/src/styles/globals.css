@@ -2760,8 +2760,8 @@
         width: 34px;
         height: 34px;
         background: currentColor;
-        mask: url("/logo.svg") center / contain no-repeat;
-        -webkit-mask: url("/logo.svg") center / contain no-repeat;
+        mask: url("/ahab-mark.png") center / contain no-repeat;
+        -webkit-mask: url("/ahab-mark.png") center / contain no-repeat;
     }
 
     .full-screen-loader .loading-signal {
@@ -21348,7 +21348,7 @@ html:not(.dark) .creation-custom-value {
     }
 }
 
-/* ===== 素材库 · 重构（影策影视资产） =====
+/* ===== 素材库 · 重构（Ahab 创作台影视资产） =====
    与画布库共用 studio-band 毛玻璃页头与 frame 外壳；类型化封面、accent 反白筛选、
    批量操作条、banner+欢迎卡空态、资产档案抽屉。全局保持黑白单色。 */
 .assets-library-header {
@@ -24042,8 +24042,8 @@ html:not(.dark) .creation-home .creation-user-message-copy-wrap {
     width: 18px;
     height: 18px;
     background: currentColor;
-    mask: url("/logo.svg") center / contain no-repeat;
-    -webkit-mask: url("/logo.svg") center / contain no-repeat;
+    mask: url("/ahab-mark.png") center / contain no-repeat;
+    -webkit-mask: url("/ahab-mark.png") center / contain no-repeat;
 }
 
 .app-user-workspace .app-workspace-nav-link {

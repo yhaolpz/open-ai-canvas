@@ -4,7 +4,7 @@ import { Tooltip } from "@/components/ui/base/tooltip";
 import { useMemo, useState } from "react";
 
 import { Clock, Clock3, ExternalLink, History, Search, Trash2, X } from "lucide-react";
-import { useNavigate } from "react-router";
+import { openCanvasTab } from "@/lib/canvas/editor-tab";
 import { useTranslation } from "react-i18next";
 
 import { StatusBadge } from "@/components/ui/base/badges";
@@ -27,7 +27,6 @@ type TimelineItem = {
 
 export function CanvasHistoryDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
     const { t } = useTranslation();
-    const navigate = useNavigate();
     const activeProjects = useCanvasStore((state) => state.projects);
     const deletedProjects = useCanvasHistoryStore((state) => state.deletedProjects);
     const removeDeletedItem = useCanvasHistoryStore((state) => state.removeDeletedHistoryItem);
@@ -73,8 +72,7 @@ export function CanvasHistoryDrawer({ open, onClose }: { open: boolean; onClose:
     }, [filter, keyword, timelineItems]);
 
     const openProject = (id: string) => {
-        navigate(workspacePath(`/canvas/${id}`));
-        onClose();
+        if (openCanvasTab(workspacePath(`/canvas/${id}`))) onClose();
     };
 
     return (

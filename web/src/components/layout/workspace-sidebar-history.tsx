@@ -196,7 +196,7 @@ function CanvasHistory({ userId, onNavigate }: { userId: string; onNavigate: () 
                 <ul className="workspace-history-list">
                     {projects.slice(0, visibleCount).map((project) => (
                         <li key={project.id}>
-                            <Link to={`/canvas/${project.id}`} className="workspace-history-item" title={project.title || t("create.recent.untitledCanvas")} onClick={onNavigate} onPointerEnter={preload} onFocus={preload}>
+                            <Link target="_blank" rel="noopener noreferrer" to={`/canvas/${project.id}`} className="workspace-history-item" title={project.title || t("create.recent.untitledCanvas")} onClick={onNavigate} onPointerEnter={preload} onFocus={preload}>
                                 <CanvasThumbnail project={project} />
                                 <span className="workspace-history-title">{project.title || t("create.recent.untitledCanvas")}</span>
                             </Link>

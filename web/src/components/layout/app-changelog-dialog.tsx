@@ -67,7 +67,7 @@ export function AppChangelogDialog({ open, onClose }: { open: boolean; onClose: 
                             code: ({ children }) => <code className="app-changelog-code">{children}</code>,
                         }}
                     >
-                        {__APP_CHANGELOG__}
+                        {t("studio.releaseNotes")}
                     </ReactMarkdown>
                 )}
             </div>

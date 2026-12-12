@@ -1,3 +1,4 @@
+import { translate } from "@/i18n";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { App, Button, Dropdown, Input, InputNumber, Popover, Select } from "antd";
 import { CachedResourceImage } from "@/components/cached-resource-image";
@@ -574,7 +575,7 @@ function ShotCard({
                 <span className="drama-sdx-spacer" />
                 {onDiscuss ? (
                     <Button size="small" type="text" icon={<MessageCircle className="size-3.5" />} disabled={busy} onClick={onDiscuss}>
-                        与小影讨论
+                        {translate("studio.discussWithAssistant")}
                     </Button>
                 ) : null}
                 {onInsert ? (

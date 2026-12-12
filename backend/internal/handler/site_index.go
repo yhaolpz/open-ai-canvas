@@ -23,11 +23,11 @@ const (
 	siteMetadataStart = "<!--site-metadata:start-->"
 	siteMetadataEnd   = "<!--site-metadata:end-->"
 
-	defaultSiteBrandName   = "影策"
-	defaultSiteTitle       = "影策"
-	defaultSiteDescription = "影策，面向 AI 影视与短剧创作的工作台。"
-	defaultSiteIcon        = "/favicon.ico"
-	defaultSiteTouchIcon   = "/apple-touch-icon.png"
+	defaultSiteBrandName   = "Ahab 创作台"
+	defaultSiteTitle       = "Ahab 创作台"
+	defaultSiteDescription = "Ahab 创作台，面向 AI 影视与短剧创作的工作台。"
+	defaultSiteIcon        = "/ahab-mark.png"
+	defaultSiteTouchIcon   = "/ahab-mark.png"
 )
 
 // indexTemplate 缓存构建产物 index.html，并依据 mtime/size 变化重载：

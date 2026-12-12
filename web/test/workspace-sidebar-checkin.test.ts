@@ -14,9 +14,9 @@ describe("sidebar checkin offer", () => {
     });
 
     test("uses the configured brand name instead of Buddy", () => {
-        expect(sidebarCheckinTitle("影策")).toBe("影策加油站");
+        expect(sidebarCheckinTitle("Ahab 创作台")).toBe("Ahab 创作台加油站");
         expect(sidebarCheckinTitle(" 本地工作室 ")).toBe("本地工作室加油站");
-        expect(sidebarCheckinTitle("")).toBe("影策加油站");
+        expect(sidebarCheckinTitle("")).toBe("Ahab 创作台加油站");
     });
 });
 
@@ -34,7 +34,7 @@ describe("workspace sidebar checkin card", () => {
         expect(rule).toContain("padding: 0;");
         expect(rule).toContain("box-shadow: none;");
     });
-    test("sits above account storage and uses the claim card colors without a light-blue stage", () => {
+    test("keeps the legacy claim card styling isolated from the studio sidebar", () => {
         const sidebar = readFileSync(resolve(import.meta.dir, "../src/components/layout/workspace-sidebar-nav.tsx"), "utf8");
         const card = readFileSync(resolve(import.meta.dir, "../src/components/layout/workspace-sidebar-checkin.tsx"), "utf8");
         const css = readFileSync(resolve(import.meta.dir, "../src/styles/globals.css"), "utf8");
@@ -44,8 +44,10 @@ describe("workspace sidebar checkin card", () => {
         const end = css.indexOf(".app-user-workspace .app-workspace-sidebar-storage {", start);
         const block = css.slice(start, end);
 
-        expect(checkinIndex).toBeGreaterThan(-1);
-        expect(storageIndex).toBeGreaterThan(checkinIndex);
+        expect(checkinIndex).toBe(-1);
+        expect(storageIndex).toBe(-1);
+        expect(sidebar).toContain("<StudioAuthor collapsed={collapsed} />");
+        expect(sidebar.indexOf("<StudioAuthor ")).toBeLessThan(sidebar.indexOf('item={{ id: "settings"'));
         expect(card).toContain('t("account.layout.checkin.claim")');
         expect(accountZh.layout.checkin.claim).toBe("立即领取");
         expect(card).toContain('{t("account.layout.checkin.offerBefore")}\n                    <em>{amount}</em>\n                    {t("account.layout.checkin.offerAfter")}');

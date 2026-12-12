@@ -5,7 +5,8 @@ import { App, Button, Spin } from "antd";
 import { Tooltip } from "@/components/ui/base/tooltip";
 import { History, Maximize2, PenLine } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { useLocation, useNavigate } from "react-router";
+import { reserveCanvasTab } from "@/lib/canvas/editor-tab";
+import { useLocation } from "react-router";
 import { useTranslation } from "react-i18next";
 
 import type { AssetLibraryPickerItem } from "@/components/assets/asset-library-picker-modal";
@@ -151,7 +152,6 @@ export default function CreatePage() {
     const { t } = useTranslation();
     const [agentMode, setAgentMode] = useState(false);
     const { message: toast, modal } = App.useApp();
-    const navigate = useNavigate();
     const { state: routeState } = useLocation();
     const skillDraft: string = typeof routeState?.skillDraft === "string" ? routeState.skillDraft : "";
     const [openingCanvas, setOpeningCanvas] = useState(false);
@@ -1417,6 +1417,7 @@ export default function CreatePage() {
         setOpeningCanvas(true);
         const scope = getActiveUserScope();
         const source = activeConversation;
+        let tab: ReturnType<typeof reserveCanvasTab> = null;
         try {
             const assets = useAssetStore.getState().assets;
             const generatedAssetIds =
@@ -1432,6 +1433,8 @@ export default function CreatePage() {
             const referenceKeys = new Set(source.messages.flatMap((item) => (item.attachments || []).map((attachment) => attachment.storageKey).filter(Boolean)));
             const referenceAssetIds = assets.filter((asset) => (asset.kind === "image" || asset.kind === "video") && asset.data.storageKey && referenceKeys.has(asset.data.storageKey)).map((asset) => asset.id);
             const assetIds = [...generatedAssetIds, ...referenceAssetIds];
+            tab = reserveCanvasTab();
+            if (!tab) return;
             if (assetIds.length) await saveRemoteUserDataNow([]);
             const result = await continueCreationConversationOnCanvas(source);
             if (scope !== getActiveUserScope()) return;
@@ -1446,10 +1449,11 @@ export default function CreatePage() {
                 params.set("mode", "handoff");
                 [...new Set(assetIds)].forEach((id) => params.append("asset", id));
             }
-            navigate(workspacePath(`/canvas/${result.id}?${params.toString()}`));
+            tab.show(workspacePath(`/canvas/${result.id}?${params.toString()}`));
         } catch (cause) {
             if (scope === getActiveUserScope()) toast.error(cause instanceof Error ? cause.message : t("create.page.handoffFailed"));
         } finally {
+            tab?.cancel();
             openingCanvasRef.current = false;
             setOpeningCanvas(false);
         }

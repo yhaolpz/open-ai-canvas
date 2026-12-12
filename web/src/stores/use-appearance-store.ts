@@ -11,7 +11,7 @@ import { useLocaleStore } from "@/stores/use-locale-store";
 
 const english = useLocaleStore.getState().locale === "en-US";
 const studioName = english ? "Studio" : "创作台";
-const studioAssistantName = english ? "Studio assistant" : "创作助手";
+const studioAssistantName = english ? "Production assistant" : "制作助手";
 const studioDescription = english ? "A workspace for AI filmmaking and short-form video." : "面向 AI 影视与短剧创作的工作台。";
 const studioCanvasCopy = {
     agentName: studioAssistantName,

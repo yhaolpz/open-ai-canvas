@@ -6,7 +6,7 @@ declare module "virtual:builtin-skill-entries" {
 }
 
 declare const __APP_VERSION__: string;
-declare const __APP_CHANGELOG__: string;
+declare const __APP_CONTRIBUTORS_MARKDOWN__: string;
 
 interface ImportMetaEnv {
     readonly VITE_AUDIO_STEM_MODEL_BASE_URL?: string;

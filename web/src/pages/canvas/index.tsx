@@ -1,6 +1,7 @@
 import { workspacePath, workspaceTeamId } from "@/lib/workspace-routes";
 import { migrateCanvasNodeModel } from "@/lib/canvas/migrate-canvas-node-model";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { openCanvasTab } from "@/lib/canvas/editor-tab";
 import { useNavigate, useSearchParams } from "react-router";
 import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { App, Button, Dropdown, Modal } from "antd";
@@ -52,8 +53,6 @@ export default function CanvasPage() {
     const [projectFilter, setProjectFilter] = useState("all");
     const loadMoreRef = useRef<HTMLDivElement>(null);
     const [loadedProjectCount, setLoadedProjectCount] = useState(50);
-    const [openingProjectId, setOpeningProjectId] = useState("");
-    const openingProjectIdRef = useRef("");
     const hydrated = useCanvasStore((state) => state.hydrated);
     const localProjects = useCanvasStore((state) => state.projects);
     const userId = useUserStore((state) => state.user?.id);
@@ -71,7 +70,7 @@ export default function CanvasPage() {
         placeholderData: (previousData, previousQuery) => (sessionHydrated && previousQuery?.queryKey[1] === userId ? keepPreviousData(previousData) : undefined),
         staleTime: 60_000,
         gcTime: 10 * 60 * 1000,
-        refetchOnWindowFocus: false,
+        refetchOnWindowFocus: "always",
         enabled: Boolean(userId) && sessionHydrated,
     });
     const localSummaries = useMemo<CanvasLibrarySummary[]>(() => {
@@ -108,18 +107,16 @@ export default function CanvasPage() {
     }, []);
     const enterProject = useCallback(
         (id: string) => {
-            if (openingProjectIdRef.current) return;
-            openingProjectIdRef.current = id;
-            setOpeningProjectId(id);
             preloadProject();
-            window.requestAnimationFrame(() => navigate(workspacePath(`/canvas/${id}${forwardedQuery}`), { state: canvasDraftNavigationState(id) }));
+            window.requestAnimationFrame(() => navigate(workspacePath(`/canvas/${id}${forwardedQuery}`), { replace: true, state: canvasDraftNavigationState(id) }));
         },
         [forwardedQuery, navigate, preloadProject],
     );
     const createAndEnter = () => {
         trackSiteTrafficAction("new_canvas");
-        const id = useCanvasStore.getState().createDraftProject(`自由画布 ${projects.length + 1}`);
-        enterProject(id);
+        const params = new URLSearchParams(forwardedQuery);
+        params.set("mode", "new");
+        openCanvasTab(workspacePath(`/canvas?${params}`));
     };
     const filteredProjects = useMemo(() => {
         if (userId) return projects;
@@ -299,9 +296,8 @@ export default function CanvasPage() {
                                     key={project.id}
                                     project={project}
                                     projectName={project.projectId ? projectNames.get(project.projectId) || "未同步项目" : undefined}
-                                    onClick={() => enterProject(project.id)}
+                                    onClick={() => openCanvasTab(workspacePath(`/canvas/${encodeURIComponent(project.id)}${forwardedQuery}`))}
                                     onPrefetch={preloadProject}
-                                    opening={openingProjectId === project.id}
                                 />
                             ))}
                         </CollectionGrid>

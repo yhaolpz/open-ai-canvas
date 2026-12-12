@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeEach, expect, spyOn, test } from "bun:test";
+import { afterAll, afterEach, beforeEach, expect, mock, spyOn, test } from "bun:test";
 import { Window } from "happy-dom";
 import type { DramaAssetSettings, DramaSkillRef } from "@/services/api/drama";
 import type { Skill } from "@/services/api/skills";
@@ -35,6 +35,8 @@ const { apiClient } = await import("@/services/api/request");
 const { updateAdminSkillInfo } = await import("@/services/api/admin-skills");
 const { listSkillFiles } = await import("@/services/api/skills");
 const { useUserStore } = await import("@/stores/use-user-store");
+// Bun runs this component harness without the Vite built-in Markdown loader.
+mock.module("virtual:builtin-skill-entries", () => ({ default: {} }));
 const { default: SkillsPage } = await import("@/pages/skills");
 const { SkillEditorDrawer } = await import("@/pages/skills/skill-editor-drawer");
 const { PromptSkillField } = await import("@/pages/projects/prompt-skill");
@@ -81,7 +83,7 @@ const skill: Skill = {
 const file = { path: "SKILL.md", kind: "markdown", mimeType: "text/markdown", size: 30, sha256: "hash" };
 const cover = { type: "image", showcaseUri: "", showcaseUrl: "/skill-covers/shot-board.webp" } as const;
 const clip = { type: "video", showcaseUri: "", showcaseUrl: "https://media.example.com/storyboard.mp4" } as const;
-const workflow = { skillId: "yingce-short-drama-workflow", skillName: "影策短剧制作工作流" };
+const workflow = { skillId: "yingce-short-drama-workflow", skillName: "短剧制作工作流" };
 const presetMethods = {
     bible: { skillId: "zen-drama-assets", skillName: "ZenStory 资产", path: "SKILL.md" },
     script: { ...workflow, path: "references/studio-storyboard.md" },
@@ -224,7 +226,7 @@ test("短剧从技能库下一页直接选用未添加的公开大手册", async
         await new Promise((resolve) => setTimeout(resolve, 0));
     });
     expect(document.querySelector('input[placeholder="搜索技能库"]')).not.toBeNull();
-    expect(document.querySelector(".drama-skill-import-head")?.textContent).toContain("按用量计费");
+    expect(document.querySelector(".drama-skill-import-head")?.textContent).not.toContain("按用量计费");
     await clickPicker("加载更多技能");
     await clickPicker(catalogSkill.skillName);
     await clickPicker("references/long-guide.md");
@@ -377,7 +379,7 @@ test("技能卡片和详情显示首张图片，封面加载失败时仍可打�
             </MemoryRouter>,
         ),
     );
-    const card = host.querySelector(".skill-tile")!;
+    const card = Array.from(host.querySelectorAll(".skill-tile")).find((tile) => tile.querySelector(".skill-tile-open")?.textContent === catalogSkill.skillName)!;
     const cardImage = card.querySelector("img")!;
     expect(cardImage.getAttribute("src")).toBe(cover.showcaseUrl);
     expect(cardImage.getAttribute("loading")).toBe("lazy");

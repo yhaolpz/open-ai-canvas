@@ -10,11 +10,11 @@ import (
 func TestRenderSiteMetadataDefaults(t *testing.T) {
 	block := renderSiteMetadata("https://canvas.example", "/", nil)
 	for _, want := range []string{
-		`<title>影策</title>`,
-		`<meta name="description" content="影策，面向 AI 影视与短剧创作的工作台。" />`,
+		`<title>Ahab 创作台</title>`,
+		`<meta name="description" content="Ahab 创作台，面向 AI 影视与短剧创作的工作台。" />`,
 		`<link rel="canonical" href="https://canvas.example/" />`,
-		`<link rel="icon" href="/favicon.ico" />`,
-		`<link rel="apple-touch-icon" href="/apple-touch-icon.png" />`,
+		`<link rel="icon" href="/ahab-mark.png" />`,
+		`<link rel="apple-touch-icon" href="/ahab-mark.png" />`,
 	} {
 		if !strings.Contains(block, want) {
 			t.Fatalf("default metadata missing %q in:\n%s", want, block)
@@ -53,7 +53,7 @@ func TestRenderSiteMetadataUsesConfiguredAppearance(t *testing.T) {
 			t.Fatalf("configured metadata missing %q in:\n%s", want, block)
 		}
 	}
-	if strings.Contains(block, "影策") {
+	if strings.Contains(block, "Ahab 创作台") {
 		t.Fatalf("configured metadata leaked the built-in brand:\n%s", block)
 	}
 }
@@ -76,12 +76,12 @@ func TestRenderSiteMetadataEscapesAppearanceCopy(t *testing.T) {
 }
 
 func TestReplaceSiteMetadata(t *testing.T) {
-	body := []byte("<head>\n" + siteMetadataStart + "\n<title>影策</title>\n" + siteMetadataEnd + "\n</head>")
+	body := []byte("<head>\n" + siteMetadataStart + "\n<title>Ahab 创作台</title>\n" + siteMetadataEnd + "\n</head>")
 	out := string(replaceSiteMetadata(body, "<title>蚁流</title>"))
 	if !strings.Contains(out, "<title>蚁流</title>") {
 		t.Fatalf("metadata block was not injected:\n%s", out)
 	}
-	if strings.Contains(out, "<title>影策</title>") {
+	if strings.Contains(out, "<title>Ahab 创作台</title>") {
 		t.Fatalf("static default survived injection:\n%s", out)
 	}
 	if !strings.HasPrefix(out, "<head>") || !strings.HasSuffix(out, "</head>") {
@@ -90,7 +90,7 @@ func TestReplaceSiteMetadata(t *testing.T) {
 }
 
 func TestReplaceSiteMetadataWithoutMarkersKeepsTemplate(t *testing.T) {
-	body := []byte("<head><title>影策</title></head>")
+	body := []byte("<head><title>Ahab 创作台</title></head>")
 	if out := replaceSiteMetadata(body, "<title>蚁流</title>"); string(out) != string(body) {
 		t.Fatalf("template without markers must be served unchanged, got:\n%s", out)
 	}

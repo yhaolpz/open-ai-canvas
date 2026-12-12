@@ -393,10 +393,10 @@ func (c studioComfy) wait(ctx context.Context, id string, in canvasGenerationInp
 func studioConversation(in canvasGenerationInput) (string, string, error) {
 	if in.AgentRequests == nil {
 		if len(in.TextHistory) == 0 {
-			return "你是 Ahab 创作台的创作助手。", in.Prompt, nil
+			return "你是 Ahab 创作台的制作助手。", in.Prompt, nil
 		}
 		b, err := json.Marshal(in.TextHistory)
-		return "你是 Ahab 创作台的创作助手。", string(b) + "\n" + in.Prompt, err
+		return "你是 Ahab 创作台的制作助手。", string(b) + "\n" + in.Prompt, err
 	}
 	a := in.AgentRequests.Canonical
 	if a == nil {
