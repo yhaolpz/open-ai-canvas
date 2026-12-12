@@ -20,6 +20,10 @@ describe("workspace route loading", () => {
     });
 
     test("preloads the reported workspace routes before navigation", () => {
+        const create = source("../src/pages/create/index.tsx");
+        expect(create).toContain("preloadWhenIdle([workspaceRoutePages.assets.preload, workspaceRoutePages.settings.preload])");
+        expect(create).toContain("connection?.saveData");
+        expect(source("../src/pages/settings/index.tsx")).toContain("useUserProtocolCatalog(customChannelsEnabled && shouldPromptContinue)");
         const modules = source("../src/lib/workspace-route-modules.ts");
         const navigation = source("../src/components/layout/workspace-sidebar-nav.tsx");
 
@@ -85,10 +89,11 @@ describe("workspace route loading", () => {
         expect(modules).toContain('canvasProject: preloadableLazy(() => import("@/pages/canvas/project"))');
         expect(modules).toContain("loadCanvasProjectPage = workspaceRoutePages.canvasProject.preload");
         expect(router).toContain("const CanvasProjectPage = workspaceRoutePages.canvasProject;");
-        expect(canvasLibrary).toContain("setOpeningProjectId(id)");
+        expect(canvasLibrary).toContain("onPrefetch={preloadProject}");
+        expect(canvasLibrary).toContain("onClick={() => openCanvasTab(");
         expect(canvasLibrary).toContain("window.requestAnimationFrame(() => navigate(");
         expect(canvasCard).toContain("onPointerEnter={onPrefetch}");
-        expect(canvasCard).toContain("正在打开");
+        expect(source("../src/lib/canvas/editor-tab.ts")).toContain("tab.document.body.textContent = loading");
     });
 
     test("keeps the drama studio views in-page and canvas-only state out of the global layout", () => {

@@ -55,7 +55,8 @@ function PersonalSettingsContent() {
     const shouldPromptContinue = searchParams.get("continue") === "1";
     const userId = useUserStore((state) => state.user?.id);
     const userChannels = config.channels.filter((channel) => channel.scope !== "system");
-    const protocolCatalog = useUserProtocolCatalog(customChannelsEnabled);
+    // The channel editor loads its own catalog. Other tabs only need it for the setup completion check.
+    const protocolCatalog = useUserProtocolCatalog(customChannelsEnabled && shouldPromptContinue);
     const secretKeyProtocols = useMemo(() => secretKeyProtocolIds(protocolCatalog), [protocolCatalog]);
     useEffect(() => {
         if (requestedSection !== "storage" || !storageLoaded || storageSetting) return;

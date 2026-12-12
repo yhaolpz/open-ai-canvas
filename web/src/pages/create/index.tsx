@@ -1,4 +1,6 @@
 import { studioPictures } from "@/lib/studio-pictures";
+import { preloadWhenIdle } from "@/lib/preloadable-lazy";
+import { workspaceRoutePages } from "@/lib/workspace-route-modules";
 import { workspacePath, workspaceTeamId } from "@/lib/workspace-routes";
 import { captureSkillLibraryAccess, hasSkillLibraryAccess, isSkillLibraryAccessCurrent, useSkillLibraryAccess } from "@/lib/skill-access";
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -177,6 +179,13 @@ export default function CreatePage() {
     const addAsset = useAssetStore((state) => state.addAsset);
     const userId = useUserStore((state) => state.user?.id || null);
     const userSessionHydrated = useUserStore((state) => state.hydrated);
+    useEffect(() => {
+        if (!userId || !userSessionHydrated || document.hidden) return;
+        const connection = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+        if (connection?.saveData || connection?.effectiveType?.includes("2g")) return;
+        // Warm only the two large, frequently visited routes after the composer has mounted.
+        preloadWhenIdle([workspaceRoutePages.assets.preload, workspaceRoutePages.settings.preload]);
+    }, [userId, userSessionHydrated]);
     // 一次可选张数按账号同时任务数，硬上限仍为 15；每张图仍拆成独立任务提交。
     const imageBatchLimit = Math.min(15, useGenerationBatchLimit());
     const activeConversationScope = getActiveUserScope();
