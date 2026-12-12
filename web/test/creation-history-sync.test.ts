@@ -575,6 +575,48 @@ describe("创作历史离线队列与修订合并", () => {
     });
 });
 
+test("同一张图的任务完成事件与页面进度自动合并，保留防重复标记", async () => {
+    const remote = server();
+    const reply = { ...message("r"), taskIds: ["t"], resultStorageKeys: ["img"], generationStage: "作品创作中" };
+    const a = device(remote, [conversation("c", [{ ...reply, generationStage: "任务完成", generationEffectKeys: ["saved"] }])]);
+    const b = device(remote, [conversation("c", [reply])]);
+    await a.load();
+    await a.sync.sync();
+    await b.load();
+    await b.sync.sync();
+    expect(b.status()).toMatchObject({ phase: "synced", backupCount: 0 });
+    expect(b.value()[0].messages[0].generationEffectKeys).toEqual(["saved"]);
+    const calls = remote.calls();
+    await b.sync.sync();
+    expect(remote.calls()).toBe(calls);
+    const stored = JSON.parse(b.disk());
+    stored.conflicts = [conversation("c", [reply]), { ...conversation("c", []), title: "新创作" }, conversation("c", [{ ...reply, resultStorageKeys: ["different"] }])].map((local) => ({ id: "c", local, at: local.updatedAt }));
+    const reloaded = device(remote, [], { initial: JSON.stringify(stored) });
+    await reloaded.load();
+    expect(JSON.parse(reloaded.disk()).conflicts).toHaveLength(1);
+    expect(reloaded.sync.conflictBackups()[0].local.messages[0].resultStorageKeys).toEqual(["different"]);
+});
+
+test("空白占位不覆盖已同步的标题和消息，远端正常删除不会生成副本", async () => {
+    const remote = server();
+    const a = device(remote, [conversation("c")]);
+    const draft = { ...conversation("c", []), title: "新创作" };
+    const b = device(remote, [draft]);
+    await a.load();
+    await a.sync.sync();
+    await b.load();
+    await b.sync.sync();
+    await b.save([draft]);
+    await b.sync.sync();
+    expect(b.value()[0]).toMatchObject({ title: "c", messages: [message("m1")] });
+    expect(b.status()).toMatchObject({ phase: "synced", backupCount: 0 });
+    await a.remove("c");
+    await a.sync.sync();
+    await b.sync.sync();
+    expect(b.value()).toHaveLength(0);
+    expect(b.sync.conflictBackups()).toHaveLength(0);
+});
+
 test("completed replies ignore only transient progress, preserving genuine conflicts", () => {
     const base = { id: "r1", role: "assistant", status: "done", content: "你好", generationStage: "任务完成", taskIds: ["t"] };
     const local = { ...base, generationStage: "调用生成模型" };

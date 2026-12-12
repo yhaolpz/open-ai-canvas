@@ -1765,7 +1765,7 @@ export default function CreatePage() {
         },
     };
 
-    const showHistorySyncBanner = historySync.phase === "error" || historySync.phase === "conflict" || Boolean(historySync.unresolvedCount) || Boolean(historySync.message);
+    const showHistorySyncBanner = historySync.phase === "error" || Boolean(historySync.message);
     const historyTrigger = (
         <button type="button" className="creation-history-entry" aria-label={t("create.page.viewHistory")} aria-expanded={historyOpen} onClick={() => setHistoryOpen(true)}>
             <History aria-hidden="true" />
@@ -1777,14 +1777,13 @@ export default function CreatePage() {
         <>
             <div className="creation-home relative flex h-full min-h-0 flex-col overflow-hidden">
                 <p role="status" aria-live="polite" className={showHistorySyncBanner ? "relative z-10 mx-auto px-4 py-1 text-xs text-foreground/55" : "sr-only"}>
-                    <span title={historySync.message}>{t(`create.historySync.${historySync.phase}`)}</span>
+                    <span title={historySync.message}>{t(`create.historySync.${historySync.phase === "conflict" ? "synced" : historySync.phase}`)}</span>
                     {historySync.message ? <span> · {historySync.message}</span> : null}
                     {historySync.phase === "error" ? (
                         <button type="button" className="ml-2 underline" onClick={() => void historySessionRef.current?.sync()}>
                             {t("create.historySync.retry")}
                         </button>
                     ) : null}
-                    <CreationHistoryConflicts key={activeConversationScope} session={historySessionRef.current} status={historySync} busy={busy} />
                 </p>
                 {conversationStorageError ? (
                     <p role="status" className="relative z-10 mx-auto mb-3 max-w-3xl px-4 text-xs text-foreground/55">
@@ -1966,6 +1965,7 @@ export default function CreatePage() {
             </div>
             <CreationHistoryDrawer
                 open={historyOpen}
+                backups={<CreationHistoryConflicts key={activeConversationScope} session={historySessionRef.current} status={historySync} busy={busy} />}
                 conversations={historyConversations}
                 activeId={activeConversation.id}
                 onNew={startNewConversationFromHistory}

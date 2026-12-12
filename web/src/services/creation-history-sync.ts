@@ -28,26 +28,31 @@ type Dependencies = {
     onStatus: (status: HistorySyncStatus) => void;
 };
 
-// Different tabs can observe different progress labels for the same completed task.
-// Compare the rest of the durable payload, including task IDs, result keys and content.
+// The worker can stamp a media result before the open tab receives its final progress event.
+// Task IDs, storage keys and all user-visible content must still match.
 export function sameCompletedReply(a: Record<string, unknown>, b: Record<string, unknown>) {
     if (a.role !== "assistant" || b.role !== "assistant" || a.status !== "done" || b.status !== "done") return false;
-    return fingerprint({ ...a, generationStage: undefined }) === fingerprint({ ...b, generationStage: undefined });
+    const media = Array.isArray(a.taskIds) && a.taskIds.length && Array.isArray(a.resultStorageKeys) && a.resultStorageKeys.length;
+    const ignore = media ? { generationStage: undefined, generationEffectKeys: undefined } : { generationStage: undefined };
+    return fingerprint({ ...a, ...ignore }) === fingerprint({ ...b, ...ignore });
 }
 
-function progressOnlyBackup(snapshot: CreationConversation, base?: HistoryDetail) {
+function emptyDraft(snapshot: CreationConversation) {
+    return !snapshot.messages.length && !snapshot.canvasId && ["", "新创作", "New creation"].includes(snapshot.title.trim());
+}
+
+function repeatsHistory(snapshot: CreationConversation, base?: HistoryDetail) {
+    if (emptyDraft(snapshot)) return true;
     if (!base || base.deleted || base.id !== snapshot.id || fingerprint(historyMetadata(base)) !== fingerprint(historyMetadata(snapshot))) return false;
-    const live = base.messages.filter((m) => !m.deleted);
-    if (live.length !== snapshot.messages.length) return false;
-    let stageChanged = false;
-    for (const [index, message] of snapshot.messages.entries()) {
+    const live = new Map(base.messages.filter((m) => !m.deleted).map((m) => [m.id, m.data]));
+    for (const message of snapshot.messages) {
         const left = historyMessagePayload(message);
-        const right = live[index].data;
+        const right = live.get(message.id);
+        if (!right) return false;
         if (fingerprint(left) === fingerprint(right)) continue;
         if (!sameCompletedReply(left, right)) return false;
-        stageChanged = true;
     }
-    return stageChanged;
+    return true;
 }
 
 // One scoped session owns the cache and serializes durable writes. No global array replacement.
@@ -77,7 +82,7 @@ export class CreationHistorySync {
         return item.snapshotId || fingerprint({ id: item.id, at: item.at, local: item.local });
     }
     private publishStatus(status: HistorySyncStatus) {
-        const unresolvedCount = this.cache.conflicts.filter((item) => !item.resolvedAt && !progressOnlyBackup(item.local, this.cache.bases[item.id])).length;
+        const unresolvedCount = this.cache.conflicts.filter((item) => !item.resolvedAt).length;
         const phase = status.phase === "synced" || status.phase === "conflict" ? (unresolvedCount ? "conflict" : "synced") : status.phase;
         this.status = { ...status, phase, backupCount: this.cache.conflicts.length, unresolvedCount };
         this.deps.onStatus(this.status);
@@ -133,8 +138,11 @@ export class CreationHistorySync {
             if (parsed.version !== 1 || !Array.isArray(parsed.conversations) || !parsed.bases || !Array.isArray(parsed.deleted) || !Array.isArray(parsed.conflicts)) throw new Error("创作历史同步缓存无效，原记录已保留");
             this.cache = parsed;
             this.cache.bases = Object.assign(Object.create(null), parsed.bases);
+            const original = parsed.conflicts;
+            this.cache.conflicts = original.filter((item) => item.resolvedAt || !repeatsHistory(item.local, this.cache.bases[item.id]));
             this.cache.removedMessages = Object.assign(Object.create(null), parsed.removedMessages);
             for (const id of Object.keys(this.cache.removedMessages)) this.cache.removedMessages[id] = Object.assign(Object.create(null), this.cache.removedMessages[id]);
+            if (this.cache.conflicts.length !== original.length) await this.persist();
         } else {
             this.cache.conversations = (await this.deps.readLegacy()) || [];
             this.assertActive();
@@ -150,6 +158,7 @@ export class CreationHistorySync {
         // Absence in a page snapshot is never a delete command: remote pull/render may be ahead.
         const merged = value.map((item) => {
             const previous = this.cache.conversations.find((c) => c.id === item.id);
+            if (previous?.messages.length && emptyDraft(item)) return previous;
             const pending = this.cache.removedMessages[item.id] || {};
             const tombstones = new Set(this.cache.bases[item.id]?.messages.filter((m) => m.deleted).map((m) => m.id));
             const messages = [...item.messages, ...(previous?.messages || []).filter((m) => !item.messages.some((candidate) => candidate.id === m.id))];
@@ -218,22 +227,23 @@ export class CreationHistorySync {
             }
         }
         if (detail.deleted) {
-            if (local) this.backup(detail.id, local);
+            if (local && !repeatsHistory(local, base)) this.backup(detail.id, local);
             this.cache.conversations = this.cache.conversations.filter((item) => item.id !== detail.id);
             this.cache.deleted = this.cache.deleted.filter((id) => id !== detail.id);
             delete this.cache.removedMessages[detail.id];
         } else if (!this.cache.deleted.includes(detail.id)) {
             const remote = conversationFromHistory(detail);
             if (local) {
+                if (emptyDraft(local)) conflicts.delete("metadata");
                 for (const message of detail.messages) {
                     if (!conflicts.has(message.id) || message.deleted || message.id in pending) continue;
                     const ours = local.messages.find((item) => item.id === message.id);
                     if (ours && sameCompletedReply(historyMessagePayload(ours), message.data)) conflicts.delete(message.id);
                 }
-                if (conflicts.size) this.backup(detail.id, local);
+                if (conflicts.size && !repeatsHistory(local, detail)) this.backup(detail.id, local);
                 const acknowledged = sent || (base ? conversationFromHistory(base) : undefined);
                 const sameMetadata = acknowledged && fingerprint(historyMetadata(local)) === fingerprint(historyMetadata(acknowledged));
-                if (!sameMetadata && !conflicts.has("metadata")) {
+                if (!sameMetadata && !conflicts.has("metadata") && !emptyDraft(local)) {
                     remote.title = local.title;
                     remote.canvasId = local.canvasId;
                 }
@@ -243,7 +253,11 @@ export class CreationHistorySync {
                 remote.messages = remote.messages.filter((m) => !(m.id in pending));
                 remote.messages = remote.messages.map((message) => {
                     const current = local.messages.find((m) => m.id === message.id);
-                    if (!current || conflicts.has(message.id) || sameCompletedReply(historyMessagePayload(current), historyMessagePayload(message))) return message;
+                    if (!current || conflicts.has(message.id)) return message;
+                    if (sameCompletedReply(historyMessagePayload(current), historyMessagePayload(message))) {
+                        if (!current.generationEffectKeys?.length) return message;
+                        return { ...message, generationEffectKeys: [...new Set([...(message.generationEffectKeys || []), ...current.generationEffectKeys])] };
+                    }
                     const old = known.get(message.id);
                     return old && fingerprint(historyMessagePayload(old)) === fingerprint(historyMessagePayload(current)) ? message : current;
                 });
@@ -296,7 +310,7 @@ export class CreationHistorySync {
                             return !last.deleted && !sameCompletedReply(data, last.data) && fingerprint(data) !== fingerprint(last.data);
                         });
                         const removed = Object.entries(this.cache.removedMessages[source.id] || {}).map(([id, revision]) => ({ id, revision }));
-                        const metadataDirty = !base || fingerprint(historyMetadata(source)) !== fingerprint(historyMetadata(base));
+                        const metadataDirty = !base || (!emptyDraft(source) && fingerprint(historyMetadata(source)) !== fingerprint(historyMetadata(base)));
                         if (!dirty.length && !removed.length && !metadataDirty) continue;
                         // Bound each request by both count and bytes; partial successes remain durable.
                         let batch: NonNullable<HistoryMutation["messages"]> = [];
