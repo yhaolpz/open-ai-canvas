@@ -265,6 +265,14 @@ func studioVideoGraph(g studioGraph, pika json.RawMessage, key string, in canvas
 		return nil, errors.New("视频工作流输入未就绪")
 	}
 	width, height := studioDimensions(v, in)
+	workWidth, workHeight := width, height
+	if in.Config.VQuality != "" && min(width, height) > 768 {
+		if num != 1 {
+			return nil, errors.New("1080P 和 2K 直出仅支持二采工作流")
+		}
+		// H3 needs 32-pixel steps. Render 1088 and crop four pixels per side before muxing.
+		workWidth, workHeight = (width+31)/32*32, (height+31)/32*32
+	}
 	for _, node := range g {
 		for _, k := range []string{"seed", "noise_seed"} {
 			if _, ok := node.Inputs[k]; ok {
@@ -272,7 +280,7 @@ func studioVideoGraph(g studioGraph, pika json.RawMessage, key string, in canvas
 			}
 		}
 	}
-	v["width"], v["height"], v["length"] = width, height, length
+	v["width"], v["height"], v["length"] = workWidth, workHeight, length
 	images := make([][]any, n)
 
 	var firstAudio any
@@ -330,6 +338,10 @@ func studioVideoGraph(g studioGraph, pika json.RawMessage, key string, in canvas
 	if num == 1 {
 		if err := g.twoPass(o, images, firstAudio, len(files) > 0); err != nil {
 			return nil, err
+		}
+		if workWidth != width || workHeight != height {
+			out := g[output].Inputs
+			out["images"] = g.attach("crop", "ImageCrop", sv{"image": out["images"], "width": width, "height": height, "x": (workWidth - width) / 2, "y": (workHeight - height) / 2})
 		}
 	}
 	if num == 3 || num == 4 {

@@ -2,6 +2,9 @@ import { Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState,
 import { Check, ChevronDown, ChevronLeft, Coins } from "lucide-react";
 import { Popover } from "antd";
 import { usePopoverAnchorAlign } from "@/hooks/use-popover-anchor-align";
+import { currentLocale } from "@/i18n";
+import { studioFlow } from "@/lib/studio-video";
+import { formatVideoResolutionLabel } from "@/lib/video-generation-options";
 
 import { imageQualityLabel } from "@/lib/image-quality";
 import { canvasThemes, type CanvasTheme } from "@/lib/canvas-theme";
@@ -196,6 +199,26 @@ export function ModelPicker({
         setActiveGroupKey(null);
         focusMenuOption();
     };
+    function resolveOption(group: ModelPickerGroup["models"][number]) {
+        const selected = group.models.includes(current);
+        const usable = modelDisabledReason ? group.models.filter((item) => !modelDisabledReason(item)) : group.models;
+        const model = usable.length ? compatibleModelInGroup(config, usable, selectionRequirements, selected ? current : undefined) : undefined;
+        return { selected, usable, model };
+    }
+    function chooseModel(model?: string) {
+        if (!model) return;
+        onChange(model);
+        onVideoDraftModeChange?.(false);
+        setOpen(false);
+        window.requestAnimationFrame(() => triggerRef.current?.focus());
+    }
+    function previewOrChoose(group: ModelPickerGroup) {
+        if (activeGroupKey !== group.key) {
+            setActiveGroupKey(group.key);
+        } else if (group.models.length === 1 && group.models[0].models[0]?.startsWith("ahab-comfy::")) {
+            chooseModel(resolveOption(group.models[0]).model);
+        }
+    }
     const handleMenuKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
         if (event.key === "Escape") {
             event.preventDefault();
@@ -283,7 +306,7 @@ export function ModelPicker({
                         <div className="canvas-model-picker-brand-rail" aria-label="产品模型">
                             {optionGroups.map((group) => {
                                 return (
-                                    <button key={group.key} type="button" className={cn("canvas-model-picker-brand", activeGroupKey === group.key && "is-active")} aria-pressed={activeGroupKey === group.key} onClick={() => setActiveGroupKey(group.key)}>
+                                    <button key={group.key} type="button" className={cn("canvas-model-picker-brand", activeGroupKey === group.key && "is-active")} aria-pressed={activeGroupKey === group.key} onClick={() => previewOrChoose(group)}>
                                         <span className="canvas-model-picker-brand-icon">
                                             <ModelLogo icon={group.icon} size={22} />
                                         </span>
@@ -317,9 +340,7 @@ export function ModelPicker({
                                     </button>
                                     <div className="grid min-w-0 gap-1">
                                         {group.models.map((modelGroup) => {
-                                            const selected = modelGroup.models.includes(current);
-                                            const usable = modelDisabledReason ? modelGroup.models.filter((item) => !modelDisabledReason(item)) : modelGroup.models;
-                                            const model = usable.length ? compatibleModelInGroup(config, usable, selectionRequirements, selected ? current : undefined) : undefined;
+                                            const { selected, usable, model } = resolveOption(modelGroup);
                                             const displayModel = model || (selected ? current : modelGroup.models[0]);
                                             const disabledReason = model
                                                 ? ""
@@ -339,13 +360,7 @@ export function ModelPicker({
                                                     disabled={Boolean(disabledReason)}
                                                     className="canvas-model-picker-option disabled:cursor-not-allowed disabled:opacity-45"
                                                     style={{ background: regularSelected ? theme.toolbar.activeBg : "transparent", color: theme.node.text }}
-                                                    onClick={() => {
-                                                        if (!model) return;
-                                                        onChange(model);
-                                                        onVideoDraftModeChange?.(false);
-                                                        setOpen(false);
-                                                        window.requestAnimationFrame(() => triggerRef.current?.focus());
-                                                    }}
+                                                    onClick={() => chooseModel(model)}
                                                 >
                                                     <ModelLabel
                                                         config={config}
@@ -520,6 +535,36 @@ function emptyModelLabel(config: AiConfig, capability?: ModelCapability) {
     return config.models.length ? `暂无匹配的${label}模型` : "当前没有可用模型，请联系管理员或检查模型配置";
 }
 
+function studioWorkflowDetails(config: AiConfig, model: string) {
+    const { video, image, text } = modelCapabilityConfigFor(config, model);
+    const zh = currentLocale() === "zh-CN";
+    const flow = studioFlow(model);
+    if (flow && video) {
+        const { maxImages, maxVideos, maxAudios } = video.references;
+        return [
+            ...(flow === 2
+                ? [zh ? "pi-H3 · 首帧或首尾帧" : "pi-H3 · First or first and last frames", zh ? "Pika · 文生视频、图生视频、多参考" : "Pika · Text, image or multiple references"]
+                : [zh ? "文生视频、图生视频、多参考" : "Text, image or multiple references"]),
+            `${zh ? "直出" : "Native"}  ${video.resolutions.map(formatVideoResolutionLabel).join(" / ")}`,
+            `${formatDurationSummary(video)}  ·  ${video.ratios.join(" / ")}`,
+            zh ? `最多 ${maxImages} 张图片、${maxVideos} 段视频、${maxAudios} 段音频` : `Up to ${maxImages} images, ${maxVideos} videos and ${maxAudios} audio clips`,
+            flow === 3 && (zh ? "可选成片放大 · RelayVSR 2× / SeedVR2 2×" : "Optional upscaling · RelayVSR 2× / SeedVR2 2×"),
+        ];
+    }
+    if (model.includes("::ahab-image-") && image) {
+        const max = image.references.maxImages;
+        return [
+            max ? (zh ? `添加 1 至 ${max} 张参考图，描述想修改的内容` : `Add 1–${max} reference images and describe the edits`) : (zh ? "输入画面描述即可生成图片，无需参考图" : "Generate an image from a text description"),
+            `${zh ? "清晰度" : "Resolution"}  ${image.resolution.values.map((v) => v.toUpperCase()).join(" / ")}`,
+            `${zh ? "画幅" : "Ratios"}  ${image.size.values.join(" / ")}`,
+        ];
+    }
+    if (model.endsWith("::ahab-audio-1")) return zh ? ["描述音乐风格、乐器和节奏", "可选填歌词，生成带人声的音乐"] : ["Describe the style, instruments and tempo", "Add lyrics for vocals"];
+    if (model.endsWith("::ahab-audio-2")) return zh ? ["添加一段已获授权的参考音频", "输入要朗读的文字，按参考音色合成语音"] : ["Add an authorized reference recording", "Enter the text to synthesize in that voice"];
+    if (text) return [zh ? "适合撰写脚本、拆分镜头和润色提示词" : "Write scripts, plan shots and refine prompts", `${zh ? "上下文" : "Context"} ${text.contextWindowTokens} · ${zh ? "最大输出" : "Max output"} ${text.maxOutputTokens} tokens`];
+    return [];
+}
+
 export function ModelLabel({
     config,
     model,
@@ -555,18 +600,16 @@ export function ModelLabel({
     const textReferences = capability === "text" ? modelCapabilityConfigFor(config, model).text?.references : undefined;
     const capabilityTag = referenceCapabilityTag(videoProfile?.references ?? textReferences);
     const modelTags = capabilityTag ? [capabilityTag, ...(logicalCost?.tags || [])] : logicalCost?.tags;
-    const studioVideo = /^ahab-comfy::ahab-video-([1-4])$/.exec(model)?.[1];
-    if (studioVideo) {
-        const title = logicalCost?.displayName || pickerModelDisplayName(config, model, showConfiguredModelName);
-        const details = studioVideo === "2"
-            ? ["pi-H3 · 首帧或首尾帧", "Pika · 文生视频、图生视频、多参考"]
-            : ["文生视频、图生视频、多参考", "支持 7 张图、3 段视频、3 段音频"];
+    if (model.startsWith("ahab-comfy::")) {
+        const title = logicalCost?.displayName?.trim() || configuredModelDisplayName(config, model);
+        const details = studioWorkflowDetails(config, model);
         return (
             <span className="flex w-full min-w-0 items-start gap-2 py-1 text-left" style={{ whiteSpace: "normal", lineHeight: 1.5 }}>
                 <span className="mt-0.5 grid size-5 shrink-0 place-items-center"><ModelIcon config={config} model={model} /></span>
                 <span className="min-w-0 flex-1" style={{ overflowWrap: "anywhere" }}>
-                    <strong className="block text-[var(--fs-label)] font-semibold">{title}</strong>
-                    {details.map((text) => <span key={text} className="mt-0.5 block text-xs" style={{ color: theme.node.muted }}>{text}</span>)}
+                    <strong className="mb-1 block text-sm font-semibold">{title}</strong>
+                    {details.map((text) => text && <span key={text} className="mt-1 block text-xs leading-relaxed" style={{ color: theme.node.muted }}>{text}</span>)}
+                    {disabledReason && <span className="mt-1 block text-xs">{disabledReason}</span>}
                 </span>
             </span>
         );
@@ -692,7 +735,7 @@ function modelMenuPrice(config: AiConfig, model: string, capability?: ModelCapab
 
 function pickerModelDisplayName(config: AiConfig, model: string, showConfiguredModelName: boolean) {
     const name = showConfiguredModelName ? configuredModelDisplayName(config, model) : modelDisplayName(config, model);
-    return isDirectSystemModel(config, model) ? `${name} · ${modelChannelLabel(config, model)}` : name;
+    return isDirectSystemModel(config, model) && !model.startsWith("ahab-comfy::") ? `${name} · ${modelChannelLabel(config, model)}` : name;
 }
 
 function pickerModelOptionLabel(config: AiConfig, model: string, showConfiguredModelName: boolean) {
@@ -707,7 +750,7 @@ function pickerModelOptionLabel(config: AiConfig, model: string, showConfiguredM
 function triggerLabelParts(config: AiConfig, model: string, creationVariant: boolean, showConfiguredModelName: boolean): { primary: string; secondary: string } {
     const displayName = showConfiguredModelName ? configuredModelDisplayName(config, model) : modelDisplayName(config, model);
     let secondary = "";
-    if (isDirectSystemModel(config, model)) {
+    if (isDirectSystemModel(config, model) && !model.startsWith("ahab-comfy::")) {
         secondary = modelChannelLabel(config, model);
     } else if (!creationVariant) {
         const channel = resolveModelChannel(config, model);

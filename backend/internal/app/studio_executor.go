@@ -118,6 +118,10 @@ func studioDimensions(v map[string]any, in canvasGenerationInput) (int, int) {
 			width, height = 1088, 608
 		case "768":
 			width, height = 1344, 768
+		case "1080":
+			width, height = 1920, 1080
+		case "1440", "2k":
+			width, height = 2560, 1440
 		}
 		switch size {
 		case "9:16":

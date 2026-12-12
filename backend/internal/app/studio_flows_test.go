@@ -1,6 +1,7 @@
 package app
 
 import (
+	"slices"
 	"testing"
 	"yingce/backend/internal/model"
 )
@@ -45,6 +46,57 @@ func TestStudioToolVariants(t *testing.T) {
 	for _, raw := range []string{`{"name":"a","function":"b","arguments":{}}`, `{"function":"a","arguments":null}`, `{"arguments":{}}`} {
 		if _, _, err := studioParseTool(raw); err == nil {
 			t.Fatalf("accepted %s", raw)
+		}
+	}
+}
+
+func TestStudioTwoPassResolution(t *testing.T) {
+	for k, f := range studioFlows() {
+		req := studioRequest(k, f)
+		if req.Capability != "video" {
+			continue
+		}
+		profile := req.CapabilityConfig.Video
+		for _, q := range []string{"1080p", "1440p"} {
+			if slices.Contains(profile.Resolutions, q) != (k == "ahab-video-1") {
+				t.Fatal(k, profile.Resolutions)
+			}
+		}
+		in := canvasGenerationInput{Mode: "video", Prompt: "Daisy"}
+		in.Config.VideoSeconds = "5"
+		for _, tc := range []struct {
+			tier, ratio   string
+			width, height int
+		}{
+			{"1080p", "16:9", 1920, 1080}, {"1080", "9:16", 1080, 1920},
+			{"1080p", "1:1", 1080, 1080}, {"1080p", "4:3", 1440, 1080},
+			{"1440p", "16:9", 2560, 1440}, {"2K", "3:4", 1440, 1920},
+		} {
+			in.Config.Size, in.Config.VQuality = tc.ratio, tc.tier
+			g, err := studioBuild(f, k, in, []string{"daisy.png"})
+			if k != "ahab-video-1" {
+				if err == nil {
+					t.Fatal(k, "accepted", tc)
+				}
+				continue
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			v, out := g["20"].Inputs, g["29"].Inputs
+			w, h := (tc.width+31)/32*32, (tc.height+31)/32*32
+			if v["width"] != w || v["height"] != h || out["audio"] == nil {
+				t.Fatal(tc, v, out)
+			}
+			crop := g["crop"].Inputs
+			if w == tc.width && h == tc.height {
+				if crop != nil {
+					t.Fatal(tc, "unexpected crop")
+				}
+			} else if g["crop"].Class != "ImageCrop" || crop["width"] != tc.width || crop["height"] != tc.height ||
+				crop["x"] != (w-tc.width)/2 || crop["y"] != (h-tc.height)/2 || crop["image"] == nil || out["images"].([]any)[0] != "crop" {
+				t.Fatal(tc, crop, out)
+			}
 		}
 	}
 }

@@ -78,6 +78,9 @@ func studioRequest(key string, f studioFlow) ChannelModelRequest {
 		// H3 encodes in 32-pixel steps. Expose real sizes, not the generic provider's 4K menu.
 		v.Resolutions = []string{"480p", "608p", "768p"}
 		v.DefaultResolution = "608p"
+		if key == "ahab-video-1" {
+			v.Resolutions = append(v.Resolutions, "1080p", "1440p")
+		}
 		if key == "ahab-video-3" {
 			v.DefaultResolution = "768p"
 		}

@@ -31,6 +31,24 @@ function videoConfig(generateAudio: { supported: boolean; default: boolean }): A
     };
 }
 
+test("二采可以直出 1080P 和 2K，切换其他工作流后回到其支持的档位", () => {
+    const config = videoConfig({ supported: true, default: true });
+    const channel = config.channels[0];
+    channel.id = "ahab-comfy";
+    const cost = channel.modelCosts![0];
+    const video = cost.capabilityConfig!.video!;
+    channel.models = ["ahab-video-1", "ahab-video-3"];
+    channel.modelCosts = channel.models.map((model, i) => ({
+        ...cost, model, capabilityConfig: { ...cost.capabilityConfig!, video: { ...video, defaultResolution: "768p", resolutions: i ? ["768p"] : ["768p", "1080p", "1440p"] } },
+    }));
+    for (const videoQuality of ["1080", "1440"]) {
+        const high = creationVideoSettings(config, "ahab-comfy::ahab-video-1", { videoQuality });
+        expect(high.videoQuality).toBe(videoQuality);
+        expect(creationVideoConfig(config, "ahab-comfy::ahab-video-1", high).vquality).toBe(videoQuality);
+        expect(creationVideoSettings(config, "ahab-comfy::ahab-video-3", high).videoQuality).toBe("768");
+    }
+});
+
 test("视频任务在准备素材前校验参考视频段数和总时长", async () => {
     const config = videoConfig({ supported: false, default: false });
     const profile = config.channels[0].modelCosts![0].capabilityConfig!.video!;
