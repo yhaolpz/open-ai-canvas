@@ -48,6 +48,7 @@ const DatabaseBackupSettingsPage = lazyAdminPage(() => import("@/pages/admin/set
 const ArkPrivateAssetsSettingsPage = lazyAdminPage(() => import("@/pages/admin/settings/ark-private-assets-settings-page"));
 const ResponseInterceptionSettingsPage = lazyAdminPage(() => import("@/pages/admin/settings/response-interception-settings-page"));
 const ThirdPartySettingsPage = lazyAdminPage(() => import("@/pages/admin/settings/libtv-settings-page"));
+const MigrationPage = lazyAdminPage(() => import("@/pages/admin/studio-migration-page"));
 const WorkbenchToolsPage = lazyAdminPage(() => import("@/pages/admin/workbench-tools/workbench-tools-page"));
 const PoseLibraryAdminPage = lazyAdminPage(() => import("@/pages/admin/pose-library/pose-library-page"));
 const SystemUpdatePage = lazyAdminPage(() => import("@/pages/admin/settings/system-update-page"));
@@ -250,6 +251,7 @@ const routes: RouteObject[] = [
                     { path: "discover-canvases", element: <AdminDiscoverCanvasesPage /> },
                     { path: "mcp", element: <AdminMCPPage /> },
                     { path: "tasks", element: deferred(<TasksPage />) },
+          { path: "migration", element: deferred(<MigrationPage />) },
                     { path: "workbench-tools", element: <WorkbenchToolsPage /> },
                     { path: "pose-library", element: <PoseLibraryAdminPage /> },
                     { path: "skills", element: <AdminSkillsPage /> },

@@ -146,6 +146,7 @@ func run(ctx context.Context) error {
 			return fmt.Errorf("studio access: %w", err)
 		}
 		api.Use(access)
+		handler.RegisterStudioMigration(api, svc)
 	} else {
 		handler.RegisterOAuthCallbackRoutes(r, svc)
 	}
