@@ -7,27 +7,42 @@ import { composeDocumentTitle } from "@/lib/document-title";
 import { applySkinTheme, DEFAULT_CLASSIC_SKIN, normalizeSkinDefinition } from "@/lib/skin-themes";
 import { applyThemeBrandVariables, applyThemePackCanvas } from "@/themes/apply";
 import { useDocumentTitleStore } from "@/stores/use-document-title-store";
+import { useLocaleStore } from "@/stores/use-locale-store";
+
+const english = useLocaleStore.getState().locale === "en-US";
+const studioName = english ? "Studio" : "创作台";
+const studioAssistantName = english ? "Studio assistant" : "创作助手";
+const studioDescription = english ? "A workspace for AI filmmaking and short-form video." : "面向 AI 影视与短剧创作的工作台。";
+const studioCanvasCopy = {
+    agentName: studioAssistantName,
+    launcherLabel: "",
+    panelTitle: studioAssistantName,
+    welcomeTitle: english ? "What would you like to make?" : "今天想创作什么？",
+    welcomeDescription: english ? "Describe your idea or reference something on the canvas." : "说说你的想法，也可以引用画布上的内容。",
+    inputPlaceholder: english ? "Describe what to do. Use @ to reference the canvas." : "输入创作指令，用 @ 引用画布内容",
+};
+const studioCanvasAppearance = { ...DEFAULT_CANVAS_APPEARANCE, ...studioCanvasCopy };
 
 export const DEFAULT_PUBLIC_APPEARANCE: PublicAppearance = {
     updates: DEFAULT_UPDATE_ANNOUNCEMENT,
-    canvas: DEFAULT_CANVAS_APPEARANCE,
+    canvas: studioCanvasAppearance,
     schemaVersion: 10,
-    brandName: "影策",
-    brandSlug: "open-ai-canvas",
+    brandName: studioName,
+    brandSlug: "studio",
     authHeroTitle: "让一个故事，\n从文字走向银幕。",
     authHeroDescription: "",
-    logoUrl: "/logo.svg",
-    darkLogoUrl: "/logo.svg",
+    logoUrl: "/ahab-mark.png",
+    darkLogoUrl: "/ahab-mark.png",
     logoFrameEnabled: true,
     authVideoUrl: "https://boss-shjd.biliapi.net/updream/aniforge/video/video_bbcb00bd-650d-4249-9346-5cd21fd2484c_m1hc-u0-1pu13x-3v1s.mp4",
     authVideoPosterUrl: "https://i0.hdslb.com/bfs/aitool/aniforge/image/02933f26-5f1b-49ff-a811-b7f95ee5e5b8_m1hc-u0-sau.jpg",
     authVideoAutoplay: true,
     skinId: "classic",
     activeSkin: DEFAULT_CLASSIC_SKIN,
-    seoTitle: "影策",
-    seoDescription: "影策，面向 AI 影视与短剧创作的工作台。",
+    seoTitle: studioName,
+    seoDescription: studioDescription,
     seoKeywords: "",
-    footerCopyright: `© ${new Date().getFullYear()} 影策. All rights reserved.`,
+    footerCopyright: `© ${new Date().getFullYear()} ${studioName}`,
     icpFilingEnabled: false,
     icpFilingNumber: "",
     redeemPurchaseUrl: "",
@@ -64,26 +79,30 @@ useDocumentTitleStore.subscribe(() => {
 });
 
 export function normalizePublicAppearance(value?: Partial<PublicAppearance> | null): PublicAppearance {
-    const brandName = String(value?.brandName || "").trim();
-    const brandSlug = normalizeBrandSlug(value?.brandSlug);
+    const usesServerDefaults = value?.revision === "builtin" && !value?.configured;
+    const brandName = usesServerDefaults ? DEFAULT_PUBLIC_APPEARANCE.brandName : String(value?.brandName || "").trim();
+    const brandSlug = normalizeBrandSlug(usesServerDefaults ? DEFAULT_PUBLIC_APPEARANCE.brandSlug : value?.brandSlug);
     const authHeroTitle = normalizeAppearanceCopy(value?.authHeroTitle, DEFAULT_PUBLIC_APPEARANCE.authHeroTitle);
     const authHeroDescription = normalizeAppearanceCopy(value?.authHeroDescription, DEFAULT_PUBLIC_APPEARANCE.authHeroDescription, true);
     const customVideo = Boolean(value?.authVideoConfigured);
-    const logoUrl = safeAppearanceURL(value?.logoUrl, DEFAULT_PUBLIC_APPEARANCE.logoUrl);
-    const darkLogoUrl = safeAppearanceURL(value?.darkLogoUrl, logoUrl);
+    const logoUrl = safeAppearanceURL(value?.logoConfigured ? value.logoUrl : undefined, DEFAULT_PUBLIC_APPEARANCE.logoUrl);
+    const darkLogoUrl = safeAppearanceURL(value?.darkLogoConfigured ? value.darkLogoUrl : undefined, logoUrl);
     const resolvedBrandName = brandName || DEFAULT_PUBLIC_APPEARANCE.brandName;
-    const seoTitle = normalizeAppearanceCopy(value?.seoTitle, resolvedBrandName);
-    const seoDescription = normalizeAppearanceCopy(value?.seoDescription, `${resolvedBrandName}，面向 AI 影视与短剧创作的工作台。`, true);
+    const seoTitle = normalizeAppearanceCopy(usesServerDefaults ? DEFAULT_PUBLIC_APPEARANCE.seoTitle : value?.seoTitle, resolvedBrandName);
+    const seoDescription = normalizeAppearanceCopy(usesServerDefaults ? DEFAULT_PUBLIC_APPEARANCE.seoDescription : value?.seoDescription, `${resolvedBrandName}，面向 AI 影视与短剧创作的工作台。`, true);
     const seoKeywords = normalizeAppearanceCopy(value?.seoKeywords, "", true);
-    const footerCopyright = normalizeAppearanceCopy(value?.footerCopyright, `© ${new Date().getFullYear()} ${resolvedBrandName}. All rights reserved.`);
+    const footerCopyright = normalizeAppearanceCopy(usesServerDefaults ? DEFAULT_PUBLIC_APPEARANCE.footerCopyright : value?.footerCopyright, `© ${new Date().getFullYear()} ${resolvedBrandName}. All rights reserved.`);
     const icpFilingNumber = normalizeAppearanceCopy(value?.icpFilingNumber, "", true);
     const redeemPurchaseUrl = typeof value?.redeemPurchaseUrl === "string" ? safeAppearanceURL(value.redeemPurchaseUrl, "") : "";
+    const serverCanvas = value?.canvas;
+    const stockCanvasCopy = serverCanvas && (Object.keys(studioCanvasCopy) as (keyof typeof studioCanvasCopy)[]).every((key) => serverCanvas[key] === DEFAULT_CANVAS_APPEARANCE[key]);
+    const canvas = { ...studioCanvasAppearance, ...serverCanvas, ...(usesServerDefaults && stockCanvasCopy ? studioCanvasCopy : {}) };
     return {
         ...DEFAULT_PUBLIC_APPEARANCE,
         ...value,
         schemaVersion: 10,
         updates: normalizeUpdateAnnouncement(value?.updates),
-        canvas: { ...DEFAULT_CANVAS_APPEARANCE, ...value?.canvas },
+        canvas,
         brandName: resolvedBrandName,
         brandSlug,
         authHeroTitle,
@@ -185,7 +204,6 @@ export function appearanceLogoURL(appearance: PublicAppearance, theme: "light" |
 }
 
 export function brandStudioLabel(appearance: PublicAppearance) {
-    if (appearance.brandName === DEFAULT_PUBLIC_APPEARANCE.brandName && appearance.brandSlug === DEFAULT_PUBLIC_APPEARANCE.brandSlug) return "YINGCE STUDIO";
     return appearance.brandSlug.replace(/-+/g, " ").toLocaleUpperCase();
 }
 

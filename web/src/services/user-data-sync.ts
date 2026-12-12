@@ -6,7 +6,7 @@ import { ApiError } from "@/services/api/request";
 import { canvasContentHash, sameCanvasContent } from "@/lib/canvas/canvas-content";
 import { rebaseCanvasLocalEdits } from "@/lib/canvas/canvas-sync-rebase";
 import { fenceRejectedTaskTimestampMutation, repairLegacyTaskIdFence } from "@/lib/canvas/canvas-task-mutation";
-import { getActiveUserScope } from "@/lib/user-scope";
+import { getActiveUserScope, GUEST_SCOPE } from "@/lib/user-scope";
 import { localForageStorageForScope } from "@/lib/localforage-storage";
 import { appQueryClient } from "@/lib/query-client";
 import { parseAssetRecordList } from "@/lib/asset-record";
@@ -308,6 +308,11 @@ export async function loadCanvasProjectForEditing(id: string, options: { onLoad?
     if (draft) {
         options.onLoad?.(draft);
         return draft;
+    }
+    if (getActiveUserScope() === GUEST_SCOPE) {
+        const local = useCanvasStore.getState().openProject(id);
+        if (local) options.onLoad?.(local);
+        return local ?? undefined;
     }
     const mode = "normal";
     const existing = remoteProjectLoadPromises.get(id);

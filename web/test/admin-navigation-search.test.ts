@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "bun:test";
 import { searchAdminNavigation } from "../src/pages/admin/lib/navigation-search";
+import { workspaceAdminGroups } from "../src/lib/workspace-administration";
 
 const entries = [
     { path: "/admin/email-logs", label: "邮件记录", group: "运营监控", keywords: "发送 验证码" },
@@ -26,13 +27,15 @@ test("精确页面名优先，搜索不引入调用方未提供的入口", () =>
 test("搜索和侧栏共用菜单，每个搜索入口都对应已注册后台路由", () => {
     const shell = readFileSync(new URL("../src/pages/admin/components/admin-shell.tsx", import.meta.url), "utf8");
     const router = readFileSync(new URL("../src/router.tsx", import.meta.url), "utf8");
-    const menu = shell.slice(shell.indexOf("const adminNavigation:"), shell.indexOf("function isAdminNavigationPath"));
-    const paths = [...menu.matchAll(/path: "([^"]+)"/g)].map((match) => match[1]);
-    expect(paths.length).toBeGreaterThan(30);
+    const pages = workspaceAdminGroups.flatMap((group) => group.pages);
+    const paths = pages.map((page) => page.path);
+    expect(pages.find((page) => page.path === "/admin/plugins")?.adminOnly).toBe(true);
     expect(new Set(paths).size).toBe(paths.length);
     for (const path of paths) {
         if (path !== "/admin") expect(router).toContain(`path: "${path.slice("/admin/".length)}"`);
     }
-    expect(shell).toContain("visibleNavigationGroups(features).flatMap");
+    expect(shell).toContain("navigationGroups.flatMap");
+    expect(shell).toContain("<AdminNavigation collapsed={collapsed} groups={navigationGroups} />");
+    expect(shell).toContain("<MobileAdminNavigation groups={navigationGroups} />");
     expect(shell).toContain("<AdminGlobalSearch entries={searchEntries} />");
 });

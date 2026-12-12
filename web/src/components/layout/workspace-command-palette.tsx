@@ -6,9 +6,8 @@ import { useNavigate } from "react-router";
 import { navigationTools } from "@/constant/navigation-tools";
 import { Kbd } from "@/components/ui/base/kbd";
 import { cn } from "@/lib/utils";
-import { openWorkspaceWallet } from "@/lib/workspace-wallet";
 import { useUserStore } from "@/stores/use-user-store";
-import { useSkillLibraryAccess } from "@/lib/skill-access";
+import { isGuestWorkspacePath } from "@/lib/guest-workspace";
 import { useTranslation } from "react-i18next";
 
 type PaletteEntry = {
@@ -23,7 +22,7 @@ type PaletteEntry = {
 export function WorkspaceCommandPalette({ open, onClose }: { open: boolean; onClose: () => void }) {
     const navigate = useNavigate();
     const features = useUserStore((state) => state.features);
-    const canUseSkills = useSkillLibraryAccess();
+    const user = useUserStore((state) => state.user);
     const [query, setQuery] = useState("");
     const [highlight, setHighlight] = useState(0);
     const inputRef = useRef<HTMLInputElement>(null);
@@ -33,19 +32,19 @@ export function WorkspaceCommandPalette({ open, onClose }: { open: boolean; onCl
             const tool = navigationTools.find((item) => item.slug === slug);
             return { id: slug, title: tool ? t(tool.labelKey) : slug, icon: tool?.icon ?? Home, to };
         };
-        return [
+        const navigation: PaletteEntry[] = [
             { id: "home", title: t("shell.palette.home"), icon: Home, to: "/" },
             ...(features.shortDramaEnabled ? [toolEntry("projects", "/projects")] : []),
             toolEntry("canvas", "/canvas"),
             ...(features.taskCenterEnabled ? [toolEntry("tasks", "/tasks")] : []),
             toolEntry("assets", "/assets"),
-            ...(canUseSkills ? [toolEntry("skills", "/skills")] : []),
-            ...(features.creditsEnabled ? [{ ...toolEntry("wallet"), run: () => openWorkspaceWallet() }] : []),
+            toolEntry("skills", "/skills"),
             toolEntry("settings", "/settings"),
             // 与 ⌘/Ctrl+J 相同：打开平台 Agent 面板。
             { id: "agent", title: t("shell.palette.agent"), icon: Bot, run: () => useGlobalAgentStore.getState().openAgent() },
         ];
-    }, [features, t, i18n.language, canUseSkills]);
+        return user ? navigation : navigation.filter((entry) => entry.to && isGuestWorkspacePath(entry.to));
+    }, [features, t, i18n.language, user]);
 
     const filtered = useMemo(() => {
         const keyword = query.trim().toLowerCase();

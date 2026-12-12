@@ -16,7 +16,6 @@ describe("workspace route loading", () => {
 
         expect(deferred).toContain("<WorkspaceRouteLoader />");
         expect(deferred).not.toContain("FullScreenLoader");
-        expect(router).toContain("fullScreenDeferred(<LoginPage />)");
         expect(router).toContain("fullScreenDeferred(<SharedCanvasPage />)");
     });
 
@@ -69,7 +68,7 @@ describe("workspace route loading", () => {
         expect(router).toContain('{ path: "/create", element: deferred(<CreatePage />) }');
         expect(router).toContain("<RequireAuth allowAnonymous={isGuestWorkspacePath(pathname)}>");
         expect(router).toContain('{ path: "/assets", element: <RequireAuth>{deferred(<AssetsPage />)}</RequireAuth> }');
-        expect(router).toMatch(/path: "\/canvas\/:id",\s+element: \(\s+<RequireAuth>\s+<CanvasProjectPage \/>\s+<\/RequireAuth>\s+\),/);
+        expect(router).toContain('{ path: "/canvas/:id", element: <CanvasProjectPage /> }');
         expect(router).not.toContain('path: "/home"');
         expect(router).not.toContain("HomePage");
         expect(navigation).toContain('{ ...toolItem("create", "/", t), id: "home", title: t("nav.sidebar.home") }');
@@ -135,28 +134,21 @@ describe("workspace route loading", () => {
     });
 });
 
-describe("workspace wallet entry", () => {
-    test("opens the credits modal instead of a dedicated wallet page", () => {
+describe("legacy account and wallet routes", () => {
+    test("redirects old account and wallet routes to creation and hides workspace credits shortcuts", () => {
         const router = source("../src/router.tsx");
         const modules = source("../src/lib/workspace-route-modules.ts");
-        const host = source("../src/components/layout/workspace-wallet-modal.tsx");
         const palette = source("../src/components/layout/workspace-command-palette.tsx");
-        const canvasTopBar = source("../src/pages/canvas/canvas-project-top-bar.tsx");
         const topBar = source("../src/components/layout/workspace-top-bar.tsx");
         const css = source("../src/styles/globals.css");
 
-        expect(router).toContain('path: "/wallet"');
-        expect(router).toContain("element: <RequireAuth>{null}</RequireAuth>");
+        expect(router).toContain('["/login", "/register", "/forgot-password", "/wallet"].map((path) => ({ path, element: <Navigate to="/" replace /> }))');
         expect(router).not.toMatch(/\bWalletPage\b/);
         expect(router).not.toContain("loadWalletPage");
         expect(modules).not.toContain("pages/wallet");
-        expect(host).toContain('pathname !== "/wallet"');
-        expect(host).toContain("openWorkspaceWallet");
-        expect(palette).toContain("run: () => openWorkspaceWallet()");
+        expect(palette).not.toContain("openWorkspaceWallet");
         expect(palette).not.toContain('"/wallet"');
-        expect(canvasTopBar).toContain("openWorkspaceWallet()");
-        expect(canvasTopBar).not.toContain('to="/wallet"');
-        expect(topBar).toContain("openWorkspaceWallet()");
+        expect(topBar).not.toContain("openWorkspaceWallet");
         expect(css).not.toContain(".wallet-library-page");
         expect(css).not.toContain(".wallet-market-page");
     });

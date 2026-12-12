@@ -1,4 +1,5 @@
 import { CollectionToolbar } from "@/components/layout/collection-toolbar";
+import { AIMessageMarkdown } from "@/components/ai/ai-message-markdown";
 import { AppModal } from "@/components/ui/product/app-modal";
 import { App, Button, Dropdown, Input } from "antd";
 import { ListSearchInput } from "@/components/ui/base/list-search-input";
@@ -45,6 +46,9 @@ import { SkillDetailModal } from "@/pages/skills/skill-detail-drawer";
 import { SkillEditorDrawer } from "@/pages/skills/skill-editor-drawer";
 import { SkillInstallModal } from "@/pages/skills/skill-install-modal";
 import { SkillShowcaseCover } from "@/pages/skills/skill-showcase-cover";
+import builtinSkills from "../../../../backend/builtin/curated/manifest.json";
+import builtinSkillCovers from "../../../../backend/builtin/curated/covers.json";
+import builtinSkillEntries from "virtual:builtin-skill-entries";
 import {
     addSkill,
     createSkillLibraryCategory,
@@ -65,7 +69,7 @@ import {
     type SkillScope,
     type SkillSort,
 } from "@/services/api/skills";
-import { useSkillAdministrationAccess } from "@/lib/skill-access";
+import { useSkillAdministrationAccess, useSkillLibraryAccess } from "@/lib/skill-access";
 import { Select } from "@/components/ui/base/select";
 import { useSkillCuration, curationQuery, curationIcon, effectiveCurationRoot } from "@/components/skills/skill-curation-browser";
 import { SkillRecommendationsModal } from "@/components/skills/skill-recommendations-modal";
@@ -76,6 +80,7 @@ const scopeOptions: { label: string; value: SkillScope; icon: LucideIcon }[] = [
     { label: "我创建的", value: "created", icon: UserRound },
     { label: "我的收藏", value: "favorites", icon: Heart },
 ];
+
 
 /* 分类图标映射：左侧导航里的分类图标，未知分类回退 Boxes。 */
 const categoryIcons: Record<string, LucideIcon> = {
@@ -98,6 +103,95 @@ const sortOptions: { label: string; value: SkillSort }[] = [
  * 范围切换会清空分类筛选，避免切到「我的技能」后仍带着广场分类这类看不见的过滤条件。
  */
 export default function SkillsPage() {
+    const canUseSkills = useSkillLibraryAccess();
+    return canUseSkills ? <AccountSkillsPage /> : <BuiltinSkillsPage />;
+}
+
+function BuiltinSkillsPage() {
+    const navigate = useNavigate();
+    const { message } = App.useApp();
+    const [search, setSearch] = useState("");
+    const [selectedSkill, setSelectedSkill] = useState<(typeof builtinSkills)[number] | null>(null);
+    const query = search.trim().toLocaleLowerCase();
+    const covers: Readonly<Record<string, string>> = builtinSkillCovers;
+    const visibleSkills = builtinSkills.filter(({ name, description }) => `${name} ${description}`.toLocaleLowerCase().includes(query));
+    const instruction = selectedSkill ? builtinSkillEntries[selectedSkill.key] ?? "" : "";
+    const copySkill = async () => {
+        try {
+            await navigator.clipboard.writeText(instruction);
+            message.success("已复制技能正文");
+        } catch {
+            message.error("复制失败，可以选中正文手动复制。");
+        }
+    };
+
+    return (
+        <WorkspacePage className="library-page skills-library-page">
+            <div className="studio-band skills-library-band">
+                <PageHeader title="技能库" description="浏览分镜、角色设定、提示词和审片等内置技能。" />
+            </div>
+            <CollectionToolbar label="技能搜索" active={Boolean(query)} onReset={() => setSearch("")}>
+                <ListSearchInput value={search} onValueChange={setSearch} placeholder="搜索技能名称或用途" aria-label="搜索技能" />
+            </CollectionToolbar>
+            {visibleSkills.length ? (
+                <div className="skill-tile-grid">
+                    {visibleSkills.map((skill) => {
+                        const cover = covers[skill.key];
+                        return (
+                            <article key={skill.key} className="product-collection-card skill-tile relative" data-accent={skillAccent(skill.category)}>
+                                <div className="skill-tile-head">
+                                    <span className="skill-tile-glyph" aria-hidden="true">{skillGlyph(skill.name)}</span>
+                                    <div className="skill-tile-heading">
+                                        <h3 className="skill-tile-name">{skill.name}</h3>
+                                        <span className="skill-tile-chip">{skillCategoryLabel(skill.category)}</span>
+                                    </div>
+                                </div>
+                                {cover ? <SkillShowcaseCover media={[{ type: "image", showcaseUri: cover, showcaseUrl: cover }]} variant="card" /> : null}
+                                <p className="skill-tile-description">{skill.description}</p>
+                                <button
+                                    type="button"
+                                    aria-label={`查看 ${skill.name}`}
+                                    className="absolute inset-0 z-10 cursor-pointer rounded-[inherit] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--control-focus-ring)]"
+                                    onClick={() => setSelectedSkill(skill)}
+                                />
+                            </article>
+                        );
+                    })}
+                </div>
+            ) : (
+                <WorkspaceState compact kind="no-results" title="没有找到匹配的技能" />
+            )}
+            <AppModal
+                title={selectedSkill?.name}
+                open={Boolean(selectedSkill)}
+                onCancel={() => setSelectedSkill(null)}
+                width={760}
+                footer={[
+                    <Button key="copy" disabled={!instruction} onClick={() => void copySkill()}>复制技能正文</Button>,
+                    <Button
+                        key="use"
+                        type="primary"
+                        disabled={!instruction}
+                        onClick={() => navigate("/", { state: { skillDraft: `请按以下技能处理我的创作需求。\n\n${instruction}\n\n我的创作需求：\n` } })}
+                    >
+                        用于创作
+                    </Button>,
+                ]}
+            >
+                {selectedSkill ? <p className="mb-4 text-sm text-muted-foreground">{selectedSkill.description}</p> : null}
+                {instruction ? (
+                    <div className="max-h-[55dvh] overflow-y-auto pr-3">
+                        <AIMessageMarkdown>{instruction}</AIMessageMarkdown>
+                    </div>
+                ) : (
+                    <p role="status" className="text-sm text-muted-foreground">暂时无法读取技能正文。</p>
+                )}
+            </AppModal>
+        </WorkspacePage>
+    );
+}
+
+function AccountSkillsPage() {
     const { curation, error: curationError, retry: retryCuration } = useSkillCuration();
     const [platformCategory, setPlatformCategory] = useState("");
     const { message, modal } = App.useApp();

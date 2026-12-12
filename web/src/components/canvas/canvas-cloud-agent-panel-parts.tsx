@@ -13,6 +13,7 @@ import { usePopoverAnchorAlign } from "@/hooks/use-popover-anchor-align";
 import { useAgentLauncherPosition } from "./use-agent-launcher-position";
 import { resolveAgentLauncherAvatarHeight } from "@/lib/canvas/agent-launcher-position";
 import { matchPath, useLocation } from "react-router";
+import { useTranslation } from "react-i18next";
 import { workspacePagePath } from "@/lib/workspace-routes";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { cn } from "@/lib/utils";
@@ -21,7 +22,7 @@ import { agentAvatarBundleFileURL, live2DModelURL } from "@/services/api/appeara
 import { AgentAvatarVideo } from "@/components/canvas/agent-avatar-video";
 import { useThemePack } from "@/themes/use-theme-pack";
 import { AgentOrb, agentOrbStateForAvatar } from "@/components/ui/agent-orb";
-import { ArrowDown, Brain, Check, ChevronDown, Clapperboard, Download, Ellipsis, LoaderCircle, Maximize2, MessageSquarePlus, Minus, PanelRight, PictureInPicture2, Scaling, Settings2, ShieldCheck, X, Blocks } from "lucide-react";
+import { ArrowDown, Brain, Check, ChevronDown, Download, Ellipsis, LoaderCircle, Maximize2, MessageCircleMore, Minus, PanelRight, PictureInPicture2, Scaling, Settings2, ShieldCheck, SquarePen, X, Blocks } from "lucide-react";
 import { agentModifierShortcut } from "@/lib/canvas/agent-outbox";
 import { Button, Input, Popover } from "antd";
 import { CanvasAnchoredDropdown as Dropdown } from "./canvas-anchored-dropdown";
@@ -67,19 +68,23 @@ export const AgentLauncher = memo(function AgentLauncher({
     hidden?: boolean;
     onOpen: () => void;
 }) {
+    const { t } = useTranslation();
     const appearance = useEffectiveCanvasAppearance();
     const appearanceResolved = useAppearanceStore((state) => state.resolved);
     const appearanceRevision = useAppearanceStore((state) => state.appearance.revision);
     const pack = useThemePack();
     const { avatar: avatarPreference } = usePersonalAppearancePreferences();
-    const themeCapsule = avatarPreference === "site" && pack?.launcher?.defaultForm === "capsule" && appearance.avatarType === "bundle" && !appearance.avatarBundleResourceId && appearance.avatarAssetScope !== "personal";
+    const usesBuiltinAvatar = avatarPreference === "site" && appearance.avatarType === "bundle" && !appearance.avatarBundleResourceId && appearance.avatarAssetScope !== "personal";
+    const themeCapsule = usesBuiltinAvatar && pack?.launcher?.defaultForm === "capsule";
+    const studioLauncher = usesBuiltinAvatar && !pack;
+    const compactLauncher = studioLauncher || themeCapsule;
     const live = appearance.avatarType === "live2d" && Boolean(appearance.live2dResourceId && appearance.live2dEntry);
     const avatarState = agentAvatarStateForRunStatus(status);
     const assetScope = appearance.avatarAssetScope ?? "public";
     const bundleManifestURL = appearance.avatarBundleResourceId ? agentAvatarBundleFileURL(appearance.avatarBundleResourceId, "avatar.json", assetScope, appearanceRevision) : "/doll/avatar.json";
     const [bundleManifestState, setBundleManifestState] = useState<{ url: string; manifest: AgentAvatarBundleManifest | null } | null>(null);
     useEffect(() => {
-        if (themeCapsule || appearance.avatarType !== "bundle") {
+        if (compactLauncher || appearance.avatarType !== "bundle") {
             setBundleManifestState(null);
             return;
         }
@@ -96,14 +101,14 @@ export const AgentLauncher = memo(function AgentLauncher({
             }
         })();
         return () => controller.abort();
-    }, [appearance.avatarType, bundleManifestURL, themeCapsule]);
+    }, [appearance.avatarType, bundleManifestURL, compactLauncher]);
     const currentBundleManifestState = bundleManifestState?.url === bundleManifestURL ? bundleManifestState : null;
     const bundleManifest = currentBundleManifestState?.manifest ?? null;
-    const bundleManifestLoading = !themeCapsule && appearance.avatarType === "bundle" && currentBundleManifestState === null;
+    const bundleManifestLoading = !compactLauncher && appearance.avatarType === "bundle" && currentBundleManifestState === null;
     const clip = bundleManifest ? agentAvatarClipForState(appearance, avatarState, bundleManifest) : "";
     const clipFile = bundleManifest?.clips[clip] || "";
     const mediaURL =
-        !themeCapsule && appearance.avatarType === "bundle" && clipFile
+        !compactLauncher && appearance.avatarType === "bundle" && clipFile
             ? appearance.avatarBundleResourceId
                 ? agentAvatarBundleFileURL(appearance.avatarBundleResourceId, clipFile, assetScope, appearanceRevision)
                 : `/doll/${encodeURIComponent(clipFile)}`
@@ -132,21 +137,21 @@ export const AgentLauncher = memo(function AgentLauncher({
     };
     const media = Boolean(mediaURL && !mediaError);
     // 动作切换保留上一帧，只在首次加载或更换动画包时展示占位。
-    const avatarLoading = !collapsed && (bundleManifestLoading || !appearanceResolved || (media && readyBundleURL !== bundleManifestURL));
+    const avatarLoading = !compactLauncher && !collapsed && (bundleManifestLoading || !appearanceResolved || (media && readyBundleURL !== bundleManifestURL));
     const showBuiltinPoster = appearanceResolved && !collapsed && appearance.avatarType === "bundle" && !appearance.avatarBundleResourceId && (bundleManifestLoading || media);
     const aspectRatio = live ? 0.75 : bundleManifest ? bundleManifest.width / bundleManifest.height : appearance.avatarType === "bundle" ? 480 / 432 : 1;
     const largeAvatar = live || media || bundleManifestLoading;
     const pathname = workspacePagePath(useLocation().pathname);
     const inCanvasEditor = Boolean(matchPath("/canvas/:id", pathname));
     // 正文距右边缘 20px，额外留出滚动条和拖动热区。
-    const capsule = themeCapsule && !inCanvasEditor && !collapsed && viewport.width >= 640;
-    const compactOrb = themeCapsule && !capsule;
-    const capsuleText = `问${appearance.agentName}`;
+    const capsule = compactLauncher && !inCanvasEditor && !collapsed && viewport.width >= 640;
+    const compactOrb = compactLauncher && !capsule;
+    const capsuleText = studioLauncher ? t("studio.assistant") : `问${appearance.agentName}`;
     const minRight = matchPath("/admin/channels", pathname) ? 44 : 0;
     // 收起后只留小圆球入口：不加载 Live2D / 动画，也不挡画布。位置以右下角为锚点，收起展开不跳位。
     const keepsAvatarSize = largeAvatar && !collapsed;
-    const height = capsule ? 40 : compactOrb ? 48 : collapsed ? AGENT_LAUNCHER_COLLAPSED_SIZE : keepsAvatarSize ? resolveAgentLauncherAvatarHeight(appearance.avatarHeight, aspectRatio, viewport, inCanvasEditor) : 76;
-    const width = capsule ? Math.min(180, 52 + Array.from(capsuleText).length * 14) : compactOrb ? 48 : collapsed ? AGENT_LAUNCHER_COLLAPSED_SIZE : keepsAvatarSize ? Math.round(height * aspectRatio) : 76;
+    const height = studioLauncher ? 44 : capsule ? 40 : compactOrb ? 48 : collapsed ? AGENT_LAUNCHER_COLLAPSED_SIZE : keepsAvatarSize ? resolveAgentLauncherAvatarHeight(appearance.avatarHeight, aspectRatio, viewport, inCanvasEditor) : 76;
+    const width = studioLauncher ? (capsule ? 118 : 44) : capsule ? Math.min(180, 52 + Array.from(capsuleText).length * 14) : compactOrb ? 48 : collapsed ? AGENT_LAUNCHER_COLLAPSED_SIZE : keepsAvatarSize ? Math.round(height * aspectRatio) : 76;
     const { position, dragging, handlers } = useAgentLauncherPosition(onOpen, width, height, inCanvasEditor, minRight);
     const { onClick, onKeyDown, onDoubleClick, ...pointerHandlers } = handlers;
     // 大形象的外框大多是透明像素：外框不接收指针，只有身体热区可点、可拖，透明处的点击落到下面的页面。
@@ -158,21 +163,22 @@ export const AgentLauncher = memo(function AgentLauncher({
         <>
             <motion.button
                 type="button"
-                aria-label={`打开${appearance.agentName}`}
-                title={live && live2DError ? live2DError : `${approvalPending ? "Agent 等待你的审批" : "打开 Agent 助手"} · 拖动可调整位置，聚焦后可用方向键移动`}
+                aria-label={t("studio.openAssistant", { name: appearance.agentName })}
+                title={live && live2DError ? live2DError : `${approvalPending ? t("studio.awaitingApproval") : t("studio.openAssistant", { name: appearance.agentName })} · ${t("studio.assistantHint")}`}
                 className={cn(
                     "canvas-agent-launcher fixed z-[var(--z-panel-floating)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-current/35",
                     dragging && "is-dragging",
                     collapsed && "is-collapsed",
                     capsule && "is-capsule",
                     compactOrb && "is-orb",
+                    studioLauncher && "is-studio-launcher",
                     avatarLoading && "is-loading",
                     reducedMotion && "is-reduced-motion",
                     bodyHitOnly && "is-body-hit",
                     keepsAvatarSize && live && "canvas-agent-launcher-live2d",
                     keepsAvatarSize && (media || bundleManifestLoading) && "canvas-agent-launcher-media",
                 )}
-                style={{ ...position, width, height, color: theme.node.text, "--canvas-agent-launcher-shadow": theme.spatial.shadow, ...(hidden ? { display: "none" } : null) } as CSSProperties}
+                style={{ ...position, width, height, color: studioLauncher ? undefined : theme.node.text, "--canvas-agent-launcher-shadow": theme.spatial.shadow, ...(hidden ? { display: "none" } : null) } as CSSProperties}
                 aria-hidden={hidden || undefined}
                 tabIndex={hidden ? -1 : undefined}
                 data-canvas-no-zoom
@@ -187,7 +193,12 @@ export const AgentLauncher = memo(function AgentLauncher({
             >
                 {hitInset ? <span className="canvas-agent-launcher-hit" aria-hidden="true" style={{ inset: `${hitInset.top * 100}% ${hitInset.side * 100}% ${hitInset.bottom * 100}%` }} {...pointerHandlers} /> : null}
                 {showBuiltinPoster ? <img src="/doll/mascot-idle.webp" className="canvas-agent-launcher-poster" alt="" aria-hidden="true" draggable={false} width={320} height={288} /> : null}
-                {capsule ? (
+                {studioLauncher ? (
+                    <>
+                        <span className="studio-assistant-glyph" aria-hidden="true"><MessageCircleMore /></span>
+                        {capsule ? <span className="studio-assistant-label">{capsuleText}</span> : null}
+                    </>
+                ) : capsule ? (
                     <>
                         <AgentOrb state={agentOrbStateForAvatar(avatarState)} size={22} />
                         <span className="canvas-agent-launcher-capsule-text">{capsuleText}</span>
@@ -226,7 +237,7 @@ export const AgentLauncher = memo(function AgentLauncher({
                         <span aria-hidden="true">正在唤醒…</span>
                         <span className="sr-only">正在加载助手形象</span>
                     </span>
-                ) : !themeCapsule && appearance.launcherLabel && !collapsed ? (
+                ) : !compactLauncher && appearance.launcherLabel && !collapsed ? (
                     <span className="canvas-agent-launcher-label">{appearance.launcherLabel}</span>
                 ) : null}
                 {live && live2DError ? (
@@ -235,7 +246,7 @@ export const AgentLauncher = memo(function AgentLauncher({
                     </span>
                 ) : null}
                 {!avatarLoading ? <span className={cn("canvas-agent-launcher-status", approvalPending && "is-pending")} style={{ "--canvas-agent-status-color": statusColor } as CSSProperties} /> : null}
-                {approvalPending ? <span className="canvas-agent-launcher-badge">待审批</span> : null}
+                {approvalPending ? <span className="canvas-agent-launcher-badge">{t("studio.awaitingApproval")}</span> : null}
             </motion.button>
             {showToggle ? (
                 <button
@@ -309,9 +320,10 @@ export function AgentHeader({
     exporting: boolean;
 }) {
     const appearance = useEffectiveCanvasAppearance();
+    const { t } = useTranslation();
     const modifierJ = agentModifierShortcut("J");
     const modifierEnter = agentModifierShortcut("Enter");
-    const title = hasMessages ? conversationTitle || agentCopy(appearance.panelTitle, appearance.agentName) : "新对话";
+    const title = hasMessages ? conversationTitle || agentCopy(appearance.panelTitle, appearance.agentName) : t("studio.newChat");
     const moreItems = [
         ...(onToggleDock ? [{ key: "dock", icon: docked ? <PictureInPicture2 className="size-3.5" /> : <PanelRight className="size-3.5" />, label: docked ? "改为浮动窗口" : "停靠到画布右侧", onClick: onToggleDock }] : []),
         { key: "settings", icon: <Settings2 className="size-3.5" />, label: "Agent 设置", onClick: onSettings },
@@ -349,9 +361,9 @@ export function AgentHeader({
     return (
         <header data-agent-drag-handle className="agent-panel-header flex shrink-0 items-center gap-3">
             <div className="min-w-0 flex-1">
-                <button type="button" className="agent-panel-title-button" onClick={onHistory} aria-label={`历史对话，当前：${title}`} title="切换历史对话">
+                <button type="button" className="agent-panel-title-button" onClick={onHistory} aria-label={`${t("studio.selectChat")} · ${title}`} title={t("studio.selectChat")}>
                     <span className="agent-panel-mark" aria-hidden="true">
-                        <Clapperboard className="size-4" />
+                        <MessageCircleMore className="size-4" />
                     </span>
                     <span className="agent-panel-title">{title}</span>
                     <ChevronDown className="size-3.5 shrink-0" aria-hidden="true" />
@@ -362,12 +374,12 @@ export function AgentHeader({
                 {statusLabel}
             </span>
             <div className="agent-header-actions flex items-center gap-0.5" style={{ color: theme.node.muted }}>
-                <Button type="text" shape="circle" icon={<MessageSquarePlus className="size-4" />} onClick={onNew} aria-label="新建对话" title="新建对话" />
+                <Button type="text" shape="circle" icon={<SquarePen className="size-4" />} onClick={onNew} aria-label={t("nav.sidebar.newConversation")} title={t("nav.sidebar.newConversation")} />
                 {/* 不常用的入口收进「更多」：设置、恢复默认大小、导出调试记录，以及快捷键说明。 */}
                 <Dropdown trigger={["click"]} placement="bottomRight" menu={{ items: moreItems }}>
                     <Button type="text" shape="circle" icon={exporting ? <LoaderCircle className="size-4 animate-spin" /> : <Ellipsis className="size-4" />} aria-label="更多" title="更多：Agent 设置、恢复默认大小、导出调试记录、快捷键" />
                 </Dropdown>
-                <Button type="text" shape="circle" icon={<X className="size-4" />} onClick={onCollapse} aria-label="收起 Agent" title={`收起（${modifierJ}）`} />
+                <Button type="text" shape="circle" icon={<X className="size-4" />} onClick={onCollapse} aria-label={t("studio.closeAssistant")} title={`${t("studio.closeAssistant")} (${modifierJ})`} />
             </div>
         </header>
     );

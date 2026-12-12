@@ -6,8 +6,9 @@ import { moduleGroupSource } from "./helpers/module-group-source";
 test("initial HTML exposes crawlable default metadata before the public appearance is resolved", async () => {
     const [html, mainSource] = await Promise.all([Bun.file(new URL("../index.html", import.meta.url)).text(), Bun.file(new URL("../src/main.tsx", import.meta.url)).text()]);
 
-    expect(html).toContain("<title>影策</title>");
-    expect(html).toContain('<meta name="description" content="影策，面向 AI 影视与短剧创作的工作台。" />');
+    expect(html).toContain("<title>创作台</title>");
+    expect(html).toContain('<meta name="description" content="面向 AI 影视与短剧创作的工作台。" />');
+    expect(html).toContain('<link rel="icon" href="/ahab-mark.png"');
     expect(html).toContain('<meta name="robots" content="index,follow" />');
     expect(html).toContain('<link rel="canonical" href="/" vite-ignore />');
     expect(html).toContain('<link rel="sitemap" type="application/xml" href="/sitemap.xml" />');
@@ -49,7 +50,7 @@ test("appearance URLs reject executable and insecure remote schemes", () => {
         authVideoUrl: "http://example.com/brand.mp4",
     });
 
-    expect(appearance.logoUrl).toBe("/logo.svg");
+    expect(appearance.logoUrl).toBe("/ahab-mark.png");
     expect(appearance.authVideoUrl).not.toContain("example.com");
 });
 

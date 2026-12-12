@@ -11,6 +11,7 @@ import { analyzeNovel, EPISODE_GROUP_CHARS, EPISODE_SOURCE_CHARS, MAX_CHAPTER_WO
 import { analyzeStoryboardImport, readDramaSourceFile } from "@/lib/drama/storyboard-file";
 import { defaultChapterSelection, groupChapterEpisodes } from "@/lib/drama/chapter-selection";
 import { useRecommendedDramaSettingsPreset } from "@/lib/drama/platform-preset";
+import { normalizeStoryboard } from "@/lib/drama/storyboard";
 import { useSkillLibraryAccess } from "@/lib/skill-access";
 import { ApiError } from "@/services/api/request";
 import { linkCanvasToDrama } from "@/services/drama-canvas";
@@ -50,6 +51,17 @@ import { ChapterPickList } from "./chapter-pick-list";
 import "./drama.css";
 
 const MAX_FILE_BYTES = 40 * 1024 * 1024;
+const previewSettings: DramaRecommendedSettingsPreset["settings"] = {
+    episodeSeconds: 85,
+    novelDialogueMode: "adapted",
+    episodeMode: "chapter",
+    chaptersPerEpisode: 1,
+    mediaMode: "manual",
+    reviewMode: "every",
+    soundMode: "on_set",
+    videoContinuity: "scene_tail",
+    storyboard: normalizeStoryboard({ pacing: "standard", dialogue: "custom", lineSeconds: 4.5, lineMaxRunes: 16 }),
+};
 
 /** 从画布“交给短剧自动制作”带来的预填内容；canvasId 是创建后要关联的原画布（已关联项目的画布不带）。 */
 type DramaCreatePrefill = { name?: string; sourceFormat?: DramaSourceFormat; text: string; canvasId?: string };
@@ -60,9 +72,9 @@ const RATIOS = [
 ];
 const LANGUAGES = ["中文普通话", "粤语", "英语", "日语"];
 const PRODUCTION_ROUTES: { media: DramaMediaMode; review: DramaReviewMode; title: string; detail: string; start: string }[] = [
-    { media: "manual", review: "every", title: "先做剧本", detail: "先按文本用量计费。看过分镜后，逐集决定何时生成视频。", start: "开始改编剧本与分镜" },
+    { media: "manual", review: "every", title: "先做剧本", detail: "先看剧本和分镜，再逐集决定何时生成视频。", start: "开始改编剧本与分镜" },
     { media: "auto", review: "sample", title: "先看样片", detail: "先制作第 1 集。确认画风、声音和节奏后，系统接着生成其余集。", start: "开始制作第 1 集样片" },
-    { media: "auto", review: "auto", title: "自动制作", detail: "自动生成剧本、参考图和段视频，按实际用量计费。成片在本机剪辑导出。", start: "开始制作" },
+    { media: "auto", review: "auto", title: "自动制作", detail: "自动生成剧本、参考图和段视频。成片在本机剪辑导出。", start: "开始制作" },
 ];
 const REVIEW_LABELS: Record<DramaReviewMode, string> = { every: "逐集审阅", sample: "确认首集样片", auto: "自动通过" };
 const CAPABILITY_LABEL: Record<DramaCapability, string> = { text: "默认文本", image: "默认图片", video: "剧情段视频" };
@@ -76,7 +88,8 @@ export default function DramaCreatePage() {
     const draftId = searchParams.get("draft") || "";
     const userId = useUserStore((state) => state.user?.id);
     const recommendation = useRecommendedDramaSettingsPreset(!draftId);
-    const draft = useQuery({ queryKey: ["drama-draft", userId, draftId], queryFn: ({ signal }) => getDramaDraft(draftId, signal), enabled: Boolean(draftId), staleTime: Infinity, gcTime: 0 });
+    const draft = useQuery({ queryKey: ["drama-draft", userId, draftId], queryFn: ({ signal }) => getDramaDraft(draftId, signal), enabled: Boolean(userId && draftId), staleTime: Infinity, gcTime: 0 });
+    if (!userId) return <DramaCreateForm />;
     if (draftId && draft.data) return <DramaCreateForm key={`${userId}/draft/${draftId}`} draft={draft.data} />;
     if (!draftId && recommendation.data) return <DramaCreateForm key={`${userId}/new`} recommendation={recommendation.data} />;
     const source = draftId ? draft : recommendation;
@@ -91,11 +104,12 @@ export default function DramaCreatePage() {
     );
 }
 
-function DramaCreateForm({ draft, recommendation }: { draft: DramaDraft; recommendation?: never } | { draft?: never; recommendation: DramaRecommendedSettingsPreset }) {
+function DramaCreateForm({ draft, recommendation }: { draft: DramaDraft; recommendation?: never } | { draft?: never; recommendation?: DramaRecommendedSettingsPreset }) {
     const navigate = useNavigate();
     const { message } = App.useApp();
     const canUseSkills = useSkillLibraryAccess();
-    const initial = draft ? draft.settings : recommendation.settings;
+    const preview = !draft && !recommendation;
+    const initial = draft?.settings ?? recommendation?.settings ?? previewSettings;
     const fileInputRef = useRef<HTMLInputElement>(null);
     const [dragOver, setDragOver] = useState(false);
     const location = useLocation();
@@ -155,13 +169,13 @@ function DramaCreateForm({ draft, recommendation }: { draft: DramaDraft; recomme
     const [videoResolution, setVideoResolution] = useState<string | undefined>(draft?.settings.videoResolution);
     const [models, setModels] = useState<Partial<DramaModels>>(draft?.settings.models ?? {});
     const [budgetCredits, setBudgetCredits] = useState<number | null>(draft ? draft.budgetMicrocredits / 1_000_000 : null);
-    const assetCatalog = useAssetSchemes();
+    const assetCatalog = useAssetSchemes(!preview);
     const [assetDraft, setAssetDraft] = useState<DramaAssetSettings | undefined>(draft?.settings.assets);
     const assets = assetDraft || defaultAssetSettings(assetCatalog.data);
     const [previewIndex, setPreviewIndex] = useState(0);
 
     const style = findDramaStyle(styleId);
-    const catalogQuery = useDramaModelCatalog();
+    const catalogQuery = useDramaModelCatalog(!preview);
     const resolvedModels = useMemo<DramaModels | undefined>(() => {
         const catalog = catalogQuery.data;
         if (!catalog) return undefined;
@@ -236,7 +250,7 @@ function DramaCreateForm({ draft, recommendation }: { draft: DramaDraft; recomme
             JSON.stringify(resolvedModels || {}),
         ],
         queryFn: ({ signal }) => estimateDrama({ chapterCount: selectedIndexes.length, wordCount: selectedWords, settings, episodeMode }, signal),
-        enabled: Boolean(analysis && resolvedModels && selectedIndexes.length),
+        enabled: !preview && Boolean(analysis && resolvedModels && selectedIndexes.length),
         staleTime: 30_000,
     });
     const estimate = estimateQuery.data;
@@ -340,7 +354,7 @@ function DramaCreateForm({ draft, recommendation }: { draft: DramaDraft; recomme
     });
     const tooLong = longSelected > 0 || Boolean(oversizedGroup);
     // 草稿不要求模型齐全（服务端只在开工时检查），但画幅与续接方式仍会被服务端校验；分辨率给不出时按模型默认。
-    const canSaveDraft = Boolean(analysis && selectedIndexes.length && name.trim() && resolvedModels && !videoRatioProblem && !tailFrameProblem && !tooLong && !create.isPending);
+    const canSaveDraft = !preview && Boolean(analysis && selectedIndexes.length && name.trim() && resolvedModels && !videoRatioProblem && !tailFrameProblem && !tooLong && !create.isPending);
     const canStart = canSaveDraft && missingCapabilities.length === 0;
     const productionRoute = PRODUCTION_ROUTES.find((route) => route.media === mediaMode && route.review === reviewMode);
     const reservedCount = analysis ? analysis.chapters.length - selectedIndexes.length : 0;
@@ -639,7 +653,7 @@ function DramaCreateForm({ draft, recommendation }: { draft: DramaDraft; recomme
                                     if (assets) setAssetDraft({ ...assets, [field]: value });
                                 }}
                             />
-                            <AssetSchemePicker value={assets} onChange={setAssetDraft} sample={{ style: style?.prompt || "", characterName: "主角", sceneName: "主场景" }} layout="compact" imageModel={imageOption} />
+                            {!preview ? <AssetSchemePicker value={assets} onChange={setAssetDraft} sample={{ style: style?.prompt || "", characterName: "主角", sceneName: "主场景" }} layout="compact" imageModel={imageOption} /> : null}
                         </div>
                     </section>
                     <section>
@@ -723,7 +737,7 @@ function DramaCreateForm({ draft, recommendation }: { draft: DramaDraft; recomme
                             <div className="drama-compose-models-head">
                                 <Cpu className="size-4 text-[var(--workspace-accent)]" />
                                 <strong>制作模型</strong>
-                                <span>{catalogQuery.isLoading ? "正在读取可用模型…" : "已自动选好，可按需更换"}</span>
+                                <span>{preview ? "模型接入后可选" : catalogQuery.isLoading ? "正在读取可用模型…" : "已自动选好，可按需更换"}</span>
                             </div>
                             {(Object.keys(CAPABILITY_LABEL) as DramaCapability[]).map((capability) => (
                                 <div key={capability} className="drama-compose-model-row">
@@ -762,14 +776,14 @@ function DramaCreateForm({ draft, recommendation }: { draft: DramaDraft; recomme
                             ) : null}
                             {videoOption?.generateAudio === false ? <p className="drama-cfg-note">当前视频模型不同步生成声音，剧情段视频没有对白与音效。</p> : null}
                         </section>
-                        <div className="drama-field">
+                        {!preview ? <div className="drama-field">
                             <div className="drama-field-label">
                                 <span>预算上限</span>
                                 <small>留空或 0 为不限，达到后自动暂停</small>
                             </div>
                             <InputNumber className="!w-full" min={0} precision={0} value={budgetCredits} onChange={(value) => setBudgetCredits(value ?? 0)} suffix="积分" aria-label="预算上限" />
-                        </div>
-                        {unavailableCapabilities.length ? (
+                        </div> : null}
+                        {!preview && unavailableCapabilities.length ? (
                             <p className="flex items-start gap-2 text-[var(--fs-tiny)] leading-5 text-[var(--status-error)]">
                                 <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
                                 还没有可用的{unavailableCapabilities.map((capability) => CAPABILITY_LABEL[capability]).join("、")}模型，请联系管理员在后台开通。
@@ -783,6 +797,7 @@ function DramaCreateForm({ draft, recommendation }: { draft: DramaDraft; recomme
                         ) : null}
                     </div>
                     <footer className="drama-compose-launch">
+                        {preview ? <p className="drama-cfg-note" role="status">当前可以预览和调整制作设置。</p> : <>
                         <div className="drama-compose-estimate">
                             <div>
                                 <b>{estimate ? `${estimate.episodes} 集` : "—"}</b>
@@ -803,6 +818,7 @@ function DramaCreateForm({ draft, recommendation }: { draft: DramaDraft; recomme
                             <div className="text-[var(--fs-tiny)] text-foreground/50">先做第 1 集样片，约 {formatCredits(estimate.sampleMicrocredits)} 积分，确认后再跑全剧</div>
                         ) : null}
                         {estimate?.note ? <div className="text-[var(--fs-micro)] text-foreground/40">{estimate.note}</div> : null}
+                        </>}
                         {!selectedIndexes.length ? <div className="text-[var(--fs-tiny)] text-[var(--status-error)]">请至少选择 1 章</div> : null}
                         <Button type="primary" size="large" block icon={<Play className="size-4" />} disabled={!canStart} loading={create.isPending && create.variables === true} onClick={() => create.mutate(true)}>
                             {productionRoute?.start ?? (mediaMode === "manual" ? "开始改编剧本与分镜" : "按自定义路线开工")}

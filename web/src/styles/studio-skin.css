@@ -1,0 +1,184 @@
+:root {
+    --studio-page: #f3f6f3;
+    --studio-surface: #fff;
+    --studio-ink: #1d3028;
+    --studio-muted: #54675e;
+    --studio-line: #d7e3da;
+    --studio-accent: #21674f;
+    --studio-selected: #e1f0e7;
+    --studio-rail: #162d26;
+    --studio-rail-ink: #edf6ef;
+    --studio-rail-muted: #b3c9be;
+    --studio-rail-selected: #2d5244;
+}
+
+:root.dark {
+    --studio-page: #14201c;
+    --studio-surface: #1e2e28;
+    --studio-ink: #eef6ef;
+    --studio-muted: #b1c4b8;
+    --studio-line: #384d43;
+    --studio-accent: #a2e0ba;
+    --studio-selected: #294739;
+    --studio-rail: #101e19;
+}
+
+:root[data-skin="classic"] .app-user-workspace {
+    --workspace-page: var(--studio-page);
+    --user-page-bg: var(--studio-page);
+    --user-ink: var(--studio-ink);
+    --user-ink-muted: var(--studio-muted);
+    --user-accent: var(--studio-accent);
+}
+
+:root[data-skin="classic"] .app-user-workspace .app-workspace-sidebar {
+    --foreground: var(--studio-rail-ink);
+    --user-ink: var(--studio-rail-ink);
+    --user-ink-muted: var(--studio-rail-muted);
+    --user-page-bg: var(--studio-rail);
+    --surface-hover: var(--studio-rail-selected);
+    color: var(--studio-rail-ink);
+    background: var(--studio-rail) !important;
+    border-inline-end: 1px solid color-mix(in srgb, var(--studio-rail-ink) 12%, transparent) !important;
+    backdrop-filter: none;
+}
+
+:root[data-skin="classic"] .app-user-workspace .app-workspace-sidebar .app-workspace-sidebar-nav {
+    background: transparent !important;
+}
+
+:root[data-skin="classic"] .app-user-workspace .app-workspace-sidebar .app-workspace-sidebar-brand-row {
+    border-bottom: 1px solid color-mix(in srgb, var(--studio-rail-ink) 11%, transparent);
+    padding-bottom: 8px;
+}
+
+:root[data-skin="classic"] .app-workspace-sidebar .app-workspace-brand-mark.is-builtin,
+[data-admin-root] .admin-sidebar-brand-mark.is-builtin {
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+}
+
+:root .app-user-workspace .app-workspace-sidebar .app-workspace-brand-mark.is-wordmark,
+[data-admin-root] .admin-sidebar-brand-mark.is-wordmark {
+    width: 58px;
+    height: 28px;
+    flex-basis: 58px;
+}
+
+:root[data-skin="classic"] .app-workspace-sidebar .app-workspace-brand-wordmark {
+    color: var(--studio-rail-ink);
+    font-size: 16px;
+    font-weight: 650;
+    letter-spacing: 0.02em;
+}
+
+:root[data-skin="classic"] .app-user-workspace .app-workspace-sidebar :is(.app-workspace-nav-link, .app-workspace-nav-icon, .app-workspace-brand-toggle, .app-workspace-nav-group-toggle, .workspace-history-heading, .workspace-history-state) {
+    color: var(--studio-rail-muted) !important;
+}
+
+:root[data-skin="classic"] .app-user-workspace .app-workspace-sidebar .app-workspace-nav-link:hover {
+    background: color-mix(in srgb, var(--studio-rail-ink) 8%, transparent) !important;
+}
+
+:root[data-skin="classic"] .app-user-workspace .app-workspace-sidebar .app-workspace-nav-link.is-active :is(.app-workspace-nav-title, .app-workspace-nav-icon) {
+    color: #d9f9e5 !important;
+}
+
+:root[data-skin="classic"] .app-user-workspace .app-workspace-sidebar .app-workspace-nav-active-pill {
+    border-radius: 8px;
+    background: var(--studio-rail-selected) !important;
+}
+
+:root[data-skin="classic"] .app-workspace-shell .creation-aurora-backdrop {
+    background:
+        radial-gradient(ellipse at 50% 0%, color-mix(in srgb, var(--studio-accent) 14%, transparent), transparent 69%), linear-gradient(to right, color-mix(in srgb, var(--studio-line) 45%, transparent) 1px, transparent 1px),
+        linear-gradient(to bottom, color-mix(in srgb, var(--studio-line) 45%, transparent) 1px, transparent 1px);
+    background-size:
+        auto,
+        28px 28px,
+        28px 28px;
+    mask-image: linear-gradient(#000, transparent);
+}
+
+:root[data-skin="classic"] .creation-aurora-backdrop > span {
+    display: none;
+}
+
+:root[data-skin="classic"] .app-workspace-shell .creation-mode-card {
+    --creation-mode-card-radius: 15px;
+    border: 1px solid var(--studio-line);
+    background: var(--studio-surface);
+    box-shadow: 0 16px 40px color-mix(in srgb, var(--studio-ink) 8%, transparent);
+    backdrop-filter: none;
+}
+
+:root[data-skin="classic"] .app-workspace-shell .creation-mode-pill-indicator {
+    background: var(--studio-selected);
+    border-radius: 7px;
+}
+
+:root[data-skin="classic"] .app-workspace-shell .creation-mode-pill[aria-pressed="true"] {
+    color: var(--studio-accent);
+}
+
+:root[data-skin="classic"] .app-workspace-shell .creation-mode-spark {
+    background-color: var(--studio-accent);
+}
+
+:root[data-skin="classic"] .canvas-agent-launcher.is-studio-launcher {
+    color: #e2faeb;
+    background: #16372e;
+    border: 1px solid #598171;
+    border-radius: 13px;
+    box-shadow: 0 8px 24px #122b2945;
+}
+
+:root[data-skin="classic"] .canvas-agent-launcher.is-studio-launcher.is-capsule {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+}
+
+.canvas-agent-launcher.is-studio-launcher::before {
+    display: none;
+}
+
+.studio-assistant-glyph {
+    display: grid;
+    flex: 0 0 25px;
+    place-items: center;
+    width: 25px;
+    height: 25px;
+    border-radius: 7px;
+    background: #2d5848;
+}
+
+.studio-assistant-glyph svg {
+    width: 16px;
+    height: 16px;
+    stroke-width: 1.8;
+}
+
+.studio-assistant-label {
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.canvas-agent-launcher.is-studio-launcher .canvas-agent-launcher-status {
+    top: 3px;
+    right: 3px;
+    bottom: auto;
+}
+
+:root[data-skin="classic"] .canvas-agent-panel .agent-panel-header {
+    background: var(--studio-surface);
+    border-bottom: 1px solid var(--studio-line);
+}
+
+:root[data-skin="classic"] .canvas-agent-panel .agent-panel-mark {
+    background: var(--studio-selected);
+    color: var(--studio-accent);
+}

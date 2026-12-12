@@ -15,6 +15,36 @@ import { personalAvatarMessages } from "./personal-avatar-messages";
 import { membershipMessages } from "./membership-messages";
 
 const CORE_CATALOGS: Record<AppLocale, object> = { "zh-CN": zhCN, "en-US": enUS, "fr-FR": frFR, "de-DE": deDE, "ja-JP": jaJP, "ko-KR": koKR };
+const STUDIO_MESSAGES = {
+    "zh-CN": {
+        adminShort: "管理",
+        adminConsole: "管理后台",
+        returnToStudio: "返回创作台",
+        back: "返回",
+        assistant: "创作助手",
+        openAssistant: "打开{{name}}",
+        assistantHint: "可拖动，聚焦后可用方向键移动",
+        closeAssistant: "收起助手",
+        awaitingApproval: "等待审批",
+        newChat: "新对话",
+        selectChat: "切换历史对话",
+        modes: { video: "视频", image: "图片", text: "文本", group: "创作模式" },
+    },
+    "en-US": {
+        adminShort: "Admin",
+        adminConsole: "Admin console",
+        returnToStudio: "Back to Studio",
+        back: "Back",
+        assistant: "Assistant",
+        openAssistant: "Open {{name}}",
+        assistantHint: "Drag to move, or use the arrow keys while focused",
+        closeAssistant: "Close assistant",
+        awaitingApproval: "Awaiting approval",
+        newChat: "New chat",
+        selectChat: "Switch conversations",
+        modes: { video: "Video", image: "Image", text: "Text", group: "Creation mode" },
+    },
+};
 
 /** 每种语言 = 公共目录 + 各页面区域目录（区域名作为顶级命名空间）。 */
 function buildResources(): Resource {
@@ -24,6 +54,7 @@ function buildResources(): Resource {
             {
                 translation: {
                     ...CORE_CATALOGS[code],
+                    studio: STUDIO_MESSAGES[code === "en-US" ? "en-US" : "zh-CN"],
                     personalAppearance: personalAppearanceMessages[code],
                     personalAvatar: personalAvatarMessages[code],
                     membership: membershipMessages[code],

@@ -1,6 +1,6 @@
 /** 界面支持的语言。code 同时用作 i18next 语言、<html lang> 和 Intl 区域设置。 */
 // label 是各语言的自称（看不懂当前语言也能找回来），short 用于顶栏按钮，english 作为副标题。
-export const SUPPORTED_LOCALES = [
+const LOCALE_CATALOG = [
     { code: "zh-CN", label: "简体中文", short: "中文", english: "Chinese (Simplified)" },
     { code: "en-US", label: "English", short: "EN", english: "English" },
     { code: "fr-FR", label: "Français", short: "FR", english: "French" },
@@ -9,7 +9,9 @@ export const SUPPORTED_LOCALES = [
     { code: "ko-KR", label: "한국어", short: "한국어", english: "Korean" },
 ] as const;
 
-export type AppLocale = (typeof SUPPORTED_LOCALES)[number]["code"];
+export type AppLocale = (typeof LOCALE_CATALOG)[number]["code"];
+
+export const SUPPORTED_LOCALES = LOCALE_CATALOG.filter(({ code }) => code === "zh-CN" || code === "en-US");
 
 export const DEFAULT_LOCALE: AppLocale = "zh-CN";
 
@@ -17,7 +19,7 @@ export function isAppLocale(value: unknown): value is AppLocale {
     return SUPPORTED_LOCALES.some((locale) => locale.code === value);
 }
 
-/** 把浏览器语言（如 en、ja-JP、zh-TW）映射到支持的语言；按语言主标签匹配，匹配不到返回 undefined。 */
+/** 浏览器语言按主标签匹配到已开放的界面语言。 */
 export function matchAppLocale(value: string | undefined | null): AppLocale | undefined {
     const normalized = (value || "").trim().toLowerCase();
     if (!normalized) return undefined;

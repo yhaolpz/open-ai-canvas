@@ -18,8 +18,8 @@ import { useSkillMethodFile } from "./use-skill-method-file";
 const PROMPT_LIMIT = 4000;
 const CUSTOM_RATIOS = ["16:9", "4:3", "1:1", "3:4", "9:16"];
 
-export function useAssetSchemes() {
-    return useQuery({ queryKey: ["drama-asset-schemes"], queryFn: getDramaAssetSchemes, staleTime: 10 * 60_000 });
+export function useAssetSchemes(enabled = true) {
+    return useQuery({ queryKey: ["drama-asset-schemes"], queryFn: getDramaAssetSchemes, staleTime: 10 * 60_000, enabled });
 }
 
 export function defaultAssetSettings(catalog?: DramaAssetSchemeCatalog): DramaAssetSettings | undefined {

@@ -1,5 +1,10 @@
 /// <reference types="vite/client" />
 
+declare module "virtual:builtin-skill-entries" {
+    const entries: Readonly<Record<string, string>>;
+    export default entries;
+}
+
 declare const __APP_VERSION__: string;
 declare const __APP_CHANGELOG__: string;
 

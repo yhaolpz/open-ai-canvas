@@ -2,7 +2,6 @@ import { lazy, Suspense, type ReactNode } from "react";
 import { createBrowserRouter, Navigate, Outlet, redirectDocument, useLocation, type RouteObject } from "react-router";
 import { lazyAdminPage } from "@/pages/admin/admin-page-loader";
 
-import { AuthDialogHost } from "@/components/auth/auth-dialog-host";
 import { RequireAuth } from "@/components/auth/require-auth";
 import { RequireSkillAdmin } from "@/components/auth/require-skill-admin";
 // 功能开关守卫包在页面 Suspense 之外，懒加载会让整个工作区退回全屏加载页；体积很小，直接静态引入。
@@ -12,11 +11,11 @@ import { StudioOpening } from "@/pages/projects/studio/studio-opening";
 import { workspaceRoutePages } from "@/lib/workspace-route-modules";
 import { preloadableLazy } from "@/lib/preloadable-lazy";
 import { CanvasRefreshShell } from "@/pages/canvas/canvas-refresh-shell";
-import { AuthScene } from "@/pages/auth/auth-scene";
 import RouteErrorPage from "@/pages/route-error";
 import { isGuestWorkspacePath } from "@/lib/guest-workspace";
 import { teamIdFromPath } from "@/lib/team-query-keys";
 import { workspacePagePath, workspaceTeamId } from "@/lib/workspace-routes";
+import { useUserStore } from "@/stores/use-user-store";
 
 const AdminPage = preloadableLazy(() => import("@/pages/admin"));
 const EcommerceManagementPage = lazyAdminPage(() => import("@/pages/admin/ecommerce-management-page"));
@@ -36,6 +35,7 @@ const ChannelsPage = lazyAdminPage(() => import("@/pages/admin/channels/channels
 const RequestProtocolsPage = lazyAdminPage(() => import("@/pages/admin/request-protocols/protocols-page"));
 const LogicalModelsPage = lazyAdminPage(() => import("@/pages/admin/logical-models/logical-models-page"));
 const AdminPluginsPage = lazyAdminPage(() => import("@/pages/admin/plugins/plugins-page"));
+const AdminPluginSettingsPage = lazyAdminPage(() => import("@/pages/plugins"));
 const AdminOfficialAssetsPage = lazyAdminPage(() => import("@/pages/admin/official-assets-page"));
 const AdminDiscoverCanvasesPage = lazyAdminPage(() => import("@/pages/admin/discover-canvases-page"));
 const AdminOfficialAssetRecommendationsPage = lazyAdminPage(() => import("@/pages/admin/official-asset-recommendations-page"));
@@ -65,9 +65,6 @@ const AdminFeedbacksPage = lazyAdminPage(() => import("@/pages/admin/feedbacks/f
 const UsersPage = lazyAdminPage(() => import("@/pages/admin/users/users-page"));
 const UserGroupsPage = lazyAdminPage(() => import("@/pages/admin/user-groups/user-groups-page"));
 const AssetsPage = workspaceRoutePages.assets;
-const LoginPage = preloadableLazy(() => import("@/pages/auth/login"));
-const RegisterPage = preloadableLazy(() => import("@/pages/auth/register"));
-const ForgotPasswordPage = preloadableLazy(() => import("@/pages/auth/forgot-password"));
 const CanvasPage = workspaceRoutePages.canvas;
 const CanvasProjectPage = workspaceRoutePages.canvasProject;
 const SharedCanvasPage = preloadableLazy(() => import("@/pages/canvas/shared"));
@@ -79,7 +76,6 @@ const VideoWorkbenchPage = workspaceRoutePages.videoWorkbench;
 const NotFound = preloadableLazy(() => import("@/pages/not-found"));
 const SkillsPage = workspaceRoutePages.skills;
 const SkillWorkbenchPage = workspaceRoutePages.skillWorkbench;
-const PluginsPage = workspaceRoutePages.plugins;
 const EagleLibraryPage = workspaceRoutePages.eagleLibrary;
 const TasksPage = workspaceRoutePages.tasks;
 const ProjectsPage = workspaceRoutePages.projects;
@@ -117,13 +113,9 @@ function AuthenticatedWorkspaceLayout() {
     );
 }
 
-function RootLayout() {
-    return (
-        <>
-            <Outlet />
-            <AuthDialogHost />
-        </>
-    );
+function ShortDramaPreviewRoute({ children }: { children: ReactNode }) {
+    const user = useUserStore((state) => state.user);
+    return user ? <RequireFeature feature="shortDramaEnabled">{children}</RequireFeature> : children;
 }
 
 /**
@@ -146,15 +138,7 @@ function devRoutes() {
 }
 
 const routes: RouteObject[] = [
-    {
-        element: <AuthScene />,
-        errorElement: <RouteErrorPage />,
-        children: [
-            { path: "/login", element: fullScreenDeferred(<LoginPage />) },
-            { path: "/register", element: fullScreenDeferred(<RegisterPage />) },
-            { path: "/forgot-password", element: fullScreenDeferred(<ForgotPasswordPage />) },
-        ],
-    },
+    ...["/login", "/register", "/forgot-password", "/wallet"].map((path) => ({ path, element: <Navigate to="/" replace /> })),
     { path: "/share/canvas/:token", element: fullScreenDeferred(<SharedCanvasPage />), errorElement: <RouteErrorPage /> },
     // H5 真人认证回跳页：多在未登录的手机上打开，不进入工作区登录守卫。
     { path: "/ark-portrait/result", element: fullScreenDeferred(<ArkPortraitResultPage />), errorElement: <RouteErrorPage /> },
@@ -217,16 +201,9 @@ const routes: RouteObject[] = [
                     { path: "*", element: deferred(<NotFound />) },
                 ],
             },
-            { path: "/skills", element: <RequireAuth>{deferred(<SkillsPage />)}</RequireAuth> },
+            { path: "/skills", element: deferred(<SkillsPage />) },
             { path: "/skills/:skillId/edit", element: <RequireSkillAdmin>{deferred(<SkillWorkbenchPage />)}</RequireSkillAdmin> },
-            {
-                path: "/plugins",
-                element: (
-                    <RequireAuth>
-                        <RequireFeature feature="pluginCenterEnabled">{deferred(<PluginsPage />)}</RequireFeature>
-                    </RequireAuth>
-                ),
-            },
+            { path: "/plugins", element: <Navigate to="/admin/plugins" replace /> },
             {
                 path: "/plugins/eagle",
                 element: (
@@ -235,27 +212,15 @@ const routes: RouteObject[] = [
                     </RequireAuth>
                 ),
             },
-            {
-                path: "/wallet",
-                element: <RequireAuth>{null}</RequireAuth>,
-            },
             { path: "/settings", element: <RequireAuth>{deferred(<SettingsPage />)}</RequireAuth> },
             { path: "/referral", element: <RequireAuth>{deferred(<ReferralPage />)}</RequireAuth> },
             {
                 path: "/projects",
-                element: (
-                    <RequireAuth>
-                        <RequireFeature feature="shortDramaEnabled">{deferred(<ProjectsPage />)}</RequireFeature>
-                    </RequireAuth>
-                ),
+                element: <ShortDramaPreviewRoute>{deferred(<ProjectsPage />)}</ShortDramaPreviewRoute>,
             },
             {
                 path: "/projects/new",
-                element: (
-                    <RequireAuth>
-                        <RequireFeature feature="shortDramaEnabled">{deferred(<ProjectCreatePage />)}</RequireFeature>
-                    </RequireAuth>
-                ),
+                element: <ShortDramaPreviewRoute>{deferred(<ProjectCreatePage />)}</ShortDramaPreviewRoute>,
             },
             {
                 path: "/projects/:projectId",
@@ -274,18 +239,11 @@ const routes: RouteObject[] = [
                 ),
             },
             { path: "/projects/:projectId/*", element: <Navigate to=".." relative="path" replace /> },
-            { path: "/canvas", element: <RequireAuth>{deferred(<CanvasPage />)}</RequireAuth> },
-            {
-                path: "/canvas/:id",
-                element: (
-                    <RequireAuth>
-                        <CanvasProjectPage />
-                    </RequireAuth>
-                ),
-            },
+            { path: "/canvas", element: deferred(<CanvasPage />) },
+            { path: "/canvas/:id", element: <CanvasProjectPage /> },
             {
                 path: "/admin",
-                element: <RequireAuth>{deferred(<AdminPage />)}</RequireAuth>,
+                element: deferred(<AdminPage />),
                 children: [
                     { index: true, element: <AnalyticsPage /> },
                     { path: "traffic", element: <TrafficPage /> },
@@ -310,6 +268,7 @@ const routes: RouteObject[] = [
                     { path: "ecommerce-skills", element: <Navigate to="/admin/ecommerce/library/skills" replace /> },
                     { path: "ecommerce-categories", element: <Navigate to="/admin/ecommerce/library/categories" replace /> },
                     { path: "plugins", element: <AdminPluginsPage /> },
+                    { path: "plugins/settings", element: <AdminPluginSettingsPage /> },
                     { path: "official-assets", element: <AdminOfficialAssetsPage /> },
                     { path: "discover-canvases", element: <AdminDiscoverCanvasesPage /> },
                     { path: "official-asset-recommendations", element: <AdminOfficialAssetRecommendationsPage /> },
@@ -356,7 +315,6 @@ const routes: RouteObject[] = [
 
 export const router = createBrowserRouter([
     {
-        element: <RootLayout />,
         children: routes,
         loader: ({ request }) => (teamIdFromPath(new URL(request.url).pathname) !== workspaceTeamId ? redirectDocument(request.url) : null),
         shouldRevalidate: ({ nextUrl }) => teamIdFromPath(nextUrl.pathname) !== workspaceTeamId,

@@ -1,6 +1,6 @@
 import { useEffect, useState, type CSSProperties } from "react";
 
-import { BrandLogoFrame } from "@/components/brand/brand-logo";
+import { BrandLogoFrame, StudioMark } from "@/components/brand/brand-logo";
 import { translate } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { useAppearanceStore } from "@/stores/use-appearance-store";
@@ -45,7 +45,7 @@ export function FullScreenLoader({ label = translate("account.ui.loader.label"),
 
     return (
         <div data-full-screen-loader role="status" aria-live="polite" aria-label={translate("account.ui.loader.aria", { label, detail })} className={cn("full-screen-loader", className)} style={timeline}>
-            {appearanceResolved ? <BrandLogoFrame className={cn("full-screen-loader-mark", builtinLogo && "is-builtin")} logoClassName="full-screen-loader-mark-image" alt="" fallback={<span className="loader-brand-glyph" aria-hidden="true" />} /> : null}
+            {appearanceResolved ? <BrandLogoFrame className={cn("full-screen-loader-mark", builtinLogo && "is-builtin")} logoClassName="full-screen-loader-mark-image" alt="" fallback={<StudioMark />} /> : null}
             <LoadingSignal />
             <div className="full-screen-loader-copy">
                 <strong>{label}</strong>
@@ -67,7 +67,7 @@ export function WorkspaceRouteLoader({ label = translate("account.ui.loader.rout
         <section data-workspace-route-loader className={cn("workspace-route-loader", visible && "is-visible")} role="status" aria-live="polite" aria-label={label}>
             <div className="workspace-route-loader-content">
                 <span className="workspace-route-loader-mark">
-                    <BrandLogoFrame className="workspace-route-loader-logo" logoClassName="size-4" alt="" fallback={<span className="loader-brand-glyph" aria-hidden="true" />} />
+                    <BrandLogoFrame className="workspace-route-loader-logo" logoClassName="size-4" alt="" fallback={<StudioMark />} />
                 </span>
                 <LoadingSignal />
                 <span>{label}</span>

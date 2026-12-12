@@ -1,15 +1,11 @@
-import { Popover } from "antd";
-import { ChevronRight, ChevronsUpDown, CircleUserRound, Clock3, ImagePlay, PanelLeftClose, PanelLeftOpen, Store, UsersRound, Video, Wallet, FileText } from "lucide-react";
+import { ChevronRight, History, ImagePlay, PanelLeftClose, PanelLeftOpen, SlidersHorizontal, Store, UsersRound, Video } from "lucide-react";
 import { LayoutGroup, motion, useReducedMotion } from "motion/react";
 import { useEffect, useMemo, useRef, useState, type ComponentType, type CSSProperties } from "react";
 import { Link, useLocation, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 
-import { AuthLoginLink } from "@/components/auth/auth-login-link";
-import { BrandLogoFrame } from "@/components/brand/brand-logo";
-import { UserAvatar } from "@/components/layout/user-avatar";
-import { UserGroupAvatarRing } from "@/components/layout/user-group-badge";
+import { BrandLogoFrame, StudioMark } from "@/components/brand/brand-logo";
 import { Kbd } from "@/components/ui/base/kbd";
 import { navigationTools, type NavigationToolSlug } from "@/constant/navigation-tools";
 import { useWorkspaceLogout } from "@/hooks/use-workspace-logout";
@@ -17,12 +13,8 @@ import { aceternityMotion } from "@/lib/aceternity-motion";
 import { cn } from "@/lib/utils";
 import { preloadWorkspaceRoute } from "@/lib/workspace-route-modules";
 import { useUserStore, type FeatureAvailability } from "@/stores/use-user-store";
-import { useSkillLibraryAccess } from "@/lib/skill-access";
+import { isGuestWorkspacePath } from "@/lib/guest-workspace";
 import { useAppearanceStore } from "@/stores/use-appearance-store";
-import { WorkspaceAccountCard } from "./workspace-account-card";
-import { WorkspaceSidebarCheckin } from "./workspace-sidebar-checkin";
-import { WorkspaceSidebarStorageMeter } from "./workspace-sidebar-storage-meter";
-import { openWorkspaceWallet } from "@/lib/workspace-wallet";
 import { trackSiteTrafficAction } from "@/services/site-traffic";
 import { WorkspaceSidebarHistory } from "./workspace-sidebar-history";
 import { TeamSpaceSwitcher } from "./team-space-switcher";
@@ -53,7 +45,6 @@ const COLLAPSED_TITLE_KEYS: Record<string, string> = {
     canvas: "nav.collapsed.canvas",
     assets: "nav.collapsed.assets",
     skills: "nav.collapsed.skills",
-    plugins: "nav.collapsed.plugins",
     tasks: "nav.collapsed.tasks",
 };
 
@@ -62,7 +53,7 @@ function toolItem(slug: NavigationToolSlug, to: string, t: TFunction): Workspace
     return { id: slug, title: tool ? t(tool.labelKey) : slug, icon: tool?.icon, to };
 }
 
-function buildNav(features: FeatureAvailability, t: TFunction, canUseSkills: boolean): { groups: WorkspaceNavGroup[]; footer: WorkspaceNavItem[] } {
+function buildNav(features: FeatureAvailability, t: TFunction): WorkspaceNavGroup[] {
     const groups: WorkspaceNavGroup[] = [
         {
             items: [
@@ -71,6 +62,7 @@ function buildNav(features: FeatureAvailability, t: TFunction, canUseSkills: boo
                 { ...toolItem("canvas", "/canvas", t), title: t("nav.sidebar.canvas") },
                 ...(features.teamsEnabled ? [{ id: "teams", title: "公司与团队", collapsedTitle: "团队", icon: UsersRound, to: "/teams" }] : []),
                 ...(features.shortDramaEnabled ? [{ ...toolItem("projects", "/projects", t), title: t("nav.sidebar.projects") }] : []),
+                { ...toolItem("skills", "/skills", t), title: t("nav.sidebar.skills") },
                 ...(features.ecommerceEnabled ? [{ id: "ecommerce", title: t("nav.sidebar.ecommerce"), icon: Store, to: "/ecommerce" }] : []),
             ],
         },
@@ -79,68 +71,12 @@ function buildNav(features: FeatureAvailability, t: TFunction, canUseSkills: boo
             items: [
                 ...(features.imageWorkbenchEnabled ? [{ id: "toolbox-image", title: t("nav.sidebar.toolboxImage"), icon: ImagePlay, to: "/toolbox/image" }] : []),
                 ...(features.videoWorkbenchEnabled ? [{ id: "toolbox-video", title: t("nav.sidebar.toolboxVideo"), icon: Video, to: "/toolbox/video" }] : []),
-                ...(canUseSkills ? [{ ...toolItem("skills", "/skills", t), title: t("nav.sidebar.skills") }] : []),
-                ...(features.pluginCenterEnabled ? [{ ...toolItem("plugins", "/plugins", t), title: t("nav.sidebar.plugins") }] : []),
-                ...(features.taskCenterEnabled ? [{ id: "tasks", title: t("nav.sidebar.history"), icon: Clock3, to: "/tasks" }] : []),
+                ...(features.taskCenterEnabled ? [{ id: "tasks", title: t("nav.sidebar.history"), icon: History, to: "/tasks" }] : []),
             ],
         },
     ];
 
-    // 管理、设置和退出登录不再占据参考站式侧栏底部，而是通过用户卡片菜单进入。
-    // 路由和写操作仍保留，避免把用户端导航变成无法访问的装饰。
-    return { groups, footer: [] };
-}
-
-function WorkspaceSidebarProfile({ collapsed, user }: { collapsed: boolean; user: NonNullable<ReturnType<typeof useUserStore.getState>["user"]> | null }) {
-    const [menuOpen, setMenuOpen] = useState(false);
-    const { t } = useTranslation();
-    const profileName = user?.displayName || user?.username || t("shell.guest");
-    const profileMeta = user?.email || (user ? `@${user.username}` : "");
-    const teamId = teamIdFromPath(useLocation().pathname);
-
-    if (!user) {
-        return (
-            <AuthLoginLink className={cn("app-workspace-sidebar-profile", collapsed && "is-collapsed")} aria-label={t("shell.login")} title={t("shell.login")}>
-                <span className="app-workspace-sidebar-profile-avatar">
-                    <CircleUserRound aria-hidden />
-                </span>
-                {!collapsed ? <span>{t("shell.guest")}</span> : null}
-            </AuthLoginLink>
-        );
-    }
-
-    const content = (
-        <WorkspaceAccountCard
-            onNavigate={() => setMenuOpen(false)}
-            onWallet={() => {
-                setMenuOpen(false);
-                openWorkspaceWallet();
-            }}
-        />
-    );
-
-    return (
-        <div className={cn("app-workspace-sidebar-account", collapsed && "is-collapsed")}>
-            {!teamId ? <WorkspaceSidebarCheckin collapsed={collapsed} /> : null}
-            {!teamId ? <WorkspaceSidebarStorageMeter collapsed={collapsed} /> : null}
-            <div className={cn("app-workspace-sidebar-profile-row", collapsed && "is-collapsed")}>
-                <Popover open={menuOpen} onOpenChange={setMenuOpen} trigger="click" placement="topLeft" arrow={false} rootClassName="workspace-account-popover" content={content}>
-                    <button type="button" className={cn("app-workspace-sidebar-profile", collapsed && "is-collapsed")} aria-label={t("shell.openAccountMenu")} title={profileName}>
-                        <UserGroupAvatarRing>
-                            <UserAvatar user={user} className="app-workspace-sidebar-profile-avatar" />
-                        </UserGroupAvatarRing>
-                        {!collapsed ? (
-                            <span className="app-workspace-sidebar-profile-copy">
-                                <strong>{profileName}</strong>
-                                <span>{profileMeta}</span>
-                            </span>
-                        ) : null}
-                        {!collapsed ? <ChevronsUpDown className="app-workspace-sidebar-profile-toggle" aria-hidden /> : null}
-                    </button>
-                </Popover>
-            </div>
-        </div>
-    );
+    return groups;
 }
 
 function WorkspaceSwitcher({ collapsed, onNavigate, onExpand, onCollapse }: { collapsed: boolean; onNavigate: () => void; onExpand: () => void; onCollapse: () => void }) {
@@ -148,14 +84,13 @@ function WorkspaceSwitcher({ collapsed, onNavigate, onExpand, onCollapse }: { co
     const { t } = useTranslation();
     const user = useUserStore((state) => state.user);
     const teamsEnabled = useUserStore((state) => state.features.teamsEnabled);
-    // 未上传自定义 Logo 时用内置取景框字形（与欢迎页、登录框、加载页同一个 /logo.svg），放在墨色实底方块里；
-    // 自定义 Logo 的配色不可预知，改用中性浅底方块承托。
+    const wordmark = !appearance.logoConfigured && !collapsed;
     const mark = (
         <BrandLogoFrame
-            className={cn("app-workspace-brand-mark grid shrink-0 place-items-center", !appearance.logoConfigured && "is-builtin")}
+            className={cn("app-workspace-brand-mark grid shrink-0 place-items-center", !appearance.logoConfigured && "is-builtin", wordmark && "is-wordmark")}
             logoClassName="size-5 object-contain"
             alt=""
-            fallback={<span className="app-workspace-brand-glyph" aria-hidden />}
+            fallback={<StudioMark wordmark={wordmark} />}
         />
     );
     return (
@@ -364,25 +299,24 @@ export function WorkspaceSidebarNav({ collapsed, onNavigate, onOpenSearch, onExp
     const user = useUserStore((state) => state.user);
     const { handleLogout } = useWorkspaceLogout();
     const { t, i18n } = useTranslation();
-    const canUseSkills = useSkillLibraryAccess();
-    const personalNav = useMemo(() => buildNav(features, t, canUseSkills), [features, t, i18n.language, canUseSkills]);
+    const personalNav = useMemo(() => {
+        const groups = buildNav(features, t);
+        if (user) return groups;
+        return groups.map((group) => ({ ...group, items: group.items.filter((item) => item.to && isGuestWorkspacePath(item.to)) })).filter((group) => group.items.length);
+    }, [features, t, i18n.language, user]);
     const teamId = features.teamsEnabled ? teamIdFromPath(pathname) : undefined;
     const base = teamId ? `/teams/${encodeURIComponent(teamId)}` : "";
-    const { groups, footer } = teamId
-        ? {
-              groups: [
-                  {
-                      items: [
-                          ...personalNav.groups[0].items
+    const groups = teamId
+        ? [
+              {
+                  items: [
+                          ...personalNav[0].items
                               .filter((item) => item.id === "canvas" || item.id === "assets" || (features.creditsEnabled && item.id === "home"))
                               .map((item) => ({ ...item, to: `${base}${item.id === "home" ? "/create" : item.to}` })),
                           { id: "team-members", title: "成员与邀请", icon: UsersRound, to: `${base}/members` },
-                          ...(features.creditsEnabled ? [{ id: "team-wallet", title: "团队积分", icon: Wallet, to: `${base}/wallet` }] : []),
-                      ],
-                  },
-              ],
-              footer: [],
-          }
+                  ],
+              },
+          ]
         : personalNav;
     const section = pathname.slice(base.length).split("/")[1];
     const activeId = teamId && (section === "members" || section === "wallet") ? `team-${section}` : pathname === "/teams" ? "teams" : workspaceNavActiveId(pathname.slice(base.length) || "/canvas", searchParams.get("section"));
@@ -434,17 +368,18 @@ export function WorkspaceSidebarNav({ collapsed, onNavigate, onOpenSearch, onExp
                     </div>
                 </div>
             </LayoutGroup>
-
-            <div className="app-workspace-sidebar-footer shrink-0 px-3 py-3">
-                <WorkspaceSidebarProfile collapsed={collapsed} user={user} />
-                {footer.length ? (
-                    <div className="mt-2 flex flex-col gap-0.5">
-                        {footer.map((item) => (
-                            <NavItem key={item.id} item={item} activeId={activeId} onSelect={onNavigate} onOpenSearch={onOpenSearch} onLogout={() => void handleLogout()} collapsed={collapsed} />
-                        ))}
-                    </div>
-                ) : null}
-            </div>
+            {!teamId ? (
+                <div className="app-workspace-sidebar-footer shrink-0 px-3 py-3">
+                    <NavItem
+                        item={{ id: "admin", title: t("studio.adminConsole"), collapsedTitle: t("studio.adminShort"), icon: SlidersHorizontal, to: "/admin" }}
+                        activeId={activeId}
+                        onSelect={onNavigate}
+                        onOpenSearch={onOpenSearch}
+                        onLogout={() => void handleLogout()}
+                        collapsed={collapsed}
+                    />
+                </div>
+            ) : null}
         </div>
     );
 }

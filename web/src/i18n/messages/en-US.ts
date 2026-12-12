@@ -82,7 +82,7 @@ export const enUS: Messages = {
         },
     },
     shell: {
-        workbench: "Creative studio",
+        workbench: "Studio",
         guest: "Guest mode",
         guestShort: "Guest",
         login: "Sign in",

@@ -15,6 +15,7 @@ import { formatCredits, MediaThumb, STATUS_LABEL } from "./drama-shared";
 import { dramaSummaryQuery } from "@/lib/drama/drama-summary-query";
 import { preloadWorkspaceRoute } from "@/lib/workspace-route-modules";
 import { RelativeTime } from "@/components/ui/product/relative-time";
+import { useUserStore } from "@/stores/use-user-store";
 import "./drama.css";
 
 const PAGE_SIZES = [24, 48, 96];
@@ -32,6 +33,7 @@ export default function DramaListPage() {
     const navigate = useNavigate();
     const queryClient = useQueryClient();
     const { message, modal } = App.useApp();
+    const userId = useUserStore((state) => state.user?.id);
     const [page, setPage] = useState(1);
     const [pageSize, setPageSize] = useState(PAGE_SIZES[0]);
     const [keyword, setKeyword] = useState("");
@@ -42,9 +44,10 @@ export default function DramaListPage() {
     useEffect(() => setPage(1), [search, status, pageSize]);
 
     const query = useQuery({
-        queryKey: ["dramas", { page, pageSize, search, status }],
+        queryKey: ["dramas", { userId, page, pageSize, search, status }],
         queryFn: ({ signal }) => listDramas({ page, pageSize, q: search || undefined, status: status === "all" ? undefined : status }, signal),
         placeholderData: keepPreviousData,
+        enabled: Boolean(userId),
         refetchInterval: (state) => (state.state.data?.items.some((item) => item.status === "running") ? 8_000 : false),
     });
     const remove = useMutation({

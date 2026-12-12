@@ -26,8 +26,8 @@ describe("i18n catalogs", () => {
     const source = flatten(zhCN);
     const catalogs = { "en-US": enUS, "fr-FR": frFR, "de-DE": deDE, "ja-JP": jaJP, "ko-KR": koKR };
 
-    test("every locale is registered and has the same keys and placeholders as zh-CN", () => {
-        expect(SUPPORTED_LOCALES.map((locale) => locale.code).sort()).toEqual(["de-DE", "en-US", "fr-FR", "ja-JP", "ko-KR", "zh-CN"]);
+    test("only Chinese and English are offered, and retained catalogs share the source keys", () => {
+        expect(SUPPORTED_LOCALES.map((locale) => locale.code)).toEqual(["zh-CN", "en-US"]);
         for (const [code, catalog] of Object.entries(catalogs)) {
             const flat = flatten(catalog);
             expect(Object.keys(flat).sort(), code).toEqual(Object.keys(source).sort());
@@ -58,20 +58,22 @@ describe("i18n catalogs", () => {
 
     test("browser languages map to supported locales", () => {
         expect(matchAppLocale("en")).toBe("en-US");
-        expect(matchAppLocale("ja-jp")).toBe("ja-JP");
+        expect(matchAppLocale("ja-jp")).toBeUndefined();
         expect(matchAppLocale("zh-TW")).toBe("zh-CN");
         expect(matchAppLocale("es-ES")).toBeUndefined();
-        expect(detectBrowserLocale(["es-ES", "de-AT"])).toBe("de-DE");
+        expect(detectBrowserLocale(["de-AT", "en-GB"])).toBe("en-US");
+        expect(detectBrowserLocale(["fr-FR", "ja-JP"])).toBe("zh-CN");
         expect(detectBrowserLocale(["pt-BR"])).toBe("zh-CN");
         expect(detectBrowserLocale(undefined)).toBe("zh-CN");
     });
 
     test("switching locale updates i18next and rejects unsupported values", () => {
+        useLocaleStore.getState().setLocale("en-US");
+        expect(i18n.language).toBe("en-US");
+        expect(i18n.t("studio.assistant")).toBe("Assistant");
         useLocaleStore.getState().setLocale("ko-KR");
-        expect(i18n.language).toBe("ko-KR");
-        expect(i18n.t("nav.tools.canvas")).toBe("캔버스");
         useLocaleStore.getState().setLocale("xx-XX" as never);
-        expect(useLocaleStore.getState().locale).toBe("ko-KR");
+        expect(useLocaleStore.getState().locale).toBe("en-US");
     });
 });
 

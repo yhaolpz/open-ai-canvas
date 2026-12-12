@@ -1,5 +1,5 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { ChevronDown, ChevronUp, FileText, Image as ImageIcon, LoaderCircle, PanelsTopLeft, Plus, Video } from "lucide-react";
+import { ChevronDown, ChevronUp, FileText, Image as ImageIcon, LoaderCircle, PanelsTopLeft, SquarePen, Video } from "lucide-react";
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
@@ -85,7 +85,7 @@ function ConversationHistory({ userId, onNavigate }: { userId: string; onNavigat
                         else onNavigate();
                     }}
                 >
-                    <Plus aria-hidden />
+                    <SquarePen aria-hidden />
                 </Link>
             }
         >

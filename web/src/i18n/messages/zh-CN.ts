@@ -84,7 +84,7 @@ export const zhCN = {
         },
     },
     shell: {
-        workbench: "创作工作台",
+        workbench: "创作台",
         guest: "游客模式",
         guestShort: "游客",
         login: "登录",

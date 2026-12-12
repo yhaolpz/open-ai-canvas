@@ -11,7 +11,7 @@ import { Tooltip } from "@/components/ui/base/tooltip";
 import { Reorder, LayoutGroup, motion, useReducedMotion } from "motion/react";
 import { type ThinkingLevel, type ThinkingRequest } from "@/lib/text-thinking";
 import { ThinkingLevelSlider } from "@/components/thinking-level-slider";
-import { ArrowUp, ChevronDown, ChevronLeft, ChevronRight, Clapperboard, Clock3, Film, History, Image as ImageIcon, LoaderCircle, Maximize2, MessageSquareText, Minimize2, Plus, SlidersHorizontal, Trash2, Waves, X, Orbit, PenLine } from "lucide-react";
+import { ArrowUp, ChevronDown, ChevronLeft, ChevronRight, Clapperboard, Clock3, Film, History, Image as ImageIcon, LoaderCircle, Maximize2, MessageCircleMore, MessageSquareText, Minimize2, Plus, SlidersHorizontal, Trash2, Waves, X, PenLine } from "lucide-react";
 
 import { WorkingGlow } from "@/components/ai/working-indicator";
 import { formatVideoResolutionLabel as videoResolutionLabel } from "@/lib/video-generation-options";
@@ -731,7 +731,7 @@ const creationModeItems: { mode: CreationMode; icon: ReactNode; label: string }[
 
 type CreationModeKey = CreationMode | "agent";
 
-const homeModeOptions: { mode: CreationModeKey; icon: ReactNode; label: string }[] = workspaceTeamId ? creationModeItems.filter((item) => item.mode === "text") : [...creationModeItems, { mode: "agent", icon: <Orbit />, label: "Agent" }];
+const homeModeOptions: { mode: CreationModeKey; icon: ReactNode; label: string }[] = workspaceTeamId ? creationModeItems.filter((item) => item.mode === "text") : [...creationModeItems, { mode: "agent", icon: <MessageCircleMore />, label: "" }];
 
 export function CreationModeCard({
     mode,
@@ -749,15 +749,17 @@ export function CreationModeCard({
     children: ReactNode;
 }) {
     const reducedMotion = useReducedMotion();
+    const { t } = useTranslation();
     const activeKey: CreationModeKey = agentActive ? "agent" : mode;
     return (
         <div className="creation-mode-card">
             <div className="creation-mode-card-inner">
                 <div className="creation-mode-top">
                     <LayoutGroup id="creation-mode-pills">
-                        <div className="creation-mode-pills" role="group" aria-label="创作模式" data-active-mode={activeKey}>
-                            {homeModeOptions.map(({ mode: next, icon, label }) => {
+                        <div className="creation-mode-pills" role="group" aria-label={t("studio.modes.group")} data-active-mode={activeKey}>
+                            {homeModeOptions.map(({ mode: next, icon }) => {
                                 const active = activeKey === next;
+                                const displayLabel = next === "agent" ? t("studio.assistant") : t(`studio.modes.${next}`);
                                 return (
                                     <button
                                         key={next}
@@ -765,7 +767,7 @@ export function CreationModeCard({
                                         className="creation-mode-pill"
                                         data-mode={next}
                                         aria-pressed={active}
-                                        aria-label={next === "agent" ? label : `${label}生成`}
+                                        aria-label={displayLabel}
                                         onClick={() => {
                                             if (next === activeKey) return;
                                             if (next === "agent") onAgentSelect();
@@ -774,7 +776,7 @@ export function CreationModeCard({
                                     >
                                         {active ? <motion.span layoutId="creation-mode-pill-indicator" className="creation-mode-pill-indicator" aria-hidden transition={reducedMotion ? { duration: 0 } : aceternityMotion.spring.dock} /> : null}
                                         {icon}
-                                        <span>{label}</span>
+                                        <span>{displayLabel}</span>
                                         {next === "agent" && <i className="creation-mode-spark" aria-hidden />}
                                     </button>
                                 );

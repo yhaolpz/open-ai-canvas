@@ -32,6 +32,7 @@ export default function EagleLibraryPage() {
     const savedBaseUrl = installation?.config.baseUrl;
     const baseUrl = typeof savedBaseUrl === "string" && savedBaseUrl.trim() ? savedBaseUrl.trim() : EAGLE_DEFAULT_BASE_URL;
     const userId = useUserStore((state) => state.user?.id);
+    const isAdmin = useUserStore((state) => state.user?.role === "admin");
     const provider = useMemo(() => createEagleAssetSource(baseUrl), [baseUrl, userId]);
     const fileInputRef = useRef<HTMLInputElement>(null);
     const loadController = useRef<AbortController | null>(null);
@@ -162,11 +163,13 @@ export default function EagleLibraryPage() {
                     <span className="grid size-14 place-items-center rounded-[var(--r-lg)] bg-[var(--workspace-accent-soft)] text-[var(--workspace-accent)]">
                         <FolderOpen className="size-7" aria-hidden="true" />
                     </span>
-                    <h2 className="mt-4 text-base font-semibold">先启用 Eagle 素材来源</h2>
+                    <h2 className="mt-4 text-base font-semibold">Eagle 素材来源尚未启用</h2>
                     <p className="mt-2 max-w-md text-sm leading-6 text-foreground/55">启用后，这里会直接显示 Eagle 原本的文件夹和文件，不会把素材复制成{brandName}本地素材。</p>
-                    <Button type="primary" className="mt-5" icon={<Settings2 className="size-4" />} onClick={() => navigate("/plugins")}>
-                        去插件中心启用
-                    </Button>
+                    {isAdmin ? (
+                        <Button type="primary" className="mt-5" icon={<Settings2 className="size-4" />} onClick={() => navigate("/admin/plugins/settings")}>
+                            插件配置
+                        </Button>
+                    ) : null}
                 </section>
             </WorkspacePage>
         );
@@ -189,9 +192,11 @@ export default function EagleLibraryPage() {
                                     <Button icon={<ArrowLeft className="size-3.5" />} onClick={() => navigate("/assets")}>
                                         {brandName}素材库
                                     </Button>
-                                    <Button icon={<Settings2 className="size-3.5" />} onClick={() => navigate("/plugins")}>
-                                        插件设置
-                                    </Button>
+                                    {isAdmin ? (
+                                        <Button icon={<Settings2 className="size-3.5" />} onClick={() => navigate("/admin/plugins/settings")}>
+                                            插件配置
+                                        </Button>
+                                    ) : null}
                                 </div>
                             </div>
                         }

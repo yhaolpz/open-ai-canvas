@@ -1,5 +1,5 @@
 import { Dropdown } from "antd";
-import { Check, ChevronDown, Languages } from "lucide-react";
+import { Check, ChevronDown, Globe } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { switchLocale } from "@/i18n";
@@ -30,7 +30,7 @@ export function LanguageMenu({ variant = "topbar", className }: { variant?: "top
                         <span className="language-menu-option" lang={item.code}>
                             <span className="language-menu-option-copy">
                                 <strong>{item.label}</strong>
-                                <small>{item.english}</small>
+                                {item.label !== item.english ? <small>{item.english}</small> : null}
                             </span>
                             {item.code === locale ? <Check aria-hidden className="language-menu-option-check" /> : null}
                         </span>
@@ -45,7 +45,7 @@ export function LanguageMenu({ variant = "topbar", className }: { variant?: "top
                 aria-label={t("language.selectLabel")}
                 title={t("language.selectLabel")}
             >
-                <Languages aria-hidden />
+                <Globe aria-hidden />
                 {variant === "auth" ? (
                     <>
                         <span>{current.short}</span>
@@ -66,7 +66,7 @@ export function LanguageOptionGrid() {
                 <button key={item.code} type="button" lang={item.code} className="language-option-card" aria-pressed={item.code === locale} onClick={() => switchLocale(item.code)}>
                     <span>
                         <strong>{item.label}</strong>
-                        <small>{item.english}</small>
+                        {item.label !== item.english ? <small>{item.english}</small> : null}
                     </span>
                     {item.code === locale ? <Check aria-hidden /> : null}
                 </button>

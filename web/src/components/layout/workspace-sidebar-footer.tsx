@@ -9,7 +9,6 @@ import { AppChangelogButton } from "@/components/layout/app-changelog-modal";
 import { IdentityProviderBadge } from "@/components/layout/identity-provider-badge";
 import { UserAvatar } from "@/components/layout/user-avatar";
 import { UserGroupBadge } from "@/components/layout/user-group-badge";
-import { SystemAnnouncementCenter } from "@/components/layout/system-announcement-center";
 import { useAuthEntry } from "@/hooks/use-auth-entry";
 import { useWalletBalance } from "@/hooks/use-wallet-balance";
 import { applyUserSession } from "@/lib/user-session";
@@ -24,10 +23,9 @@ type WorkspaceSidebarFooterProps = {
     expandedClassName: string;
     collapsedClassName: string;
     accountClassName: string;
-    showAnnouncement?: boolean;
 };
 
-export function WorkspaceSidebarFooter({ expandedClassName, collapsedClassName, accountClassName, showAnnouncement = true }: WorkspaceSidebarFooterProps) {
+export function WorkspaceSidebarFooter({ expandedClassName, collapsedClassName, accountClassName }: WorkspaceSidebarFooterProps) {
     const theme = useThemeStore((state) => state.theme);
     const setTheme = useThemeStore((state) => state.setTheme);
     const user = useUserStore((state) => state.user);
@@ -58,15 +56,6 @@ export function WorkspaceSidebarFooter({ expandedClassName, collapsedClassName, 
 
     return (
         <div>
-            {user && showAnnouncement ? (
-                <SystemAnnouncementCenter
-                    userId={user.id}
-                    className={cn("relative mb-1 flex h-9 w-full items-center rounded-md text-xs text-foreground/55 transition-colors hover:bg-surface-hover hover:text-foreground", collapsedClassName)}
-                    showLabel
-                    labelClassName={expandedClassName}
-                    staticMotion
-                />
-            ) : null}
             {user ? (
                 <Popover
                     trigger="click"

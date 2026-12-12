@@ -5,7 +5,6 @@ const PAGE_TITLE_KEYS: Record<string, string> = {
     tasks: "nav.pageTitles.tasks",
     assets: "nav.pageTitles.assets",
     skills: "nav.pageTitles.skills",
-    plugins: "nav.pageTitles.plugins",
     settings: "nav.pageTitles.settings",
     ecommerce: "nav.sidebar.ecommerce",
     referral: "shell.account.referral",
@@ -19,6 +18,7 @@ const TOOLBOX_TITLE_KEYS: Record<string, string> = {
 export function workspacePageTitleKey(pathname: string) {
     const [slug, subSlug] = pathname.split("/").filter(Boolean);
     if (!slug) return "nav.pageTitles.home";
+    if (slug === "plugins" && subSlug === "eagle") return "library.assets.page.eagle";
     // /toolbox/image 和 /toolbox/video 共用 toolbox 首段，标题按第二段区分。
     return slug === "toolbox" ? TOOLBOX_TITLE_KEYS[subSlug ?? ""] : PAGE_TITLE_KEYS[slug];
 }

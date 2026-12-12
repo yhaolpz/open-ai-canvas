@@ -13,6 +13,7 @@ describe("asset library category sidebar", () => {
         expect(libraryZh.assets.page.filters).toBe("素材分类");
         expect(page).toContain('title={t("library.assets.page.kindFilter")}');
         expect(page).toContain('title={t("library.assets.batch.category")}');
+        expect(page).toMatch(/const categoryOptions[^=]*=[\s\S]*?\.\.\.ASSET_ASSIGNABLE_CATEGORY_OPTIONS,\s*\];/);
         expect(page).toContain('t("library.assets.page.myFolders")');
         expect(libraryZh.assets.page).toMatchObject({ kindFilter: "素材类型", myFolders: "我的分类" });
         expect(libraryZh.assets.batch.category).toBe("业务分类");

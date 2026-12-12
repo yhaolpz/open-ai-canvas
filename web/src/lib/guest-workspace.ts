@@ -1,3 +1,7 @@
+import { workspaceAdminPage } from "./workspace-administration";
+
 export function isGuestWorkspacePath(pathname: string) {
-    return pathname === "/" || pathname === "/create";
+    const path = pathname.replace(/\/+$/, "") || "/";
+    const adminPage = workspaceAdminPage(path);
+    return path === "/" || path === "/create" || path === "/projects" || path === "/projects/new" || path === "/skills" || /^\/canvas(?:\/[^/]+)?$/.test(path) || Boolean(adminPage && !adminPage.adminOnly);
 }
