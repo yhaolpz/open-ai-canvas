@@ -33,7 +33,7 @@ func RegisterCanvasAPI(api *gin.RouterGroup, svc *service.Service) {
 	RegisterAnnouncementRoutes(api, svc)
 	RegisterFinanceRoutes(api, svc)
 	RegisterCreationRoutes(api, svc)
-	RegisterPaymentRoutes(api, svc)
+
 	RegisterReferralRoutes(api, svc)
 	RegisterTeamWorkspaceRoutes(api, svc)
 	RegisterLibTVRoutes(api, svc)
@@ -61,8 +61,7 @@ func RegisterCanvasAPI(api *gin.RouterGroup, svc *service.Service) {
 	RegisterDiagnosticsRoutes(api, svc)
 	RegisterPluginRoutes(api, svc)
 	RegisterLibraryRoutes(api, svc)
-	RegisterFeedbackRoutes(api, svc)
-	RegisterFeishuFeedbackRoutes(api, svc)
+
 	RegisterStorageGrantRoutes(api, svc)
 	RegisterArkPortraitRoutes(api, svc)
 	projectAPI := api.Group("")

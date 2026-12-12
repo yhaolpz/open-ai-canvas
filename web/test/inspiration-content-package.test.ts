@@ -32,13 +32,13 @@ test("the source bootstrap installs offline and repacks byte-for-byte with a ful
     const bytes = readFileSync(join(webRoot, "bootstrap", packageName));
     const lock = {
         schemaVersion: 1,
-        version: "2026.10.13",
-        repository: "ddcat-ai/open-ai-canvas",
+        version: "2026.12.12",
+        repository: "yhaolpz/open-ai-canvas",
         file: packageName,
         sha256: createHash("sha256").update(bytes).digest("hex"),
         sizeBytes: bytes.length,
-        sources: { seedance: 767, haohaoxue: 297, youmind: 255 },
-        thumbnails: 355,
+        sources: { seedance: 767, youmind: 255 },
+        thumbnails: 235,
     };
     const initialLock = join(directory, "initial.json");
     writeFileSync(initialLock, JSON.stringify(lock));
@@ -60,7 +60,7 @@ test("a fork installs its pinned content release, and its cache supports a secon
     mkdirSync(catalog, { recursive: true });
     mkdirSync(join(root, "bootstrap"), { recursive: true });
     copyFileSync(join(webRoot, "bootstrap", packageName), join(root, "bootstrap", packageName));
-    const revisions = Object.fromEntries(["seedance", "haohaoxue", "youmind"].map((source) => [source, { revision: "fixture-1", count: 1 }]));
+    const revisions = Object.fromEntries(["seedance", "youmind"].map((source) => [source, { revision: "fixture-1", count: 1 }]));
     writeFileSync(join(catalog, "manifest.json"), JSON.stringify({ sources: revisions }));
     for (const source of Object.keys(revisions)) {
         const entries = [{ id: `${source}:1`, sourceId: source, title: "开场", prompt: "镜头沿岸边向前。", image: "https://example.com/cover.webp" }];
@@ -75,7 +75,7 @@ test("a fork installs its pinned content release, and its cache supports a secon
             return new Response(readFileSync(output));
         }, actualFetch);
         const files = await loadInspirationFiles(root);
-        expect(Object.keys(files)).toHaveLength(5);
+        expect(Object.keys(files)).toHaveLength(4);
         expect(new TextDecoder().decode(files["inspirations/credits.txt"])).toContain("CC BY 4.0");
         expect(urls).toEqual(["https://github.com/example-org/fork/releases/download/inspirations-v1-2026.11.25.1/inspiration-content-v1.zip"]);
     } finally {

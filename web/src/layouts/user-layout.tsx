@@ -23,7 +23,7 @@ const GlobalAgentPanel = lazy(() => import("@/components/canvas/canvas-cloud-age
 
 export default function UserLayout({ children }: { children: ReactNode }) {
     const { pathname, search, state: routeState } = useLocation();
-    const adminWorkspace = pathname === "/admin" || pathname.startsWith("/admin/");
+    const adminWorkspace = pathname === "/settings" || pathname === "/admin" || pathname.startsWith("/admin/");
     const teamWorkspace = pathname.startsWith("/teams/");
     const spatialWorkbench = isSpatialWorkbenchPath(pathname);
     const canvasEditor = /^\/canvas\/[^/]+(?:\/|$)/.test(workspacePagePath(pathname));

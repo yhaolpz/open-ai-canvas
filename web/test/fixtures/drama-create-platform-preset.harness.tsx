@@ -159,10 +159,10 @@ async function click(label: string) {
     await settle();
 }
 
-test("新建显示推荐来源，报价后允许改审阅方式，后台重新读取推荐保留编辑", async () => {
+test("新建显示推荐来源，可改审阅方式，刷新推荐后保留编辑", async () => {
     await openPage();
     expect(host.textContent).toContain(recommended.name);
-    expect(host.querySelector('input[aria-label="预算上限"]')?.getAttribute("value")).toBe("10");
+    expect(host.querySelector('input[aria-label="预算上限"]')).toBeNull();
     await click("先看样片");
     const script = Array.from(host.querySelectorAll(".drama-pskill-current")).find((field) => field.textContent?.includes("Zen 调度"));
     const clear = script?.querySelector<HTMLButtonElement>('button[aria-label="不使用技能"]');
@@ -173,10 +173,10 @@ test("新建显示推荐来源，报价后允许改审阅方式，后台重新�
     });
     await click("开始制作第 1 集样片");
     expect(submitted).toHaveLength(1);
-    expect(submitted[0]).toMatchObject({ settings: { ...recommended.settings, scriptSkill: null, mediaMode: "auto", reviewMode: "sample", models }, budgetMicrocredits: 10_000_000 });
+    expect(submitted[0]).toMatchObject({ settings: { ...recommended.settings, scriptSkill: null, mediaMode: "auto", reviewMode: "sample", models }, budgetMicrocredits: 0 });
 });
 
-test("旧草稿的分镜、预算、单独模型和显式留空技能随提交保留", async () => {
+test("保留旧草稿的分镜、模型和留空技能，镜像提交不携带旧积分预算", async () => {
     failReading = true;
     await openPage(true);
     expect(host.textContent).toContain("编辑草稿");
@@ -184,7 +184,7 @@ test("旧草稿的分镜、预算、单独模型和显式留空技能随提交�
     await click("保存为草稿");
     expect(submitted[0]).toMatchObject({
         settings: { episodeSeconds: 56, novelDialogueMode: "verbatim", episodeMode: "auto", storyboard: draft.settings.storyboard, models: draft.settings.models, worldNotes: draft.settings.worldNotes, referenceLimit: 4, concurrency: 2 },
-        budgetMicrocredits: draft.budgetMicrocredits,
+        budgetMicrocredits: 0,
     });
     expect(submitted[0].settings?.scriptSkill).toBeUndefined();
 });

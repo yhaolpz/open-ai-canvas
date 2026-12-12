@@ -26,10 +26,10 @@ export type InspirationCatalog = {
     loadedAt: number;
 };
 
+const catalogRoot = `${import.meta.env.BASE_URL || "/"}inspirations/`;
 const CATALOG_SOURCES: { key: InspirationSourceId; file: string }[] = [
-    { key: "seedance", file: "/inspirations/seedance.json" },
-    { key: "haohaoxue", file: "/inspirations/haohaoxue.json" },
-    { key: "youmind", file: "/inspirations/youmind.json" },
+    { key: "seedance", file: `${catalogRoot}seedance.json` },
+    { key: "youmind", file: `${catalogRoot}youmind.json` },
 ];
 
 let pending: Promise<InspirationCatalog> | null = null;
@@ -45,7 +45,10 @@ function readEntries(payload: unknown, file: string): CreationInspiration[] {
     if (!payload || typeof payload !== "object" || Array.isArray(payload)) throw new Error(`${file} 结构不是目录格式`);
     const entries = (payload as { entries?: unknown }).entries;
     if (!Array.isArray(entries)) throw new Error(`${file} 缺少 entries 列表`);
-    return entries as CreationInspiration[];
+    const base = import.meta.env.BASE_URL || "/";
+    return (entries as CreationInspiration[]).map((entry) =>
+        base !== "/" && entry.image?.startsWith("/inspiration-thumbs/") ? { ...entry, image: base + entry.image.slice(1) } : entry,
+    );
 }
 
 /** 后端定时同步的上新条目只来自这两个来源；其他 sourceId 一律忽略。 */
@@ -98,7 +101,7 @@ function mergeFeed(entriesBySource: Map<InspirationSourceId, CreationInspiration
 
 async function buildCatalog(): Promise<InspirationCatalog> {
     const [manifest, feed, ...packs] = await Promise.all([
-        fetchJson<CatalogManifest>("/inspirations/manifest.json").catch(() => ({ sources: {} }) as CatalogManifest),
+        fetchJson<CatalogManifest>(`${catalogRoot}manifest.json`).catch(() => ({ sources: {} }) as CatalogManifest),
         loadFeed(),
         ...CATALOG_SOURCES.map((source) => fetchJson<unknown>(source.file).then((payload) => readEntries(payload, source.file))),
     ]);

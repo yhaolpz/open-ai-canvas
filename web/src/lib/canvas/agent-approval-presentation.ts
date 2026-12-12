@@ -184,7 +184,7 @@ function mediaFallback(args: RecordValue | null, payload: RecordValue | null): A
         source: "fallback",
         kind: "media_generation",
         title: `确认生成${type}`,
-        description: `${type}草稿节点和引用连线已创建，尚未提交生成。确认规格后批准才会提交收费任务；拒绝则保留草稿，结果自动回写画布。`,
+        description: `${type}草稿节点和引用连线已创建，尚未提交生成。${text(args?.channelId) === "ahab-comfy" ? "确认后将交给本机 ComfyUI 排队生成" : "确认规格后批准才会提交收费任务"}；拒绝则保留草稿，结果自动回写画布。`,
         items: [{ operation: "generate_media", nodeTitle: title, nodeType: mode || undefined, nodeTypeLabel: type, details, summary: `生成${type}《${title}》` }],
     };
 }

@@ -1,5 +1,5 @@
 import { Button } from "antd";
-import { ChevronRight, Coins, Gift, LogOut, RefreshCw, Settings, ShieldCheck } from "lucide-react";
+import { ChevronRight, Coins, Gift, LogOut, RefreshCw, Settings } from "lucide-react";
 import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
 import { currentLocale } from "@/i18n";
@@ -70,9 +70,9 @@ export function WorkspaceAccountCard({ onWallet, onNavigate, onSpaceCredits }: {
                 </div>
             ) : null}
             <nav className="workspace-account-card-actions" aria-label={t("shell.account.actions")}>
-                <Link to="/settings?section=profile" onClick={onNavigate}>
+                <Link to="/settings" onClick={onNavigate}>
                     <Settings aria-hidden />
-                    {t("shell.account.settings")}
+                    {t("nav.tools.settings")}
                 </Link>
                 {referralAvailable ? (
                     <Link to="/referral" onClick={onNavigate}>
@@ -80,15 +80,9 @@ export function WorkspaceAccountCard({ onWallet, onNavigate, onSpaceCredits }: {
                         {t("shell.account.referral")}
                     </Link>
                 ) : null}
-                {user.role === "admin" ? (
-                    <Link to="/admin" onClick={onNavigate}>
-                        <ShieldCheck aria-hidden />
-                        {t("shell.account.adminConsole")}
-                    </Link>
-                ) : null}
-                <Button danger type="text" icon={<LogOut aria-hidden />} loading={loggingOut} onClick={() => void handleLogout()}>
+                {!user.studioOwner ? <Button danger type="text" icon={<LogOut aria-hidden />} loading={loggingOut} onClick={() => void handleLogout()}>
                     {t("shell.account.logout")}
-                </Button>
+                </Button> : null}
             </nav>
         </section>
     );

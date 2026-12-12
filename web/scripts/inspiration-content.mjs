@@ -6,7 +6,7 @@ import { parseArgs } from "node:util";
 import { unzipSync, zipSync } from "fflate";
 
 const webDir = fileURLToPath(new URL("../", import.meta.url));
-const sources = ["seedance", "haohaoxue", "youmind"];
+const sources = ["seedance", "youmind"];
 const manifestPath = "inspirations/manifest.json";
 const creditsPath = "inspirations/credits.txt";
 const catalogPaths = sources.map((source) => `inspirations/${source}.json`);
@@ -24,6 +24,7 @@ function digest(bytes) {
 function catalogFiles(read) {
     const files = { [manifestPath]: read(manifestPath) };
     const manifest = JSON.parse(utf8.decode(files[manifestPath]));
+    if (Object.keys(manifest.sources ?? {}).length !== sources.length) throw new Error("灵感来源与启用清单不符");
     const ids = new Set();
     for (const [index, source] of sources.entries()) {
         const path = catalogPaths[index];

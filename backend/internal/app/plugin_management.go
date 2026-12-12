@@ -75,19 +75,7 @@ var officialApplicationPolicies = map[string]PluginManagementView{
 		Origin: PluginOriginOfficial, Kind: PluginKindApplication,
 		ActivationScope: PluginScopeUser, ConfigurationScope: PluginConfigurationNone,
 	},
-	PluginPortraitClearance: {
-		Origin: PluginOriginOfficial, Kind: PluginKindApplication,
-		ActivationScope: PluginScopeUser, ConfigurationScope: PluginConfigurationNone,
-	},
 	PluginAIArtCritique: {
-		Origin: PluginOriginOfficial, Kind: PluginKindApplication,
-		ActivationScope: PluginScopeUser, ConfigurationScope: PluginConfigurationNone,
-	},
-	PluginMediaConversion: {
-		Origin: PluginOriginOfficial, Kind: PluginKindApplication,
-		ActivationScope: PluginScopeUser, ConfigurationScope: PluginConfigurationNone,
-	},
-	PluginUserFeedback: {
 		Origin: PluginOriginOfficial, Kind: PluginKindApplication,
 		ActivationScope: PluginScopeUser, ConfigurationScope: PluginConfigurationNone,
 	},
@@ -141,32 +129,18 @@ func pluginManagementFromView(plugin PluginView) PluginManagementView {
 	}
 }
 
-func knownPluginIDs(items []PluginView) []string {
-	seen := make(map[string]struct{}, len(items)+len(officialApplicationPolicies)+len(systemPaymentPolicies))
-	ids := make([]string, 0, len(items)+len(officialApplicationPolicies)+len(systemPaymentPolicies))
-	for id := range officialApplicationPolicies {
-		seen[id] = struct{}{}
-		ids = append(ids, id)
-	}
-	for id := range systemPaymentPolicies {
-		if _, exists := seen[id]; exists {
-			continue
+func knownPluginIDs(_ []PluginView) []string {
+	return []string{PluginOfficialAssetLibrary, WorkflowPluginRunningHub, PluginEagleAssetConnector, PluginPromptOptimizer, PluginAIArtCritique}
+}
+
+func (s *Service) StudioPlugins() []PluginView {
+	var result []PluginView
+	for _, item := range s.Plugins() {
+		if _, ok := officialApplicationPolicies[item.Manifest.ID]; ok {
+			result = append(result, item)
 		}
-		seen[id] = struct{}{}
-		ids = append(ids, id)
 	}
-	for id := range systemSMSPolicies {
-		seen[id] = struct{}{}
-		ids = append(ids, id)
-	}
-	for _, item := range items {
-		if _, exists := seen[item.Manifest.ID]; exists {
-			continue
-		}
-		seen[item.Manifest.ID] = struct{}{}
-		ids = append(ids, item.Manifest.ID)
-	}
-	return ids
+	return result
 }
 
 func runtimePluginByID(items []PluginView, pluginID string) (PluginView, bool) {
@@ -257,6 +231,9 @@ func (s *Service) pluginStateForUser(actor *model.User, pluginID string, items [
 }
 
 func (s *Service) SetUserPluginEnabled(actor *model.User, pluginID string, enabled bool) (PluginStateView, error) {
+	if _, ok := officialApplicationPolicies[pluginID]; !ok {
+		return PluginStateView{}, Forbidden("此插件不在创作台中")
+	}
 	if actor == nil || strings.TrimSpace(actor.ID) == "" {
 		return PluginStateView{}, Forbidden("请先登录")
 	}
@@ -307,6 +284,9 @@ func (s *Service) AdminPluginStates(actor *model.User) (map[string]AdminPluginSt
 }
 
 func (s *Service) SetPluginPlatformAvailability(actor *model.User, pluginID string, available bool) (AdminPluginStateView, error) {
+	if _, ok := officialApplicationPolicies[pluginID]; !ok {
+		return AdminPluginStateView{}, Forbidden("此插件不在创作台中")
+	}
 	if err := s.RequireAdmin(actor); err != nil {
 		return AdminPluginStateView{}, err
 	}

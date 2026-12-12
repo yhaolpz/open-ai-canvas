@@ -115,6 +115,9 @@ func (s *Service) cloudAgentModelIntent(userID, canvasID, arguments string) (*Mo
 	if !cloudAgentGenerationModeSupported(a.Mode) || len(a.ReferenceNodeIDs) > 16 {
 		return nil, BadAuthRequest("请指定支持的生成模式，参考节点最多16个")
 	}
+	if canvasID == "" && len(a.ReferenceNodeIDs) == 0 {
+		return &ModelRequestIntent{Capability: a.Mode}, nil
+	}
 	canvas, err := s.repo.CanvasProjectForUser(userID, canvasID)
 	if err != nil {
 		return nil, err

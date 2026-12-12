@@ -2219,34 +2219,14 @@ html.dark:not([data-skin="longying-ink"]) .app-user-workspace .app-workspace-nav
     font-size: 11px;
     font-weight: 500;
 }
-.app-user-workspace .app-workspace-nav-group > div > div .app-workspace-nav-link {
-    animation: workspace-nav-item-enter var(--product-enter) var(--product-ease) both;
+/* Keep navigation visible while a route or a history group remounts. */
+.app-user-workspace .app-workspace-sidebar .app-workspace-nav-link {
+    animation: none;
 }
-.app-user-workspace .app-workspace-nav-group > div > div:nth-child(1) .app-workspace-nav-link {
-    animation-delay: 0ms;
-}
-.app-user-workspace .app-workspace-nav-group > div > div:nth-child(2) .app-workspace-nav-link {
-    animation-delay: 40ms;
-}
-.app-user-workspace .app-workspace-nav-group > div > div:nth-child(3) .app-workspace-nav-link {
-    animation-delay: 80ms;
-}
-.app-user-workspace .app-workspace-nav-group > div > div:nth-child(4) .app-workspace-nav-link {
-    animation-delay: 120ms;
-}
-.app-user-workspace .app-workspace-nav-group > div > div:nth-child(n + 5) .app-workspace-nav-link {
-    animation-delay: 160ms;
-}
-
-@keyframes workspace-nav-item-enter {
-    from {
-        opacity: 0;
-        transform: translateX(-6px);
-    }
-    to {
-        opacity: 1;
-        transform: translateX(0);
-    }
+.app-user-workspace .app-workspace-sidebar {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    isolation: isolate;
 }
 
 .creation-floating-prompt {

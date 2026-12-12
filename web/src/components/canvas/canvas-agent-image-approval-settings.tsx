@@ -125,7 +125,7 @@ export function CanvasAgentImageApprovalSettings({
                 {t("canvasA.approval.spec", { spec: [settings.size, settings.imageResolution && settings.imageResolution !== "auto" ? settings.imageResolution : "", settings.quality].filter(Boolean).join(" · ") })}
             </p>
             <p className="text-xs" style={{ color: theme.node.muted }}>
-                {t("canvasA.approval.note")}
+                {settings.channelId === "ahab-comfy" ? t("canvasA.approval.localNote") : t("canvasA.approval.note")}
             </p>
         </fieldset>
     );

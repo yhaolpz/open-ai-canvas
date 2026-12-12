@@ -1,13 +1,10 @@
 package handler
 
 import (
-	"io"
 	"net/http"
 	"strconv"
-	"strings"
 
 	"yingce/backend/internal/model"
-	"yingce/backend/internal/protocol"
 	"yingce/backend/internal/service"
 
 	"github.com/gin-gonic/gin"
@@ -46,7 +43,7 @@ func RegisterPluginRoutes(r *gin.RouterGroup, svc *service.Service) {
 			failService(c, err)
 			return
 		}
-		ok(c, gin.H{"plugins": svc.Plugins(), "states": states})
+		ok(c, gin.H{"plugins": svc.StudioPlugins(), "states": states})
 	})
 	adminRoutes.PUT("/:id/availability", func(c *gin.Context) {
 		user, err := currentUser(c, svc)
@@ -70,19 +67,13 @@ func RegisterPluginRoutes(r *gin.RouterGroup, svc *service.Service) {
 	})
 	pluginRoutes := r.Group("/plugins")
 	pluginRoutes.Use(requirePluginCenterAccess(svc))
-	// The frontend plugin center is the single management surface. Protocol
-	// plugins are returned as kind=protocol records alongside UI plugins.
 	pluginRoutes.GET("", func(c *gin.Context) {
 		user, err := currentUser(c, svc)
 		if err != nil {
 			failService(c, err)
 			return
 		}
-		plugins, err := svc.PluginsForUser(user)
-		if err != nil {
-			failService(c, err)
-			return
-		}
+		plugins := svc.StudioPlugins()
 		states, err := svc.PluginStatesForUser(user)
 		if err != nil {
 			failService(c, err)
@@ -90,87 +81,6 @@ func RegisterPluginRoutes(r *gin.RouterGroup, svc *service.Service) {
 		}
 		ok(c, gin.H{"plugins": plugins, "states": states})
 	})
-	pluginRoutes.GET("/catalog", func(c *gin.Context) {
-		if _, err := currentUser(c, svc); err != nil {
-			failService(c, err)
-			return
-		}
-		scope := strings.TrimSpace(c.DefaultQuery("scope", "user.custom-channel"))
-		capability := strings.TrimSpace(c.Query("capability"))
-		ok(c, gin.H{"providers": svc.PluginProviderCatalog(scope, capability, false)})
-	})
-	pluginRoutes.POST("", func(c *gin.Context) {
-		user, err := currentUser(c, svc)
-		if err != nil {
-			failService(c, err)
-			return
-		}
-		if err := svc.RequireAdmin(user); err != nil {
-			failService(c, err)
-			return
-		}
-		c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, protocol.PluginPackageMaxBytes)
-		var data []byte
-		fileName := ""
-		if strings.HasPrefix(strings.ToLower(c.GetHeader("Content-Type")), "multipart/form-data") {
-			file, header, fileErr := c.Request.FormFile("file")
-			if fileErr != nil {
-				fail(c, http.StatusBadRequest, fileErr)
-				return
-			}
-			defer file.Close()
-			fileName = header.Filename
-			data, err = io.ReadAll(io.LimitReader(file, protocol.PluginPackageMaxBytes+1))
-		} else {
-			data, err = io.ReadAll(io.LimitReader(c.Request.Body, protocol.PluginPackageMaxBytes+1))
-		}
-		if err != nil {
-			fail(c, http.StatusBadRequest, err)
-			return
-		}
-		plugin, err := svc.InstallPluginForAdmin(user, data, fileName)
-		if err != nil {
-			failService(c, err)
-			return
-		}
-		ok(c, gin.H{"plugin": plugin})
-	})
-	pluginRoutes.GET("/:id/package", func(c *gin.Context) {
-		user, err := currentUser(c, svc)
-		if err != nil {
-			failService(c, err)
-			return
-		}
-		visiblePlugins, err := svc.PluginsForUser(user)
-		if err != nil {
-			failService(c, err)
-			return
-		}
-		visible := false
-		for _, plugin := range visiblePlugins {
-			if plugin.Manifest.ID == c.Param("id") {
-				visible = true
-				break
-			}
-		}
-		if !visible {
-			failService(c, service.Forbidden("无权访问该插件包"))
-			return
-		}
-		data, fileName, err := svc.PluginPackage(c.Param("id"))
-		if err != nil {
-			failService(c, err)
-			return
-		}
-		if fileName == "" {
-			fileName = c.Param("id") + ".yingce-plugin"
-		}
-		c.Header("Cache-Control", "private, no-store")
-		c.Header("Content-Disposition", "attachment; filename=\""+strings.ReplaceAll(fileName, "\"", "")+"\"")
-		c.Data(http.StatusOK, "application/zip", data)
-	})
-	pluginRoutes.POST("/:id/enable", pluginToggle(svc, true))
-	pluginRoutes.POST("/:id/disable", pluginToggle(svc, false))
 	pluginRoutes.PUT("/:id/activation", func(c *gin.Context) {
 		user, err := currentUser(c, svc)
 		if err != nil {
@@ -191,23 +101,6 @@ func RegisterPluginRoutes(r *gin.RouterGroup, svc *service.Service) {
 		}
 		ok(c, gin.H{"state": state})
 	})
-	pluginRoutes.DELETE("/:id", func(c *gin.Context) {
-		user, err := currentUser(c, svc)
-		if err != nil {
-			failService(c, err)
-			return
-		}
-		if err := svc.RequireAdmin(user); err != nil {
-			failService(c, err)
-			return
-		}
-		if err := svc.UninstallPluginForAdmin(user, c.Param("id")); err != nil {
-			failService(c, err)
-			return
-		}
-		ok(c, gin.H{"deleted": true})
-	})
-
 	pluginRoutes.GET("/eagle/library", func(c *gin.Context) {
 		if _, allowed := requireEnabledPlugin(c, svc, service.PluginEagleAssetConnector); !allowed {
 			return
@@ -318,26 +211,6 @@ func requirePluginCenterAccess(svc *service.Service) gin.HandlerFunc {
 			return
 		}
 		c.Next()
-	}
-}
-
-func pluginToggle(svc *service.Service, enabled bool) gin.HandlerFunc {
-	return func(c *gin.Context) {
-		user, err := currentUser(c, svc)
-		if err != nil {
-			failService(c, err)
-			return
-		}
-		if err := svc.RequireAdmin(user); err != nil {
-			failService(c, err)
-			return
-		}
-		state, err := svc.SetPluginPlatformAvailability(user, c.Param("id"), enabled)
-		if err != nil {
-			failService(c, err)
-			return
-		}
-		ok(c, gin.H{"state": state})
 	}
 }
 

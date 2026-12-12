@@ -11,7 +11,7 @@ import { PageHeader, PaginationBar, WorkspacePage } from "@/components/layout/wo
 import { WorkspaceErrorState, WorkspaceLoadingState, WorkspaceNoResultsState } from "@/components/layout/workspace-state";
 import { deleteDrama, listDramas, type DramaListItem, type DramaStatus } from "@/services/api/drama";
 
-import { formatCredits, MediaThumb, STATUS_LABEL } from "./drama-shared";
+import { MediaThumb, STATUS_LABEL } from "./drama-shared";
 import { dramaSummaryQuery } from "@/lib/drama/drama-summary-query";
 import { preloadWorkspaceRoute } from "@/lib/workspace-route-modules";
 import { RelativeTime } from "@/components/ui/product/relative-time";
@@ -286,7 +286,6 @@ function DramaCard({ item, onDelete }: { item: DramaListItem; onDelete: () => vo
                     <div className="drama-library-progress">
                         <span className="drama-library-progress-text">
                             <b>{stage}</b>
-                            {item.spentMicrocredits ? <span>{formatCredits(item.spentMicrocredits)} 积分</span> : null}
                         </span>
                         {slots > 0 && (
                             <span className="drama-library-segments" aria-hidden>

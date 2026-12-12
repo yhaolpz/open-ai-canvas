@@ -94,7 +94,7 @@ export function EpisodeRewriteModal({ projectId, target, settings, paused, onClo
                     <p role="status">正在读取本集分镜…</p>
                 ) : null}
                 {paused && source?.segments.some((segment) => segment.videoStatus === "queued") ? <p className="text-muted-foreground">提交重写会撤出本集尚未派发的旧视频任务。已派发的任务请等其结束后再提交。</p> : null}
-                <p className="text-muted-foreground">模型和技能仅用于本集这次重写，文本按实际用量计费。新稿完成后，在制作台确认，再生成视频。</p>
+                <p className="text-muted-foreground">模型和技能仅用于本集这次重写，文本新稿完成后，在制作台确认，再生成视频。</p>
                 {full ? <RewriteStepFields step="script" value={script} onChange={setScript} disabled={rewrite.isPending} /> : null}
                 <RewriteStepFields step="prompt" value={prompt} onChange={setPrompt} disabled={rewrite.isPending} />
                 {source && !full && !count ? <p role="status">本集还没有分段，请先生成分镜。</p> : null}

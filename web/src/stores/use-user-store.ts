@@ -4,6 +4,7 @@ import { DEFAULT_DRAWING_ENGINE, type CanvasDrawingEngineSetting } from "@/lib/c
 import type { PublicUserGroup } from "@/services/api/user-groups";
 
 export type LocalUser = {
+    studioOwner?: boolean;
     id: string;
     username: string;
     email?: string;
@@ -99,10 +100,12 @@ export const useUserStore = create<UserStore>()((set) => ({
     features: defaultFeatureAvailability,
     referralAvailable: false,
     userGroup: null,
-    setUser: (user) => set({ user }),
+    setUser: (user) => set((state) => ({ user, ...(user?.studioOwner ? { features: { ...state.features, creditsEnabled: false } } : {}) })),
     setRuntimeLimits: (runtimeLimits) => set({ runtimeLimits: runtimeLimits || { activeTaskLimit: 5, resourceUploadMB: 50, recycleBinRetentionDays: 30 } }),
     setDrawingEngine: (drawingEngine) => set({ drawingEngine: drawingEngine || { defaultEngine: DEFAULT_DRAWING_ENGINE } }),
-    setFeatures: (features) => set({ features: features ? { ...defaultFeatureAvailability, ...features } : defaultFeatureAvailability }),
+    setFeatures: (features) => set((state) => ({
+        features: { ...defaultFeatureAvailability, ...features, ...(state.user?.studioOwner ? { creditsEnabled: false } : {}) },
+    })),
     setReferralAvailable: (available) => set({ referralAvailable: Boolean(available) }),
     setUserGroup: (userGroup) => set({ userGroup: userGroup || null }),
     setHydrated: (hydrated) => set({ hydrated }),

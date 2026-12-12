@@ -11,7 +11,7 @@ import { formatBytes } from "@/lib/image-utils";
 import { applyDramaAssetImport, openDramaAssetPackage, planDramaAssetImport, type DramaAssetImportOptions, type DramaAssetImportPlan, type DramaAssetImportResult, type DramaAssetPackage } from "@/services/drama-asset-import";
 import { defaultJianyingDraftRoot, exportDramaAssetPackage, exportDramaJianyingDraft, jianyingDraftRootProblem, savedJianyingDraftRoot, saveJianyingDraftRoot } from "@/services/drama-export";
 
-/** 一键打包资产：全剧设定总会打包；剧集只能选已拆出分镜的。导出不消耗积分。 */
+/** 一键打包资产：全剧设定总会打包；剧集只能选已拆出分镜的。 */
 export function AssetPackageModal({ open, projectId, episodes, onClose }: { open: boolean; projectId: string; episodes: DramaEpisodeRow[]; onClose: () => void }) {
     const { message } = App.useApp();
     const selectable = useMemo(() => episodes.filter((episode) => episode.shotCount > 0), [episodes]);
@@ -38,7 +38,7 @@ export function AssetPackageModal({ open, projectId, episodes, onClose }: { open
                 <header className="drama-composer-head">
                     <div className="min-w-0">
                         <strong>一键打包全部资产</strong>
-                        <span>全剧角色、场景、道具设定总会打包；剧集仅已拆解分镜的可选。导出不消耗积分。</span>
+                        <span>全剧角色、场景、道具设定总会打包；剧集仅已拆解分镜的可选。</span>
                     </div>
                     <Button type="text" icon={<X className="size-4" />} aria-label="关闭" onClick={onClose} />
                 </header>

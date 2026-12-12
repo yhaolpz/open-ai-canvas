@@ -23,7 +23,9 @@ import {
 import { ChannelModelSettings } from "./channel-video-pricing";
 import { Select } from "@/components/ui/base/select";
 
-type UserChannelConnection = "openai" | "gemini";
+type UserChannelConnection = "openai" | "gemini" | "deepseek";
+const deepSeekBase = "https://api.deepseek.com";
+const deepSeekModels = ["deepseek-flash", "deepseek-v4-pro"];
 type ChannelSettingsPaneProps = {
     onOpenModels: () => void;
     onOpenRunningHub?: () => void;
@@ -61,6 +63,23 @@ export function ChannelSettingsPane({ onOpenModels, onOpenRunningHub }: ChannelS
     };
 
     const updateChannelConnection = (channel: ModelChannel, connection: UserChannelConnection) => {
+        const previous = channelConnectionMode(channel);
+        if (previous === connection) return;
+        if (connection === "deepseek" || previous === "deepseek") {
+            const deepSeek = connection === "deepseek";
+            const apiFormat = connection === "gemini" ? "gemini" : "openai";
+            // Never forward another provider's credentials to a new host.
+            updateChannel(channel.id, {
+                name: deepSeek ? "DeepSeek" : connection === "gemini" ? "Gemini" : "OpenAI",
+                apiFormat, baseUrl: deepSeek ? deepSeekBase : defaultBaseUrlForApiFormat(apiFormat),
+                interfaceType: undefined, apiKey: "", secretKey: "", headers: [],
+                models: deepSeek ? [...deepSeekModels] : [],
+                modelCosts: deepSeek ? deepSeekModels.map((model) => ({
+                    model, protocol: "chat-completion", capability: "text", billingMode: "token", unitPriceMicrocredits: 0,
+                })) : [],
+            });
+            return;
+        }
         const apiFormat = connection;
         const defaultBaseUrl = defaultBaseUrlForApiFormat(apiFormat);
         const baseUrl = isKnownDefaultBaseUrl(channel.baseUrl) ? defaultBaseUrl : channel.baseUrl;
@@ -253,7 +272,7 @@ export function ChannelSettingsPane({ onOpenModels, onOpenRunningHub }: ChannelS
                                                 </div>
                                                 <div className="model-editor-connection-fields grid gap-3 sm:grid-cols-2">
                                                     <Form.Item label={t("account.settings.channels.name")} htmlFor={`channel-${channel.id}-name`} className="mb-0 sm:col-span-1"><Input id={`channel-${channel.id}-name`} value={channel.name} placeholder={t("account.settings.channels.namePlaceholder")} onChange={(event) => updateChannel(channel.id, { name: event.target.value })} onBlur={(event) => updateChannel(channel.id, { name: event.target.value.trim() || t("account.settings.channels.unnamed") })} /></Form.Item>
-                                                    <Form.Item label={t("account.settings.channels.connectionType")} className="mb-0 sm:col-span-1" extra={t("account.settings.channels.connectionTypeHint")}><Segmented<UserChannelConnection> block value={channelConnectionMode(channel)} options={[{ label: "OpenAI", value: "openai" }, { label: "Gemini", value: "gemini" }]} onChange={(value) => updateChannelConnection(channel, value)} /></Form.Item>
+                                                    <Form.Item label={t("account.settings.channels.connectionType")} className="mb-0 sm:col-span-1" extra={t("account.settings.channels.connectionTypeHint")}><Segmented<UserChannelConnection> block value={channelConnectionMode(channel)} options={[{ label: "OpenAI", value: "openai" }, { label: "Gemini", value: "gemini" }, { label: "DeepSeek", value: "deepseek" }]} onChange={(value) => updateChannelConnection(channel, value)} /></Form.Item>
                                                     <Form.Item label="Base URL" htmlFor={`channel-${channel.id}-base-url`} className="mb-0 sm:col-span-1"><Input id={`channel-${channel.id}-base-url`} inputMode="url" value={channel.baseUrl} placeholder={t("account.settings.channels.baseUrlPlaceholder")} onChange={(event) => updateChannel(channel.id, { baseUrl: event.target.value })} onBlur={(event) => updateChannel(channel.id, { baseUrl: event.target.value.trim().replace(/\/+$/u, "") })} /></Form.Item>
                                                     <Form.Item label="API Key" htmlFor={`channel-${channel.id}-api-key`} className="mb-0 sm:col-span-1"><Input.Password id={`channel-${channel.id}-api-key`} autoComplete="new-password" value={channel.apiKey} placeholder={channel.apiFormat === "gemini" ? t("account.settings.channels.geminiKeyPlaceholder") : t("account.settings.channels.apiKeyPlaceholder")} onChange={(event) => updateChannel(channel.id, { apiKey: event.target.value })} onBlur={(event) => updateChannel(channel.id, { apiKey: event.target.value.trim() })} /></Form.Item>
                                                     <Form.Item label={t("account.settings.channels.secretKey")} htmlFor={`channel-${channel.id}-secret-key`} className="mb-0 sm:col-span-1" extra={t("account.settings.channels.secretKeyHint")}><Input.Password id={`channel-${channel.id}-secret-key`} autoComplete="new-password" value={channel.secretKey || ""} placeholder={t("account.settings.channels.secretKeyPlaceholder")} onChange={(event) => updateChannel(channel.id, { secretKey: event.target.value })} onBlur={(event) => updateChannel(channel.id, { secretKey: event.target.value.trim() })} /></Form.Item>
@@ -352,6 +371,7 @@ function channelModelFetchErrorMessage(error: unknown) {
 }
 
 function channelConnectionMode(channel: ModelChannel): UserChannelConnection {
+    if (/^https:\/\/api\.deepseek\.com(?:\/v1)?\/?$/i.test(channel.baseUrl.trim())) return "deepseek";
     return channel.apiFormat === "gemini" ? "gemini" : "openai";
 }
 
@@ -374,6 +394,7 @@ function channelConnectionSignature(channel: ModelChannel) {
 }
 
 function channelProtocolLabel(channel: ModelChannel) {
+    if (channelConnectionMode(channel) === "deepseek") return "DeepSeek";
     return channelConnectionMode(channel) === "gemini" ? translate("account.settings.channels.protocolGemini") : translate("account.settings.channels.protocolOpenAI");
 }
 

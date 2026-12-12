@@ -5,8 +5,8 @@
  * 在独立内容工作目录生成 inspirations/*.json 和 inspiration-thumbs/<来源>/*.webp。
  *
  * 用法：
- *   bun scripts/import-inspirations.mjs [--out <工作目录>] [--only seedance|haohaoxue|youmind] [--thumbs 120] [--force]
- *   bun scripts/import-inspirations.mjs --seedance-input <cases.json> --haohaoxue-input <prompts.html>
+ *   bun scripts/import-inspirations.mjs [--out <工作目录>] [--only seedance|youmind] [--thumbs 120] [--force]
+ *   bun scripts/import-inspirations.mjs --seedance-input <cases.json>
  */
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -16,7 +16,6 @@ const WEB_DIR = resolve(import.meta.dir, "..");
 const UA = "Mozilla/5.0 (compatible; yingce-inspiration-import/1.0; +https://github.com/ddcat-ai/open-ai-canvas)";
 
 const SEEDANCE_REPO = "LearnPrompt/awesome-seedance";
-const HAOHAOXUE_PAGE = "https://www.haohaoxue.com/prompts/";
 /** YouMind 的提示词库，README 里已经是中文，且带分类、配图与作者。 */
 const YOUMIND_REPOS = [
     { repo: "YouMind-OpenLab/awesome-nano-banana-pro-prompts", slug: "nano-banana" },
@@ -27,7 +26,7 @@ const YOUMIND_REPOS = [
 const DESCRIPTION_LIMIT = 44;
 
 /**
- * 本地缩略图规格。上游封面动辄几百 KB 到几 MB（好好学平均 727KB、YouMind 最大 7.6MB），
+ * 本地缩略图规格。上游封面动辄几百 KB 到几 MB（YouMind 最大 7.6MB），
  * 直接引用的话首页一次要拉 5MB 以上，低带宽服务器上要等很久。
  * 统一压到 560px webp，实测 2MB 的原图能压到 55KB，约 37 倍。
  */
@@ -77,30 +76,14 @@ const SEEDANCE_CATEGORY_LABELS = {
     "retro-found-footage": "复古伪纪录",
 };
 
-/** 好好学 AI 的分类码译名，取自站点「分类」筛选器上的中文标签。 */
-const HAOHAOXUE_CATEGORY_LABELS = {
-    poster: "海报设计",
-    portrait: "人像摄影",
-    illustration: "插画创作",
-    product: "产品拍摄",
-    anime: "动漫风格",
-    "3d": "3D 渲染",
-    japan: "日式美学",
-    brand: "品牌设计",
-    fashion: "时尚编辑",
-    social: "社交媒体",
-    other: "其他",
-};
-
 function parseArgs(argv) {
-    const options = { out: resolve(WEB_DIR, "../.local/cache/inspiration-content/work"), only: "", thumbs: 120, force: false, seedanceInput: "", haohaoxueInput: "" };
+    const options = { out: resolve(WEB_DIR, "../.local/cache/inspiration-content/work"), only: "", thumbs: 120, force: false, seedanceInput: "" };
     for (let index = 0; index < argv.length; index += 1) {
         const arg = argv[index];
         if (arg === "--only") options.only = argv[++index];
         else if (arg === "--out") options.out = resolve(argv[++index]);
         else if (arg === "--thumbs") options.thumbs = Number(argv[++index]);
         else if (arg === "--seedance-input") options.seedanceInput = argv[++index];
-        else if (arg === "--haohaoxue-input") options.haohaoxueInput = argv[++index];
         else if (arg === "--force") options.force = true;
         else throw new Error(`未知参数: ${arg}`);
     }
@@ -208,69 +191,6 @@ function buildSeedanceEntries(raw) {
             };
         });
     if (unknown.size) console.warn(`⚠ seedance 出现未译分类 id（页面会回落显示 id）: ${[...unknown].join(", ")}`);
-    return entries;
-}
-
-// ── 好好学 AI 提示词库 ──────────────────────────────────────────────────────
-
-/** 站点是 SSR 的，提示词正文就内嵌在页面的 JSON 块里，不用跑浏览器。 */
-function parseHaohaoxueHtml(html) {
-    for (const block of html.matchAll(/<script[^>]*type="application\/json"[^>]*>([\s\S]*?)<\/script>/g)) {
-        let parsed;
-        try {
-            parsed = JSON.parse(block[1]);
-        } catch {
-            continue;
-        }
-        const found = [];
-        const walk = (node) => {
-            if (Array.isArray(node)) return node.forEach(walk);
-            if (node && typeof node === "object") {
-                if (typeof node.prompt === "string" && node.prompt.length > 60) found.push(node);
-                Object.values(node).forEach(walk);
-            }
-        };
-        walk(parsed);
-        if (found.length) return found;
-    }
-    return [];
-}
-
-async function loadHaohaoxue(options) {
-    const html = options.haohaoxueInput ? readFileSync(resolve(options.haohaoxueInput), "utf8") : await fetchText(HAOHAOXUE_PAGE);
-    const raw = parseHaohaoxueHtml(html);
-    if (!raw.length) throw new Error("没有在页面里找到内嵌提示词数据，站点结构可能已变化");
-    return { revision: new Date().toISOString().slice(0, 10), raw };
-}
-
-function buildHaohaoxueEntries(raw) {
-    const unknown = new Set();
-    const entries = raw
-        .filter((item) => item.id && typeof item.prompt === "string" && item.prompt.length > 60)
-        .map((item) => {
-            if (item.category && !HAOHAOXUE_CATEGORY_LABELS[item.category]) unknown.add(item.category);
-            return {
-                id: `haohaoxue:${item.id}`,
-                title: (item.title_zh || item.title || item.id).trim(),
-                description: clip(item.description_zh || item.title || item.id, DESCRIPTION_LIMIT),
-                image: `https://www.haohaoxue.com/images/prompts/${item.id}.webp`,
-                // 这个源全是图片生成提示词，模型字段也都是图片模型。
-                mode: "image",
-                prompt: item.prompt,
-                ...(item.prompt_zh ? { promptZh: item.prompt_zh } : {}),
-                ...(item.category ? { category: item.category } : {}),
-                ...(Array.isArray(item.tags) && item.tags.length ? { tags: item.tags.slice(0, 6) } : {}),
-                ...(item.ratio ? { ratio: item.ratio } : {}),
-                sourceId: "haohaoxue",
-                ...(item.author ? { credit: item.author } : {}),
-                sourceUrl: HAOHAOXUE_PAGE,
-                featured: item.featured === true,
-                updated: typeof item.v === "number" ? item.v : 0,
-            };
-        })
-        .sort((left, right) => Number(right.featured) - Number(left.featured) || right.updated - left.updated)
-        .map(({ featured, updated, ...entry }) => ({ ...entry, ...(featured ? { featured: true } : {}) }));
-    if (unknown.size) console.warn(`⚠ 好好学出现未译分类码（页面会回落显示原码）: ${[...unknown].join(", ")}`);
     return entries;
 }
 
@@ -406,15 +326,6 @@ const SOURCE_PIPELINES = [
         load: async (options) => {
             const { revision, raw } = await loadSeedance(options);
             return { revision, note: `上游 ${raw.length} 条`, entries: buildSeedanceEntries(raw), categories: SEEDANCE_CATEGORY_LABELS };
-        },
-    },
-    {
-        name: "haohaoxue",
-        file: "haohaoxue.json",
-        coverName: (entry) => sanitizeFileName(entry.id.replace(/^haohaoxue:/, "")),
-        load: async (options) => {
-            const { revision, raw } = await loadHaohaoxue(options);
-            return { revision, note: `页面内嵌 ${raw.length} 条`, entries: buildHaohaoxueEntries(raw), categories: HAOHAOXUE_CATEGORY_LABELS };
         },
     },
     {

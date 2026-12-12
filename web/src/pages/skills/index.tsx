@@ -1,3 +1,4 @@
+import { TurnaroundSkill } from "./turnaround-skill";
 import { CollectionToolbar } from "@/components/layout/collection-toolbar";
 import { AIMessageMarkdown } from "@/components/ai/ai-message-markdown";
 import { AppModal } from "@/components/ui/product/app-modal";
@@ -133,8 +134,9 @@ function BuiltinSkillsPage() {
             <CollectionToolbar label="技能搜索" active={Boolean(query)} onReset={() => setSearch("")}>
                 <ListSearchInput value={search} onValueChange={setSearch} placeholder="搜索技能名称或用途" aria-label="搜索技能" />
             </CollectionToolbar>
-            {visibleSkills.length ? (
+            {visibleSkills.length || "角色四视图 character sheet".includes(query) ? (
                 <div className="skill-tile-grid">
+                    {"角色四视图 character sheet".includes(query) && <TurnaroundSkill />}
                     {visibleSkills.map((skill) => {
                         const cover = covers[skill.key];
                         return (
@@ -549,13 +551,15 @@ function AccountSkillsPage() {
         );
     };
 
+    const showTurnaround = (scope === "public" || scope === "mine") && !platformCategory && libraryCategoryId === "all" && "角色四视图 character sheet Qwen Image".toLowerCase().includes(search.trim().toLowerCase());
     const skillContent =
         loading && !skills.length ? (
             <SkillSkeleton />
         ) : loadError ? (
             <WorkspaceErrorState compact description={loadError} onRetry={reload} />
-        ) : skills.length ? (
+        ) : (skills.length || showTurnaround) ? (
             <div className={cn("skill-tile-grid", loading && "is-refreshing")} aria-busy={loading}>
+                {showTurnaround && <TurnaroundSkill />}
                 {skills.map(renderSkillCard)}
             </div>
         ) : (

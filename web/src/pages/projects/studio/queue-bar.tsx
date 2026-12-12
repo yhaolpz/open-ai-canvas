@@ -7,7 +7,6 @@ import { dramaKeys } from "@/lib/drama/drama-query-keys";
 import { subscribeTaskTicker, taskTickerSnapshot } from "@/lib/canvas/task-ticker";
 import { cancelDramaJob, listDramaJobs, type DramaJob, type DramaSummary } from "@/services/api/drama";
 
-import { formatCredits } from "../drama-shared";
 import { formatDramaJobActivity, formatJobElapsed, formatJobTime, JOB_KIND_LABEL, JobDetailModal, JobStatusIcon } from "./job-detail";
 
 type JobFilter = "all" | "active" | "failed";
@@ -61,11 +60,6 @@ export function QueueBar({ projectId, summary, onOpenInbox, onJump }: { projectI
             centered: true,
             onOk: () => cancel.mutateAsync(job),
         });
-    const budget = production.budgetMicrocredits;
-    const held = production.heldMicrocredits || 0;
-    // 预算进度与后端预算判断同一口径：已扣费加未结算订单的冻结额。
-    const committed = production.spentMicrocredits + held;
-    const usage = budget ? Math.min(1, committed / budget) : 0;
     return (
         <div className="drama-queue">
             <div className="drama-queue-bar">
@@ -83,16 +77,6 @@ export function QueueBar({ projectId, summary, onOpenInbox, onJump }: { projectI
                         查看失败项 <b>{failedItems}</b>
                     </Button>
                 ) : null}
-                <span className="drama-queue-budget">
-                    {budget ? (
-                        <span className="drama-queue-meter">
-                            <span className={usage >= 0.9 ? "is-warn" : ""} style={{ width: `${Math.max(usage * 100, committed ? 3 : 0)}%` }} />
-                        </span>
-                    ) : null}
-                    已用 <b>{formatCredits(production.spentMicrocredits)}</b>
-                    {held > 0 ? <> · 冻结 {formatCredits(held)}</> : null}
-                    {budget ? <> / {formatCredits(budget)} 积分</> : " 积分 · 不限预算"}
-                </span>
                 <button type="button" className="drama-queue-toggle" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
                     {open ? <ChevronDown className="size-3.5" /> : <ChevronUp className="size-3.5" />}
                     {open ? "收起队列" : "展开队列"}
@@ -144,7 +128,6 @@ export function QueueBar({ projectId, summary, onOpenInbox, onJump }: { projectI
                                             </span>
                                         )}
                                         {status === "running" && job.startedAt ? <RunningJobTime startedAt={job.startedAt} /> : <span className="drama-job-time">{formatJobTime(job.finishedAt || job.createdAt)}</span>}
-                                        <span className="drama-job-cost">{job.costMicrocredits ? `${formatCredits(job.costMicrocredits)} 积分` : ""}</span>
                                         <ChevronRight className="drama-job-chevron size-3.5" />
                                     </button>
                                     {job.cancelable ? (

@@ -18,7 +18,24 @@ export type SystemPerformanceCacheGroup = {
     clearable: boolean;
 };
 
+export type StudioGPU = {
+    index: number;
+    name: string;
+    utilization?: number;
+    memoryUsedMiB?: number;
+    memoryTotalMiB?: number;
+    temperature?: number;
+    powerWatts?: number;
+};
+
 export type SystemPerformance = {
+    hardware?: {
+        gpus: StudioGPU[];
+        cpuName?: string;
+        cpuCapacity: number;
+        cpuPercent?: number;
+        containerMemory: boolean;
+    };
     collectedAt: string;
     status: "healthy" | "degraded";
     host: {

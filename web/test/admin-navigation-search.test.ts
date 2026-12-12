@@ -31,11 +31,14 @@ test("搜索和侧栏共用菜单，每个搜索入口都对应已注册后台�
     const paths = pages.map((page) => page.path);
     expect(pages.find((page) => page.path === "/admin/plugins")?.adminOnly).toBe(true);
     expect(new Set(paths).size).toBe(paths.length);
+    expect(paths).not.toContain("/admin");
+    expect(paths).not.toContain("/admin/logs");
+    expect(pages.map((page) => page.title)).toEqual(["系统性能", "系统渠道", "提示词模板", "工作台工具", "插件管理"]);
     for (const path of paths) {
         if (path !== "/admin") expect(router).toContain(`path: "${path.slice("/admin/".length)}"`);
     }
     expect(shell).toContain("navigationGroups.flatMap");
-    expect(shell).toContain("<AdminNavigation collapsed={collapsed} groups={navigationGroups} />");
-    expect(shell).toContain("<MobileAdminNavigation groups={navigationGroups} />");
+    expect(shell).toContain("<AdminNavigation collapsed={collapsed} groups={navigationGroups} currentPath={currentPath} />");
+    expect(shell).toContain("<MobileAdminNavigation groups={navigationGroups} currentPath={currentPath} />");
     expect(shell).toContain("<AdminGlobalSearch entries={searchEntries} />");
 });

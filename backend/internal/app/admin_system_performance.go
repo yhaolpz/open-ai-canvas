@@ -25,6 +25,7 @@ var systemProcessStartedAt = time.Now()
 const systemPerformanceTimeout = 3 * time.Second
 
 type AdminSystemPerformance struct {
+	Hardware    StudioHardware                  `json:"hardware"`
 	CollectedAt time.Time                       `json:"collectedAt"`
 	Status      string                          `json:"status"`
 	Host        SystemPerformanceHost           `json:"host"`
@@ -164,6 +165,7 @@ func (s *Service) AdminSystemPerformance(ctx context.Context, actor *model.User)
 	hostname, _ := os.Hostname()
 	load, loadAvailable := platformLoadAverage()
 	memory := collectSystemMemory()
+	hardware := collectStudioHardware(ctx, &memory)
 	disk := collectSystemDisk(s.dataDir)
 	databaseStats, databaseErr := s.repo.DatabaseRuntimeStats(ctx)
 	redisStats := s.collectRedisPerformance(ctx)
@@ -174,8 +176,9 @@ func (s *Service) AdminSystemPerformance(ctx context.Context, actor *model.User)
 	}
 	return &AdminSystemPerformance{
 		CollectedAt: time.Now(), Status: status,
-		Host:   SystemPerformanceHost{Hostname: hostname, OS: runtime.GOOS, Arch: runtime.GOARCH, CPUCores: runtime.NumCPU(), GOMAXPROCS: runtime.GOMAXPROCS(0), ProcessID: os.Getpid(), UptimeSeconds: int64(time.Since(systemProcessStartedAt).Seconds()), Goroutines: runtime.NumGoroutine(), ActiveWorkerTasks: s.ActiveWorkerTasks(), LoadAverage: load, LoadAverageAvailable: loadAvailable},
-		Memory: memory, Disk: disk, Database: databaseStats, Redis: redisStats, Agents: agents, Build: buildinfo.Current(),
+		Host:     SystemPerformanceHost{Hostname: hostname, OS: runtime.GOOS, Arch: runtime.GOARCH, CPUCores: runtime.NumCPU(), GOMAXPROCS: runtime.GOMAXPROCS(0), ProcessID: os.Getpid(), UptimeSeconds: int64(time.Since(systemProcessStartedAt).Seconds()), Goroutines: runtime.NumGoroutine(), ActiveWorkerTasks: s.ActiveWorkerTasks(), LoadAverage: load, LoadAverageAvailable: loadAvailable},
+		Hardware: hardware,
+		Memory:   memory, Disk: disk, Database: databaseStats, Redis: redisStats, Agents: agents, Build: buildinfo.Current(),
 	}, nil
 }
 

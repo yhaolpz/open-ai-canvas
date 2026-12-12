@@ -92,7 +92,8 @@ export const zhCN = {
         modelUnavailable: "当前模型不在可选目录中，可重新选择；提交时将重新校验模型与规格。",
         spec: "本次规格：{{spec}}",
         seconds: "{{count}} 秒",
-        note: "修改仅用于本次生成，费用按最终模型和规格计算。",
+        localNote: "本次设置只用于这次生成，结果会自动回到画布。",
+      note: "修改仅用于本次生成，费用按最终模型和规格计算。",
     },
     collaboration: {
         deviceLabel: "设备{{number}}",

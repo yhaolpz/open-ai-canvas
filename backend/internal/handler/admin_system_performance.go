@@ -9,6 +9,20 @@ import (
 )
 
 func RegisterAdminSystemPerformanceRoutes(r *gin.RouterGroup, svc *service.Service) {
+	r.GET("/admin/studio-models", func(c *gin.Context) {
+		actor, err := currentUser(c, svc)
+		if err != nil {
+			failService(c, err)
+			return
+		}
+		result, err := svc.StudioCatalog(c.Request.Context(), actor)
+		if err != nil {
+			failService(c, err)
+			return
+		}
+		ok(c, result)
+	})
+
 	r.GET("/admin/system-performance", func(c *gin.Context) {
 		actor, err := currentUser(c, svc)
 		if err != nil {

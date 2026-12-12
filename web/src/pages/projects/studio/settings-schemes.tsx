@@ -434,7 +434,7 @@ function SchemesWorkspace({ onClose, current, canEditGrouping, onApply, userId }
                                         </Button>
                                     ) : null}
                                     <div className="drama-schemes-apply">
-                                        <span>{isPlatform ? "沿用当前模型与预算，保存设置后生效" : "套用后可调整，再保存到作品"}</span>
+                                        <span>{isPlatform ? "沿用当前模型，保存设置后生效" : "套用后可调整，再保存到作品"}</span>
                                         <Button
                                             type="primary"
                                             icon={<ArrowRight size={15} />}
@@ -458,8 +458,7 @@ function SchemesWorkspace({ onClose, current, canEditGrouping, onApply, userId }
     );
 }
 
-function SchemeSummary({ snapshot: { settings, budgetMicrocredits }, platform }: { snapshot: DramaSettingsSnapshot; platform: boolean }) {
-    const budget = budgetMicrocredits === 0 ? "不限" : `${(budgetMicrocredits / 1_000_000).toLocaleString("zh-CN", { maximumFractionDigits: 6 })} 积分`;
+function SchemeSummary({ snapshot: { settings }, platform }: { snapshot: DramaSettingsSnapshot; platform: boolean }) {
     return (
         <dl className="drama-schemes-summary">
             <div>
@@ -475,8 +474,8 @@ function SchemeSummary({ snapshot: { settings, budgetMicrocredits }, platform }:
                 <dd>{platform ? `${dialogueRule(settings.storyboard).speechRate} 字/秒` : REVIEW_LABEL[settings.reviewMode].title}</dd>
             </div>
             <div>
-                <dt>{platform ? "运镜动感" : "作品预算"}</dt>
-                <dd>{platform ? `${settings.storyboard.cameraMotion} / 10` : budget}</dd>
+                    <dt>运镜动感</dt>
+                    <dd>{settings.storyboard.cameraMotion} / 10</dd>
             </div>
         </dl>
     );

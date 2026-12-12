@@ -35,14 +35,13 @@ import {
     type DramaVideoContinuity,
 } from "@/services/api/drama";
 
-import { aspectRatioValue, CAST_KIND_LABEL, EpisodeGroupField, formatCredits, MEDIA_MODE_LABEL, mediaBusy, MediaThumb, NovelDialogueField, parseList, REVIEW_LABEL, VIDEO_CONTINUITY_LABEL } from "../drama-shared";
+import { aspectRatioValue, CAST_KIND_LABEL, EpisodeGroupField, MEDIA_MODE_LABEL, mediaBusy, MediaThumb, NovelDialogueField, parseList, REVIEW_LABEL, VIDEO_CONTINUITY_LABEL } from "../drama-shared";
 import { AssetSchemePicker } from "../asset-scheme";
 import { DramaModelPicker, useDramaModelCatalog } from "../drama-model-picker";
 import { DramaAssetImageModels, DramaTextSteps, VideoResolutionField, type DramaAssetResolutionField, type DramaStepSkills } from "../step-settings";
 import type { DramaSkillStep } from "../prompt-skill";
 import { DramaSoundField, WorldNotesField } from "../drama-shared";
 import { StoryboardRules } from "../storyboard-rules";
-import { progressFillStyle } from "@/lib/progress-fill";
 import { uploadResourceFile } from "@/services/api/resources";
 import { DramaTakeList } from "./take-list";
 import { CastLibraryPicker } from "./cast-library-picker";
@@ -720,7 +719,6 @@ export const SettingsPanel = memo(function SettingsPanel({
         [source, currentSettingsJson],
     );
     const setSettings = useCallback((update: SettingsUpdate) => changeDraft(({ settings }) => ({ settings: { ...settings, ...(typeof update === "function" ? update(settings) : update) } })), [changeDraft]);
-    const setBudget = (credits: number) => changeDraft(() => ({ budgetMicrocredits: Math.max(0, Math.round(credits * 1_000_000)) }));
     const dirty = draft !== null;
     const stale = dirty && revision !== source.revision;
     const save = useMutation({
@@ -803,14 +801,10 @@ export const SettingsPanel = memo(function SettingsPanel({
         }),
         [samples, stylePrompt],
     );
-    const spent = production.spentMicrocredits;
-    const held = production.heldMicrocredits || 0;
     const schemeSnapshot = useMemo(() => ({ settings, budgetMicrocredits: budgetMicro }), [settings, budgetMicro]);
     const applyScheme = (snapshot: DramaSettingsSnapshot) => {
         changeDraft(() => snapshot);
     };
-    // 预算占用与后端判断同一口径：已扣费加冻结中的订单。
-    const usage = budgetMicro > 0 ? Math.min(1, (spent + held) / budgetMicro) : 0;
     return (
         <div className="drama-view">
             <section className="drama-view-main">
@@ -934,7 +928,7 @@ export const SettingsPanel = memo(function SettingsPanel({
                                     </div>
                                 </section>
                                 <section className="drama-cfg-card">
-                                    <SettingsTitle title="并发与配额" detail="控制并行队列深度、参考图密度与积分预算" icon={<SlidersHorizontal className="size-4" />} />
+                                    <SettingsTitle title="并发与参考图" detail="控制并行队列深度、参考图密度" icon={<SlidersHorizontal className="size-4" />} />
                                     <div className="drama-cfg-rows">
                                         <SettingsRow
                                             label="同时生成数"
@@ -969,28 +963,7 @@ export const SettingsPanel = memo(function SettingsPanel({
                                                 />
                                             }
                                         />
-                                        <SettingsRow
-                                            label="预算上限"
-                                            description="0 表示不限，含精修画布花费；达到上限后自动暂停，画布上也不能再生成"
-                                            className="drama-cfg-row"
-                                            control={<InputNumber className="drama-cfg-compact-num" min={0} value={budgetMicro / 1_000_000} onChange={(value) => setBudget(value || 0)} suffix="积分" aria-label="预算上限" />}
-                                        />
                                     </div>
-                                    <div className="drama-budget-meter">
-                                        <div className="drama-budget-track">
-                                            <span className={usage >= 0.9 ? "is-warn" : ""} style={progressFillStyle(budgetMicro ? Math.max(usage * 100, spent + held ? 2 : 0) : 0)} />
-                                        </div>
-                                        <span>
-                                            已花费 <b>{formatCredits(spent)}</b>
-                                            {held > 0 ? ` · 冻结中 ${formatCredits(held)}` : ""}
-                                            {budgetMicro ? ` / ${formatCredits(budgetMicro)}` : " · 不限预算"}
-                                        </span>
-                                    </div>
-                                    {production.canvasSpentMicrocredits > 0 ? (
-                                        <p className="drama-cfg-note">
-                                            其中流水线 {formatCredits(Math.max(0, spent - production.canvasSpentMicrocredits))}，精修画布 {formatCredits(production.canvasSpentMicrocredits)}。
-                                        </p>
-                                    ) : null}
                                 </section>
                             </div>
 
@@ -1090,7 +1063,7 @@ export const SettingsPanel = memo(function SettingsPanel({
                                                 onClick={() =>
                                                     modal.confirm({
                                                         title: `按当前方案重做 ${counts[kind]} 个${CAST_KIND_LABEL[kind]}参考图？`,
-                                                        content: `每张参考图都会重新生成并计费${restyleSegments ? "，引用它们且已生成的剧情段视频需要重新生成" : ""}。旧版本保留在版本记录中。`,
+                                                        content: `每张参考图都会重新生成${restyleSegments ? "，引用它们且已生成的剧情段视频需要重新生成" : ""}。旧版本保留在版本记录中。`,
                                                         okText: "开始重做",
                                                         cancelText: "取消",
                                                         centered: true,

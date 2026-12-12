@@ -89,6 +89,7 @@ type AuthSessionResult struct {
 
 type AuthUser struct {
 	model.User
+	StudioOwner      bool   `json:"studioOwner,omitempty"`
 	AvatarURL        string `json:"avatarUrl,omitempty"`
 	IdentityProvider string `json:"identityProvider,omitempty"`
 	IdentityID       string `json:"identityId,omitempty"`

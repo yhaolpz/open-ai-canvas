@@ -93,7 +93,8 @@ export const deDE: DeepStringRecord<typeof zhCN> = {
         modelUnavailable: "Dieses Modell ist nicht in der verfügbaren Liste. Wähle ein anderes; Modell und Spezifikation werden beim Absenden erneut geprüft.",
         spec: "Spezifikation für diesen Lauf: {{spec}}",
         seconds: "{{count}} s",
-        note: "Änderungen gelten nur für diesen Lauf. Die Kosten richten sich nach dem endgültigen Modell und der Spezifikation.",
+        localNote: "Diese Einstellungen gelten nur für diesen Lauf. Das Ergebnis erscheint auf der Leinwand.",
+      note: "Änderungen gelten nur für diesen Lauf. Die Kosten richten sich nach dem endgültigen Modell und der Spezifikation.",
     },
     collaboration: {
         deviceLabel: "Gerät {{number}}",

@@ -1,6 +1,6 @@
 import { ConfigProvider, Dropdown } from "antd";
 import type { MenuProps } from "antd";
-import { Activity, ArrowLeft, BarChart3, Blocks, ChevronDown, Database, FileClock, Home, MessageCircleMore, MessageSquareText, Moon, PanelLeftClose, PanelLeftOpen, RadioTower, Rows3, Shapes, Sun } from "lucide-react";
+import { Activity, ArrowLeft, Blocks, ChevronDown, Home, MessageCircleMore, MessageSquareText, Moon, PanelLeftClose, PanelLeftOpen, RadioTower, Rows3, Shapes, Sun } from "lucide-react";
 import { createContext, Suspense, useContext, useEffect, useState, type ReactNode } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router";
 import { useTranslation } from "react-i18next";
@@ -14,6 +14,7 @@ import { useGlobalAgentStore } from "@/stores/use-global-agent-store";
 import { useUserStore } from "@/stores/use-user-store";
 import { useAppearanceStore } from "@/stores/use-appearance-store";
 import { workspaceAdminGroups } from "@/lib/workspace-administration";
+import { usePersonalSettingsSections } from "@/pages/settings/settings-sections";
 import { getIsolatedAdminAntTheme } from "../theme/admin-ant-theme";
 import { AdminTooltip } from "../ui/controls";
 import { AdminGlobalSearch } from "./admin-global-search";
@@ -35,18 +36,14 @@ type AdminNavigationItem = {
 
 type AdminNavigationGroup = { key: string; label: string; items: AdminNavigationItem[] };
 
-// 一个页面一个入口，按管理员的工作对象分组：先看运行状况，再处理用户与钱，再管模型供给，最后是低频的平台配置。
 const AdminSearchEntriesContext = createContext<readonly AdminSearchEntry[]>([]);
 
 const adminIcons: Record<string, ReactNode> = {
-    "/admin": <BarChart3 className="size-4" />,
-    "/admin/logs": <FileClock className="size-4" />,
     "/admin/settings/system-performance": <Activity className="size-4" />,
     "/admin/channels": <RadioTower className="size-4" />,
     "/admin/prompt-templates": <MessageSquareText className="size-4" />,
     "/admin/workbench-tools": <Shapes className="size-4" />,
     "/admin/plugins": <Blocks className="size-4" />,
-    "/admin/resources": <Database className="size-4" />,
 };
 
 const adminNavigation: AdminNavigationGroup[] = workspaceAdminGroups.map(({ key, label, pages }) => ({
@@ -63,14 +60,11 @@ const adminNavigation: AdminNavigationGroup[] = workspaceAdminGroups.map(({ key,
 }));
 
 function isAdminNavigationPath(pathname: string, navigationPath: string) {
-    if (navigationPath === "/admin") {
-        return pathname === navigationPath;
-    }
     return pathname === navigationPath || pathname.startsWith(`${navigationPath}/`);
 }
 
-function findAdminNavigation(pathname: string) {
-    for (const group of adminNavigation) {
+function findAdminNavigation(pathname: string, groups = adminNavigation) {
+    for (const group of groups) {
         const item = group.items.find((candidate) => isAdminNavigationPath(pathname, candidate.path));
         if (item) return { group, item };
     }
@@ -79,11 +73,11 @@ function findAdminNavigation(pathname: string) {
 
 const previewNavigation = adminNavigation.map((group) => ({ ...group, items: group.items.filter((item) => !item.adminOnly) })).filter((group) => group.items.length > 0);
 
-// v2：从“全部展开”改为默认只展开当前所在分组，菜单更紧凑。
+// 首次打开设置时展开个人与系统分组，之后沿用用户的折叠状态。
 const expandedGroupsStorageKey = "admin-nav-expanded-groups-v3";
 
 function readExpandedGroups(): Set<string> {
-    const fallback = new Set(adminNavigation.map((group) => group.key));
+    const fallback = new Set(["personal", ...adminNavigation.map((group) => group.key)]);
     if (typeof window === "undefined") return fallback;
     try {
         const saved = JSON.parse(window.localStorage.getItem(expandedGroupsStorageKey) || "null") as string[] | null;
@@ -109,8 +103,20 @@ export function AdminShell({ children }: { children?: ReactNode } = {}) {
 function AdminShellLayout({ children }: { children?: ReactNode }) {
     const { t } = useTranslation();
     const { density } = useAdminDensity();
-    const isAdmin = useUserStore((state) => state.user?.role === "admin");
-    const navigationGroups = isAdmin ? adminNavigation : previewNavigation;
+    const actor = useUserStore((state) => state.user);
+    const { pathname, search } = useLocation();
+    const { visibleSections, activeSection } = usePersonalSettingsSections(pathname === "/settings" ? new URLSearchParams(search).get("section") : null);
+    const currentPath = pathname === "/settings" ? `/settings?section=${activeSection}` : pathname;
+    const personalGroup: AdminNavigationGroup = {
+        key: "personal",
+        label: t("studio.personalSettings"),
+        items: visibleSections.map(({ key, icon: Icon }) => {
+            const label = t(`settings.sections.${key}.label`);
+            return { path: `/settings?section=${key}`, label, shortLabel: label.slice(0, 2), keywords: t(`settings.sections.${key}.description`), icon: <Icon className="size-4" /> };
+        }),
+    };
+    const systemGroups = actor?.role === "admin" ? adminNavigation : actor ? [] : previewNavigation;
+    const navigationGroups = [personalGroup, ...systemGroups];
     const searchEntries = navigationGroups.flatMap((group) => group.items.map((item) => ({ path: item.path, label: item.label, group: group.label, keywords: item.keywords })));
     const appearance = useAppearanceStore((state) => state.appearance);
     const [collapsed, setCollapsed] = useState(readWorkspaceSidebarCollapsed);
@@ -147,7 +153,7 @@ function AdminShellLayout({ children }: { children?: ReactNode }) {
                                 {!collapsed ? <span className="admin-sidebar-brand-title">{appearance.brandName}</span> : null}
                             </div>
                         </div>
-                        <AdminNavigation collapsed={collapsed} groups={navigationGroups} />
+                        <AdminNavigation collapsed={collapsed} groups={navigationGroups} currentPath={currentPath} />
                         <div className={cn("admin-sidebar-footer shrink-0", collapsed && "is-collapsed")}>
                             <div className="admin-sidebar-footer-row">
                                 <AdminTooltip title={collapsed ? t("studio.returnToStudio") : undefined} placement="right">
@@ -170,7 +176,7 @@ function AdminShellLayout({ children }: { children?: ReactNode }) {
                         </div>
                     </aside>
                     <section className="relative flex min-w-0 flex-1 flex-col overflow-hidden">
-                        <MobileAdminNavigation groups={navigationGroups} />
+                        <MobileAdminNavigation groups={navigationGroups} currentPath={currentPath} />
                         <AdminSearchEntriesContext.Provider value={searchEntries}>
                             <Suspense
                                 fallback={
@@ -206,6 +212,7 @@ export function AdminPageFrame({
     className?: string;
     children: ReactNode;
 }) {
+    const { t } = useTranslation();
     const location = useLocation();
     const current = findAdminNavigation(location.pathname);
     const searchEntries = useContext(AdminSearchEntriesContext);
@@ -224,7 +231,7 @@ export function AdminPageFrame({
                         ) : null}
                         <div className="admin-page-title-block min-w-0">
                             <nav className="admin-page-location" aria-label="当前位置">
-                                <span className="admin-page-location-section">{current?.group.label ?? "管理后台"}</span>
+                                <span className="admin-page-location-section">{current?.group.label ?? t("nav.tools.settings")}</span>
                                 <span className="admin-page-location-separator" aria-hidden="true">
                                     /
                                 </span>
@@ -282,9 +289,9 @@ function AdminThemeButton() {
     );
 }
 
-function MobileAdminNavigation({ groups }: { groups: AdminNavigationGroup[] }) {
-    const location = useLocation();
-    const current = findAdminNavigation(location.pathname);
+function MobileAdminNavigation({ groups, currentPath }: { groups: AdminNavigationGroup[]; currentPath: string }) {
+    const { t } = useTranslation();
+    const current = findAdminNavigation(currentPath, groups);
     const currentItem = current?.item;
     const menuItems: MenuProps["items"] = groups.map((group) => ({
         type: "group",
@@ -302,13 +309,13 @@ function MobileAdminNavigation({ groups }: { groups: AdminNavigationGroup[] }) {
     }));
 
     return (
-        <nav className="admin-mobile-navigation flex shrink-0 items-center justify-between gap-2 lg:hidden" aria-label="管理后台导航">
+        <nav className="admin-mobile-navigation flex shrink-0 items-center justify-between gap-2 lg:hidden" aria-label={t("settings.nav")}>
             <Dropdown menu={{ items: menuItems, selectable: true, selectedKeys: currentItem ? [currentItem.path] : [], className: "admin-mobile-navigation-menu" }} trigger={["click"]} placement="bottomLeft">
-                <button type="button" className="admin-mobile-navigation-trigger" aria-label={`打开管理后台导航，当前页面${currentItem?.label || "未知"}`}>
+                <button type="button" className="admin-mobile-navigation-trigger" aria-label={t("settings.nav")}>
                     <span className="admin-mobile-navigation-current-icon">{currentItem?.icon}</span>
                     <span className="min-w-0 text-left">
-                        <span className="admin-mobile-navigation-eyebrow">管理后台</span>
-                        <span className="admin-mobile-navigation-current-label">{currentItem?.label || "选择页面"}</span>
+                        <span className="admin-mobile-navigation-eyebrow">{t("nav.tools.settings")}</span>
+                        <span className="admin-mobile-navigation-current-label">{currentItem?.label || t("nav.tools.settings")}</span>
                     </span>
                     <ChevronDown className="size-3.5 shrink-0" aria-hidden="true" />
                 </button>
@@ -327,9 +334,9 @@ function MobileAdminNavigation({ groups }: { groups: AdminNavigationGroup[] }) {
     );
 }
 
-function AdminNavigation({ collapsed, groups }: { collapsed: boolean; groups: AdminNavigationGroup[] }) {
-    const location = useLocation();
-    const currentGroupKey = findAdminNavigation(location.pathname)?.group.key;
+function AdminNavigation({ collapsed, groups, currentPath }: { collapsed: boolean; groups: AdminNavigationGroup[]; currentPath: string }) {
+    const { t } = useTranslation();
+    const currentGroupKey = findAdminNavigation(currentPath, groups)?.group.key;
     const [expandedGroups, setExpandedGroups] = useState(readExpandedGroups);
 
     // 进入某个分组的页面时自动展开该组，避免当前页藏在折叠分组里。
@@ -351,19 +358,19 @@ function AdminNavigation({ collapsed, groups }: { collapsed: boolean; groups: Ad
         });
 
     const renderItem = (item: AdminNavigationItem) => {
-        const active = isAdminNavigationPath(location.pathname, item.path);
+        const active = isAdminNavigationPath(currentPath, item.path);
         return (
             <AdminTooltip key={item.path} delay={100} title={collapsed ? item.label : undefined} placement="right">
-                <NavLink to={item.path} end={item.path === "/admin"} aria-label={collapsed ? item.label : undefined} aria-current={active ? "page" : undefined} className={cn("admin-nav-link", collapsed && "is-collapsed", active && "is-active")}>
+                <Link to={item.path} aria-label={collapsed ? item.label : undefined} aria-current={active ? "page" : undefined} className={cn("admin-nav-link", collapsed && "is-collapsed", active && "is-active")}>
                     {item.icon}
                     {collapsed ? <span className="admin-nav-short-label">{item.shortLabel}</span> : <span className="truncate">{item.label}</span>}
-                </NavLink>
+                </Link>
             </AdminTooltip>
         );
     };
 
     return (
-        <nav className={cn("admin-sidebar-nav thin-scrollbar flex-1 overflow-y-auto", !collapsed && "is-tree")} aria-label="管理后台菜单">
+        <nav className={cn("admin-sidebar-nav thin-scrollbar flex-1 overflow-y-auto", !collapsed && "is-tree")} aria-label={t("settings.nav")}>
             {groups.map((group) => {
                 if (collapsed) {
                     return (

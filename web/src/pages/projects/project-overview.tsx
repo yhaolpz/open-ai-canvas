@@ -6,7 +6,7 @@ import { dramaAgentShortcuts } from "@/lib/agent-page-context";
 import { episodeIssueStep, episodeStepDone } from "@/lib/drama/workflow";
 import { progressFillStyle } from "@/lib/progress-fill";
 import { DramaRunTrace } from "./studio/drama-run-trace";
-import { formatCredits, MEDIA_MODE_LABEL, REVIEW_LABEL, VIDEO_CONTINUITY_LABEL } from "./drama-shared";
+import { MEDIA_MODE_LABEL, REVIEW_LABEL, VIDEO_CONTINUITY_LABEL } from "./drama-shared";
 
 type OverviewTab = "script" | "board" | "final";
 type OverviewStage = "overview" | "script" | "assets" | "studio" | "final";
@@ -136,14 +136,6 @@ export function ProjectOverview({
                         </dd>
                         <span>
                             已成片 {workflow.completedEpisodes} / {workflow.totalEpisodes} 集
-                        </span>
-                    </div>
-                    <div>
-                        <dt>已用积分</dt>
-                        <dd>{formatCredits(production.spentMicrocredits)}</dd>
-                        <span>
-                            {production.budgetMicrocredits ? `预算 ${formatCredits(production.budgetMicrocredits)}` : "不限预算"}
-                            {production.heldMicrocredits > 0 && ` · 冻结 ${formatCredits(production.heldMicrocredits)}`}
                         </span>
                     </div>
                 </dl>

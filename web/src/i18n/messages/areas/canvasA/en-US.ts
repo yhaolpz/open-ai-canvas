@@ -93,7 +93,8 @@ export const enUS: DeepStringRecord<typeof zhCN> = {
         modelUnavailable: "This model isn't in the available list. Pick another; the model and specs are rechecked on submit.",
         spec: "Specs for this run: {{spec}}",
         seconds: "{{count}}s",
-        note: "Changes apply to this run only. Cost is based on the final model and specs.",
+        localNote: "These settings apply only to this run. Results will appear on the canvas.",
+      note: "Changes apply to this run only. Cost is based on the final model and specs.",
     },
     collaboration: {
         deviceLabel: "Device {{number}}",

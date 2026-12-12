@@ -27,7 +27,7 @@ type SortKey = "daily" | "latest" | "title";
 type CategoryChoice = InspirationCategoryChoice & { count: number };
 
 /** 来源筛选的顺序。必须覆盖 inspirationSources 里全部有内容的来源，漏掉就会有条目筛不到。 */
-const SOURCE_ORDER: InspirationSourceId[] = ["original", "chatgpt-prompts", "seedance", "haohaoxue", "youmind"];
+const SOURCE_ORDER: InspirationSourceId[] = ["original", "chatgpt-prompts", "seedance", "youmind"];
 const VIEW_OPTIONS: { label: string; value: ViewFilter }[] = [
     { label: "全部", value: "all" },
     { label: "收藏", value: "favorites" },

@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, Cable, Cloud, Hash, MessageSquareText, PlugZap, RefreshCw, Shapes } from "lucide-react";
+import { Cable, Cloud, Hash, MessageSquareText, PlugZap, RefreshCw, Shapes } from "lucide-react";
 import { Tooltip } from "@/components/ui/base/tooltip";
 import GithubLogo from "@lobehub/icons/es/Github/components/Mono";
 import NotionLogo from "@lobehub/icons/es/Notion/components/Mono";
@@ -7,7 +7,7 @@ import { listMCPConnections, type MCPConnection } from "@/services/api/agent-mcp
 import { useUserStore } from "@/stores/use-user-store";
 import "./canvas-cloud-agent-connectors.css";
 
-export type AgentMCPDestination = "connections" | "market";
+export type AgentMCPDestination = "connections";
 
 type AgentConnectorsBarProps = {
     onOpenMCP?: (destination: AgentMCPDestination) => void;
@@ -84,10 +84,6 @@ export function AgentConnectorsBar({ onOpenMCP }: AgentConnectorsBarProps) {
                     </button>
                 ) : null}
             </div>
-            <button type="button" className="agent-connectors-market" onClick={() => onOpenMCP?.("market")}>
-                <span>浏览插件市场</span>
-                <ArrowRight className="size-3.5" aria-hidden="true" />
-            </button>
         </div>
     );
 }

@@ -93,6 +93,10 @@ type Scope struct {
 }
 
 func (p Policy) Allowed(scope Scope) bool {
+	// The workspace may list the signed-in user's own catalog without a canvas.
+	if scope.Workspace && p.Name == ModelList {
+		return true
+	}
 	return p.Name != "" &&
 		(!p.RequiresCanvas || scope.Canvas) &&
 		(!p.RequiresSkills || scope.Skills) &&

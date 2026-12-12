@@ -4,7 +4,6 @@ import { App, Button, Input } from "antd";
 import { ExternalLink, Pencil, PlugZap, Plus, RefreshCw, Search, ShieldCheck, Trash2 } from "lucide-react";
 
 import { WorkspaceErrorState, WorkspaceNoResultsState, WorkspaceState } from "@/components/layout/workspace-state";
-import { SegmentedControl } from "@/components/ui/base/segmented-control";
 import { useUserStore } from "@/stores/use-user-store";
 import { deleteMCPConnection, deleteMCPTemplate, listMCPConnections, listMCPTemplates, testMCPConnection, type MCPConnection, type MCPManagementScope, type MCPServerTemplate } from "@/services/api/agent-mcp";
 import { MCPConnectionEditor } from "./mcp-connection-editor";
@@ -145,7 +144,7 @@ function TemplateCard({ template, installed, admin, busy, onInstall, onEdit, onR
 function MCPManagerContent({ scope, userId, initialTab, onTabChange }: { scope: MCPManagementScope; userId: string; initialTab: "connections" | "market"; onTabChange?: (tab: "connections" | "market") => void }) {
     const { message, modal } = App.useApp();
     const queryClient = useQueryClient();
-    const [tab, setTab] = useState<"connections" | "market">(initialTab);
+    const [tab, setTab] = useState<"connections" | "market">("connections");
     const [search, setSearch] = useState("");
     const [editor, setEditor] = useState<ConnectionEditorState | null>(null);
     const [templateEditor, setTemplateEditor] = useState<{ template?: MCPServerTemplate } | null>(null);
@@ -164,9 +163,9 @@ function MCPManagerContent({ scope, userId, initialTab, onTabChange }: { scope: 
     const toolCount = (connections.data?.items ?? []).reduce((total, connection) => total + connection.tools.length, 0);
 
     useEffect(() => {
-        setTab(initialTab);
+        setTab("connections");
         setSearch("");
-        onTabChange?.(initialTab);
+        onTabChange?.("connections");
     }, [initialTab, onTabChange]);
 
     const changeTab = (nextTab: "connections" | "market") => {
@@ -268,19 +267,7 @@ function MCPManagerContent({ scope, userId, initialTab, onTabChange }: { scope: 
                 </div>
             </section>
             <div className="mcp-manager-toolbar shrink-0">
-                <SegmentedControl
-                    size="sm"
-                    value={tab}
-                    onChange={(value) => {
-                        changeTab(value);
-                        setSearch("");
-                    }}
-                    ariaLabel="MCP 管理视图"
-                    options={[
-                        { value: "connections", label: admin ? "平台连接" : "已安装" },
-                        { value: "market", label: admin ? "市场管理" : "MCP 市场" },
-                    ]}
-                />
+                <strong>{admin ? "平台连接" : "已安装"}</strong>
                 <div className="mcp-manager-actions">
                     <Button size="small" type="text" icon={<RefreshCw className="size-3.5" />} aria-label="刷新 MCP 列表" loading={query.isFetching} onClick={refresh} />
                     {admin && tab === "market" ? (
@@ -296,7 +283,7 @@ function MCPManagerContent({ scope, userId, initialTab, onTabChange }: { scope: 
             </div>
             <div className="mcp-manager-note shrink-0">
                 <ShieldCheck className="size-4" aria-hidden="true" />
-                <span>{admin ? "平台连接仅向指定账号开放，并按工具限制访问范围；市场条目供用户独立安装和配置。" : "安装连接并授权工具后，Agent 可在后续会话中使用。平台连接由管理员指定使用账号和访问范围。"}</span>
+                <span>添加连接后，可以选择允许 Agent 使用的工具。</span>
                 <span className="mcp-manager-note-separator" aria-hidden="true" />
                 <span>每次执行 MCP 工具前都会请求确认。</span>
             </div>
@@ -328,15 +315,15 @@ function MCPManagerContent({ scope, userId, initialTab, onTabChange }: { scope: 
                             compact
                             icon="empty"
                             title={tab === "connections" ? "还没有 MCP 连接" : "市场暂时没有条目"}
-                            description={tab === "connections" ? "从市场安装或添加远端 MCP 服务，连接后选择 Agent 可以使用的工具。" : admin ? "添加服务地址和参数说明，发布后用户就可以安装。" : "可以先添加自定义连接，或等待管理员发布市场条目。"}
+                            description="添加远端 MCP 服务并授权调用。"
                             action={
                                 <Button
                                     type="primary"
                                     icon={tab === "connections" ? <PlugZap className="size-4" /> : <Plus className="size-4" />}
                                     disabled={busyId !== null}
-                                    onClick={() => (tab === "connections" ? changeTab("market") : admin ? setTemplateEditor({}) : setEditor({}))}
+                                    onClick={() => setEditor({})}
                                 >
-                                    {tab === "connections" ? "浏览 MCP 市场" : admin ? "添加市场条目" : "添加自定义连接"}
+                                    添加自定义连接
                                 </Button>
                             }
                         />

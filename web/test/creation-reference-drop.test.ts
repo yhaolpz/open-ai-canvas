@@ -8,6 +8,8 @@ import { defaultConfig } from "../src/stores/use-config-store";
 import type { ImageAsset } from "../src/stores/use-asset-store";
 import type { CreationMessage } from "../src/pages/create/creation-types";
 
+const studioApiBase = (process.env.VITE_CANVAS_BACKEND_URL || "/api").replace(/\/$/, "");
+
 const message: CreationMessage = {
     id: "done",
     role: "assistant",
@@ -126,7 +128,7 @@ describe("创作参考图拖拽", () => {
         expect(restored.attachments?.map((item) => item.storageKey)).toEqual(["resource:uploaded", "resource:second"]);
         expect(restored.references?.map((item) => item.storageKey)).toEqual(["resource:uploaded", "resource:second"]);
         const restoredImages = splitCreationAttachments(restored.attachments!).referenceImages;
-        expect(restoredImages.map((item) => item.dataUrl)).toEqual(["/api/resources/uploaded/file", "/api/resources/second/file"]);
+        expect(restoredImages.map((item) => item.dataUrl)).toEqual([studioApiBase + "/resources/uploaded/file", studioApiBase + "/resources/second/file"]);
         const retry = await prepareBackendGenerationTask({ mode: "image", prompt: userMessage.content, config, referenceImages: restoredImages, retryOf: "failed-task" });
         expect(retry.input.referenceImages).toEqual(task.input.referenceImages);
     });

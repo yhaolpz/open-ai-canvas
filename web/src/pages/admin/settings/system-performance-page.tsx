@@ -1,8 +1,8 @@
 import { App, Button, InputNumber, Progress, Skeleton, Switch } from "antd";
-import { Activity, AlertTriangle, Cpu, Database, Gauge, HardDrive, MemoryStick, RefreshCw, Server, ShieldCheck, Trash2, Wifi, Orbit } from "lucide-react";
+import { Activity, AlertTriangle, Cpu, Gpu, Thermometer, Zap, Database, Gauge, HardDrive, MemoryStick, RefreshCw, Server, ShieldCheck, Trash2, Orbit } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
-import { clearRuntimeCache, getSystemPerformance, updateAgentSessionLimit, type SystemPerformance } from "@/services/api/system-performance";
+import { clearRuntimeCache, getSystemPerformance, updateAgentSessionLimit, type SystemPerformance, type StudioGPU } from "@/services/api/system-performance";
 import { AdminPageFrame } from "../components/admin-shell";
 import { AdminStatusBadge, SettingsSectionCard } from "../components/admin-ui";
 
@@ -52,6 +52,24 @@ function PerformanceKpi({ icon, label, value, detail, percent }: { icon: ReactNo
             <p>{detail}</p>
             {percent !== undefined ? <Progress percent={Math.min(100, Math.max(0, percent))} status={metricTone(percent)} showInfo={false} size="small" /> : null}
         </article>
+    );
+}
+
+function GPUStats({ gpu }: { gpu: StudioGPU }) {
+    const memory = gpu.memoryTotalMiB && gpu.memoryUsedMiB !== undefined ? { used: gpu.memoryUsedMiB, total: gpu.memoryTotalMiB } : null;
+    const usage = memory ? memory.used / memory.total * 100 : undefined;
+    return (
+        <section aria-label={gpu.name} className="min-w-0">
+            <h2 className="mb-2 flex items-center gap-2 text-sm font-semibold">
+                <Gpu className="size-4" /> GPU {gpu.index} · {gpu.name}
+            </h2>
+            <div className="admin-performance-kpis">
+                <PerformanceKpi icon={<Activity className="size-4" />} label="GPU 利用率" value={gpu.utilization === undefined ? "—" : `${gpu.utilization}%`} detail="计算负载" percent={gpu.utilization} />
+                <PerformanceKpi icon={<MemoryStick className="size-4" />} label="显存占用" value={usage === undefined ? "—" : `${usage.toFixed(1)}%`} detail={memory ? `${memory.used} / ${memory.total} MiB` : "未获取到显存数据"} percent={usage} />
+                <PerformanceKpi icon={<Thermometer className="size-4" />} label="GPU 温度" value={gpu.temperature === undefined ? "—" : `${gpu.temperature} °C`} detail="核心温度" />
+                <PerformanceKpi icon={<Zap className="size-4" />} label="显卡功耗" value={gpu.powerWatts === undefined ? "—" : `${gpu.powerWatts.toFixed(1)} W`} detail="当前功耗" />
+            </div>
+        </section>
     );
 }
 
@@ -151,7 +169,7 @@ export default function SystemPerformancePage() {
     return (
         <AdminPageFrame
             title="系统性能"
-            description="紧凑查看主机、数据库、Redis、画布 Agent 和安全运行时缓存；敏感连接信息不会在此展示。"
+            description="查看运行创作台的实例资源与服务状态。"
             scroll
             actions={<><label className="admin-performance-auto"><Switch size="small" checked={autoRefresh} onChange={setAutoRefresh} /><span>15 秒刷新</span></label><Button icon={<RefreshCw className="size-4" />} loading={refreshing} onClick={() => void load(false)}>刷新</Button></>}
         >
@@ -162,11 +180,13 @@ export default function SystemPerformancePage() {
                     <span>进程已运行 {formatDuration(data?.host.uptimeSeconds)}</span>
                 </div>
 
+                {data.hardware?.gpus.map((gpu) => <GPUStats key={gpu.index} gpu={gpu} />)}
+                {data.hardware?.gpus.length === 0 ? <p className="text-sm text-muted-foreground">当前环境未提供 NVIDIA 显卡监控数据。</p> : null}
                 <section className="admin-performance-kpis" aria-label="核心性能指标">
-                    <PerformanceKpi icon={<MemoryStick className="size-4" />} label={memoryPercent !== undefined ? "系统内存" : "进程堆内存"} value={memoryPercent !== undefined ? `${memoryPercent.toFixed(1)}%` : formatBytes(data?.memory.heapAllocBytes)} detail={memoryPercent !== undefined ? `${formatBytes(data?.memory.usedBytes)} / ${formatBytes(data?.memory.totalBytes)}` : `Go 已保留 ${formatBytes(data?.memory.heapSysBytes)}`} percent={memoryPercent} />
+                    <PerformanceKpi icon={<Cpu className="size-4" />} label="CPU 利用率" value={data.hardware?.cpuPercent === undefined ? "—" : `${data.hardware.cpuPercent.toFixed(1)}%`} detail={`${data.hardware?.cpuCapacity ?? data.host.cpuCores} 核 · ${data.hardware?.cpuName || data.host.arch}`} percent={data.hardware?.cpuPercent} />
+                    <PerformanceKpi icon={<MemoryStick className="size-4" />} label={memoryPercent !== undefined ? (data.hardware?.containerMemory ? "实例内存（含缓存）" : "系统内存") : "进程堆内存"} value={memoryPercent !== undefined ? `${memoryPercent.toFixed(1)}%` : formatBytes(data?.memory.heapAllocBytes)} detail={memoryPercent !== undefined ? `${formatBytes(data?.memory.usedBytes)} / ${formatBytes(data?.memory.totalBytes)}` : `Go 已保留 ${formatBytes(data?.memory.heapSysBytes)}`} percent={memoryPercent} />
                     <PerformanceKpi icon={<HardDrive className="size-4" />} label="数据磁盘" value={data?.disk.available ? `${data.disk.usagePercent.toFixed(1)}%` : "不可用"} detail={data?.disk.available ? `${formatBytes(data.disk.usedBytes)} / ${formatBytes(data.disk.totalBytes)}` : "无法读取文件系统指标"} percent={data?.disk.available ? data.disk.usagePercent : undefined} />
                     <PerformanceKpi icon={<Database className="size-4" />} label={data?.database.driver === "postgres" ? "PostgreSQL 连接" : "数据库连接"} value={`${databaseConnections}${databaseLimit ? ` / ${databaseLimit}` : ""}`} detail={`${data?.database.driver || "--"} · ${data?.database.latencyMs || 0} ms`} percent={databasePercent} />
-                    <PerformanceKpi icon={<Wifi className="size-4" />} label="Redis" value={data?.redis.connected ? formatBytes(data.redis.usedMemoryBytes) : data?.redis.mode === "local" ? "本地模式" : "连接异常"} detail={data?.redis.connected ? `${formatNumber(data.redis.keys)} keys · ${formatNumber(data.redis.opsPerSecond)} ops/s` : data?.redis.statusMessage || "未连接"} />
                 </section>
 
                 <div className="admin-performance-grid">
@@ -175,7 +195,7 @@ export default function SystemPerformancePage() {
                             <Fact label="主机" value={data?.host.hostname || "未识别"} mono />
                             <Fact label="系统" value={`${data?.host.os || "--"} / ${data?.host.arch || "--"}`} />
                             <Fact label="CPU" value={`${data?.host.cpuCores || 0} 逻辑核 · GOMAXPROCS ${data?.host.gomaxprocs || 0}`} />
-                            <Fact label="负载 1/5/15" value={data?.host.loadAverageAvailable ? data.host.loadAverage.map((value) => value.toFixed(2)).join(" / ") : "当前平台未提供"} mono />
+                            <Fact label="主机负载 1/5/15" value={data?.host.loadAverageAvailable ? data.host.loadAverage.map((value) => value.toFixed(2)).join(" / ") : "当前平台未提供"} mono />
                             <Fact label="进程" value={`PID ${data?.host.processId || 0} · ${formatNumber(data?.host.goroutines)} goroutines`} />
                             <Fact label="任务" value={`${formatNumber(data?.host.activeWorkerTasks)} 个 Worker 正在执行`} />
                             <Fact label="构建" value={`${data?.build.version || "dev"} · ${data?.build.goVersion || "--"}`} />

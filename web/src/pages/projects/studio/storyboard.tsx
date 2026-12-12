@@ -223,7 +223,7 @@ const SegmentCard = memo(function SegmentCard({ segment, segmentShots, position,
                         type={!videoBlockedReason && generatable(segment) && !hasVideo(segment) ? "primary" : "default"}
                         icon={<Play className="size-3" />}
                         disabled={busy || Boolean(videoBlockedReason) || !generatable(segment)}
-                        title={videoBlockedReason ?? (!promptReady(segment) ? "先撰写或确认本段视频提示词" : hasVideo(segment) ? "重新调用视频模型生成本段，会产生新的费用" : undefined)}
+                        title={videoBlockedReason ?? (!promptReady(segment) ? "先撰写或确认本段视频提示词" : hasVideo(segment) ? "重新调用视频模型生成本段" : undefined)}
                         onClick={() => act().onGenerate([segment.index])}
                     >
                         {mediaBusy(segment.videoStatus) ? (segment.videoStatus === "queued" && segment.videoWait ? "等待中" : segment.request.firstFramePending ? "等上一段" : "生成中") : hasVideo(segment) ? "重新生成" : "生成"}

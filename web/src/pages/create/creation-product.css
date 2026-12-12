@@ -97,12 +97,7 @@
 :root:not([data-skin="longying-ink"]) .app-workspace-shell.is-creation-workspace .app-workspace-account-trigger :is(span, img) {
     border-radius: 999px !important;
 }
-:root:not([data-skin="longying-ink"]) .app-workspace-shell.is-creation-workspace .app-workspace-sidebar {
-    border-right: 0 !important;
-    background: color-mix(in srgb, var(--user-page-bg) 82%, transparent) !important;
-    backdrop-filter: blur(28px) saturate(140%);
-    -webkit-backdrop-filter: blur(28px) saturate(140%);
-}
+/* Use the shared rail surface on every route. */
 :root:not([data-skin="longying-ink"]) .app-workspace-shell.is-creation-workspace .app-workspace-sidebar.is-collapsed {
     width: 64px !important;
     flex-basis: 64px !important;

@@ -1,3 +1,4 @@
+import { resolveAccessPath, resourceFetchOptions, usableResourceBlob } from "@/lib/resource-access-url";
 import { getActiveUserScope } from "@/lib/user-scope";
 import { workspaceApiPath } from "@/lib/workspace-routes";
 import { localForageStorageForScope } from "@/lib/localforage-storage";
@@ -576,10 +577,7 @@ export async function getResourceInputURL(storageKey?: string) {
  * path here prevents a Blob read from accidentally targeting the web origin.
  */
 export function resolveResourceAccessURL(url: string) {
-    if (!url || /^(?:[a-z][a-z\d+.-]*:|\/\/)/i.test(url)) return url;
-    const base = String(apiBaseURL).trim();
-    if (!/^https?:\/\//i.test(base)) return url;
-    return new URL(url, `${base.replace(/\/+$/, "")}/`).toString();
+    return resolveAccessPath(url, String(apiBaseURL));
 }
 
 function resourceCacheKey(id: string) {
@@ -615,16 +613,15 @@ export async function getResourceBlob(storageKey: string, purpose: ResourceAcces
     if (!id) return null;
     const access = await getResourceAccess(storageKey, purpose);
     const resolvedUrl = resolveResourceAccessURL(access.url);
-    const isPublicSigned = access.url.includes("/public/resources/");
-    // CDN/origin/public-signed URLs carry their own authorization and must not
-    // receive the application session cookie. Only session-bound private URLs
-    // require include + no-store; public signed URLs return ACAO:* with no Vary:Origin
-    // so both browsers and edge caches can reuse them safely.
-    const credentials = !isPublicSigned && (access.delivery === "platform-local" || access.delivery === "platform-proxy") ? "include" : "omit";
-    const cacheMode: RequestCache = isPublicSigned || credentials === "omit" ? "default" : "no-store";
-    const response = await fetch(resolvedUrl, { credentials, mode: "cors", cache: cacheMode, signal: AbortSignal.timeout(60_000) });
-    if (!response.ok) throw new Error(`资源读取失败（${response.status}）`);
-    return response.blob();
+    const response = await fetch(resolvedUrl, {
+		...resourceFetchOptions(resolvedUrl, access.delivery),
+		mode: "cors",
+		signal: AbortSignal.timeout(60_000),
+	});
+	if (!response.ok) throw new Error(`资源读取失败（${response.status}）`);
+    const blob = await response.blob();
+	if (!usableResourceBlob(blob)) throw new Error("素材返回了空文件或网页，请刷新页面后重试");
+	return blob;
 }
 
 function extensionFromMime(mimeType: string, kind: string) {

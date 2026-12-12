@@ -17,7 +17,7 @@ import { useEffectiveConfig } from "@/stores/use-config-store";
 import { useUserStore } from "@/stores/use-user-store";
 import { dramaSegmentQuoteMissing, dramaSegmentVideoRequirements, dramaVideoOptionFor, SEGMENT_NO_QUOTE_HINT } from "./segment-quote";
 
-import { CAST_KIND_LABEL, formatCredits, mediaBusy, MediaThumb } from "../drama-shared";
+import { CAST_KIND_LABEL, mediaBusy, MediaThumb } from "../drama-shared";
 import { promptReady, secondsLabel, segmentCutDurationLabel, SegmentStatus, SegmentVideo, videoWaitLabel } from "./segment-parts";
 import { DramaTakeList, shortModelName } from "./take-list";
 import { CanvasResourceMentionTextarea } from "@/components/canvas/canvas-resource-mention-textarea";
@@ -281,10 +281,6 @@ export function SegmentDialog({
                                 <div>
                                     <dt>当前版默认入片</dt>
                                     <dd>{segmentCutDurationLabel(segment)}</dd>
-                                </div>
-                                <div>
-                                    <dt>上次花费</dt>
-                                    <dd>{segment.videoJob ? `${formatCredits(segment.videoJob.costMicrocredits)} 积分` : "—"}</dd>
                                 </div>
                             </dl>
                             <DramaTakeList

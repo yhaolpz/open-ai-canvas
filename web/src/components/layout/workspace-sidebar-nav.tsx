@@ -1,3 +1,4 @@
+import { StudioAuthor } from "./studio-author";
 import { ChevronRight, History, ImagePlay, PanelLeftClose, PanelLeftOpen, SlidersHorizontal, Store, UsersRound, Video } from "lucide-react";
 import { LayoutGroup, motion, useReducedMotion } from "motion/react";
 import { useEffect, useMemo, useRef, useState, type ComponentType, type CSSProperties } from "react";
@@ -370,8 +371,9 @@ export function WorkspaceSidebarNav({ collapsed, onNavigate, onOpenSearch, onExp
             </LayoutGroup>
             {!teamId ? (
                 <div className="app-workspace-sidebar-footer shrink-0 px-3 py-3">
+                    <StudioAuthor collapsed={collapsed} />
                     <NavItem
-                        item={{ id: "admin", title: t("studio.adminConsole"), collapsedTitle: t("studio.adminShort"), icon: SlidersHorizontal, to: "/admin" }}
+                        item={{ id: "settings", title: t("nav.tools.settings"), icon: SlidersHorizontal, to: "/settings" }}
                         activeId={activeId}
                         onSelect={onNavigate}
                         onOpenSearch={onOpenSearch}

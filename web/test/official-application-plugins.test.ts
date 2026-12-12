@@ -29,14 +29,15 @@ describe("official application plugin classification", () => {
         const ids = [...OFFICIAL_APPLICATION_PLUGIN_IDS];
         expect(new Set(ids).size).toBe(ids.length);
         expect(ids).toHaveLength(5);
-        expect(ids).toContain("user-feedback");
+        expect(ids).not.toContain("user-feedback");
+        expect(ids).toContain("official-asset-library");
     });
 
     test("both plugin pages consume the shared list instead of a local copy", () => {
         const adminPage = readFileSync(resolve(import.meta.dir, "../src/pages/admin/plugins/plugins-page.tsx"), "utf8");
         const userPage = readFileSync(resolve(import.meta.dir, "../src/pages/plugins/index.tsx"), "utf8");
 
-        expect(adminPage).toContain("isOfficialApplicationPluginId");
+        expect(adminPage).toContain("OFFICIAL_APPLICATION_PLUGIN_IDS");
         expect(userPage).toContain("isOfficialApplicationPluginId");
 
         // No page may reintroduce a hand-maintained id array.

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type DragEvent } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { App, Button, Input, InputNumber, Select } from "antd";
+import { App, Button, Input, Select } from "antd";
 import { AlertTriangle, ArrowLeft, BookOpenText, ClipboardPaste, FileUp, Cpu, Play } from "lucide-react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
 
@@ -40,7 +40,7 @@ import {
     type DramaSoundMode,
 } from "@/services/api/drama";
 
-import { EpisodeGroupField, formatCount, formatCredits, MEDIA_MODE_LABEL, NovelDialogueField, SOURCE_FORMAT_LABEL, SourceFormatPicker, VIDEO_CONTINUITY_LABEL } from "./drama-shared";
+import { EpisodeGroupField, formatCount, MEDIA_MODE_LABEL, NovelDialogueField, SOURCE_FORMAT_LABEL, SourceFormatPicker, VIDEO_CONTINUITY_LABEL } from "./drama-shared";
 import { AssetSchemePicker, defaultAssetSettings, useAssetSchemes } from "./asset-scheme";
 import { DramaModelPicker, useDramaModelCatalog } from "./drama-model-picker";
 import { DramaAssetImageModels, DramaTextSteps, VideoResolutionField } from "./step-settings";
@@ -168,7 +168,6 @@ function DramaCreateForm({ draft, recommendation }: { draft: DramaDraft; recomme
     const [textThinking, setTextThinking] = useState<DramaTextThinking>(draft?.settings.textThinking ?? {});
     const [videoResolution, setVideoResolution] = useState<string | undefined>(draft?.settings.videoResolution);
     const [models, setModels] = useState<Partial<DramaModels>>(draft?.settings.models ?? {});
-    const [budgetCredits, setBudgetCredits] = useState<number | null>(draft ? draft.budgetMicrocredits / 1_000_000 : null);
     const assetCatalog = useAssetSchemes(!preview);
     const [assetDraft, setAssetDraft] = useState<DramaAssetSettings | undefined>(draft?.settings.assets);
     const assets = assetDraft || defaultAssetSettings(assetCatalog.data);
@@ -254,9 +253,6 @@ function DramaCreateForm({ draft, recommendation }: { draft: DramaDraft; recomme
         staleTime: 30_000,
     });
     const estimate = estimateQuery.data;
-    useEffect(() => {
-        if (estimate && budgetCredits === null && estimate.maxMicrocredits > 0) setBudgetCredits(Math.ceil(estimate.maxMicrocredits / 1_000_000));
-    }, [estimate, budgetCredits]);
 
     const loadText = (text: string, fileName?: string) => {
         const result = strictImport || /\.(xlsx|csv|tsv|json)$/i.test(fileName || "") ? analyzeStoryboardImport(text) : analyzeNovel(text, { perEpisode });
@@ -265,7 +261,6 @@ function DramaCreateForm({ draft, recommendation }: { draft: DramaDraft; recomme
             return;
         }
         setSourceText(text);
-        setBudgetCredits(null);
         if (fileName && !name) setName(titleFromFileName(fileName));
         if (!fileName && !name) setName(result.chapters[0]?.title.slice(0, 20) || "未命名短剧");
     };
@@ -323,7 +318,7 @@ function DramaCreateForm({ draft, recommendation }: { draft: DramaDraft; recomme
                 name: name.trim(),
                 chapters: analysis!.chapters.map((chapter) => ({ title: chapter.title, text: chapter.text })),
                 settings: { ...settings, models: resolvedModels },
-                budgetMicrocredits: Math.max(0, Math.round((budgetCredits || 0) * 1_000_000)),
+                budgetMicrocredits: 0,
                 start,
                 sourceFormat,
                 episodeMode,
@@ -776,13 +771,6 @@ function DramaCreateForm({ draft, recommendation }: { draft: DramaDraft; recomme
                             ) : null}
                             {videoOption?.generateAudio === false ? <p className="drama-cfg-note">当前视频模型不同步生成声音，剧情段视频没有对白与音效。</p> : null}
                         </section>
-                        {!preview ? <div className="drama-field">
-                            <div className="drama-field-label">
-                                <span>预算上限</span>
-                                <small>留空或 0 为不限，达到后自动暂停</small>
-                            </div>
-                            <InputNumber className="!w-full" min={0} precision={0} value={budgetCredits} onChange={(value) => setBudgetCredits(value ?? 0)} suffix="积分" aria-label="预算上限" />
-                        </div> : null}
                         {!preview && unavailableCapabilities.length ? (
                             <p className="flex items-start gap-2 text-[var(--fs-tiny)] leading-5 text-[var(--status-error)]">
                                 <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
@@ -807,17 +795,8 @@ function DramaCreateForm({ draft, recommendation }: { draft: DramaDraft; recomme
                                 <b>{estimate ? formatCount(estimate.shots) : "—"}</b>
                                 <span>镜头</span>
                             </div>
-                            <div title={estimate?.priced ? `预计积分 ${formatCredits(estimate.minMicrocredits)}–${formatCredits(estimate.maxMicrocredits)}` : undefined}>
-                                <b className="is-wrap">{estimate?.priced ? `${formatCredits(estimate.minMicrocredits)}–${formatCredits(estimate.maxMicrocredits)}` : "—"}</b>
-                                <span>预计积分</span>
-                            </div>
                         </div>
-                        {mediaMode === "manual" ? (
-                            <div className="text-[var(--fs-tiny)] text-foreground/50">开工只消耗文本模型费用；剧本、设定与段提示词确认后，再逐集生成参考图与视频</div>
-                        ) : reviewMode === "sample" && estimate?.priced ? (
-                            <div className="text-[var(--fs-tiny)] text-foreground/50">先做第 1 集样片，约 {formatCredits(estimate.sampleMicrocredits)} 积分，确认后再跑全剧</div>
-                        ) : null}
-                        {estimate?.note ? <div className="text-[var(--fs-micro)] text-foreground/40">{estimate.note}</div> : null}
+                {mediaMode === "manual" ? <p className="drama-step-note">先生成剧本、设定与分镜提示词，确认后再逐集生成参考图和视频。</p> : null}
                         </>}
                         {!selectedIndexes.length ? <div className="text-[var(--fs-tiny)] text-[var(--status-error)]">请至少选择 1 章</div> : null}
                         <Button type="primary" size="large" block icon={<Play className="size-4" />} disabled={!canStart} loading={create.isPending && create.variables === true} onClick={() => create.mutate(true)}>

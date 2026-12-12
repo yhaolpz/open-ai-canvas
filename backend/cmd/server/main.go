@@ -140,7 +140,15 @@ func run(ctx context.Context) error {
 	api := r.Group("/api")
 	status := newSystemStatus(db, svc)
 	registerSystemStatusRoutes(api, status)
-	handler.RegisterOAuthCallbackRoutes(r, svc)
+	if owner, key := os.Getenv("AHAB_STUDIO_OWNER"), os.Getenv("AHAB_STUDIO_KEY"); owner != "" || key != "" {
+		access, err := handler.StudioAccess(svc, addr, owner, key)
+		if err != nil {
+			return fmt.Errorf("studio access: %w", err)
+		}
+		api.Use(access)
+	} else {
+		handler.RegisterOAuthCallbackRoutes(r, svc)
+	}
 	handler.RegisterCanvasAPI(api, svc)
 	handler.RegisterSiteMetadataRoutes(r, svc)
 	handler.RegisterSiteIndexRoutes(r, svc)

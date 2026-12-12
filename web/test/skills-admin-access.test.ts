@@ -36,6 +36,8 @@ import { getEcommerceSkillPrompt, emptyEcommerceDraft, normalizeEcommerceReferen
 import { createAgentRun, sendAgentMessage } from "@/services/api/agent";
 import { createDrama } from "@/services/api/drama";
 
+const studioApiBase = (process.env.VITE_CANVAS_BACKEND_URL || "/api").replace(/\/$/, "");
+
 const dom = new Window({ url: "https://skills.example.com/skills" });
 const globals = new Map<string, PropertyDescriptor | undefined>();
 for (const [key, value] of Object.entries({ window: dom, document: dom.document, navigator: dom.navigator, HTMLElement: dom.HTMLElement, Element: dom.Element, Node: dom.Node, Event: dom.Event, IS_REACT_ACT_ENVIRONMENT: true })) {
@@ -166,7 +168,7 @@ describe("skill usage and administration access", () => {
                 "post /skills/recommendations/drama/install",
                 "post /skills/library-categories",
             ]);
-            expect(skillFileRawURL("public", "SKILL.md")).toBe("/api/skills/public/file/raw?path=SKILL.md");
+            expect(skillFileRawURL("public", "SKILL.md")).toBe(studioApiBase + "/skills/public/file/raw?path=SKILL.md");
         } finally {
             request.mockRestore();
         }

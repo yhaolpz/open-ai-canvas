@@ -185,6 +185,14 @@ func (c *pluginRuntime) bootstrapBuiltInPlugins() error {
 		if entry.IsDir() || !strings.HasSuffix(strings.ToLower(entry.Name()), ".yingce-plugin") {
 			continue
 		}
+		// These transports back personal OpenAI/Gemini connections and native
+		// studio tasks. They are not installable applications.
+		switch strings.TrimSuffix(entry.Name(), ".yingce-plugin") {
+		case "openai-chat-completions", "openai-responses", "openai-images", "openai-videos", "openai-audio",
+			"google-gemini-generate-content", "google-gemini-image", "google-gemini-veo":
+		default:
+			continue
+		}
 		official, err := inspectOfficialPluginPackage(filepath.Join(officialDir, entry.Name()))
 		if err != nil {
 			return fmt.Errorf("校验官方插件包 %s：%w", entry.Name(), err)
@@ -237,8 +245,7 @@ func (c *pluginRuntime) bootstrapBuiltInPlugins() error {
 		record.PackagePath, record.PackageSHA256, record.UpdatedAt = packageName, hash, now
 		byID[id] = record
 	}
-	bundledManifests := append(bundledWorkflowPluginManifests(), bundledPaymentPluginManifests()...)
-	bundledManifests = append(bundledManifests, bundledSMSPluginManifests()...)
+	bundledManifests := bundledWorkflowPluginManifests()
 	for _, bundled := range bundledManifests {
 		builtInIDs[bundled.Metadata.ID] = struct{}{}
 		if existing, exists := byID[bundled.Metadata.ID]; exists && existing.PackagePath != "" && isSystemPaymentPluginID(bundled.Metadata.ID) {
@@ -281,16 +288,7 @@ func (c *pluginRuntime) bootstrapBuiltInPlugins() error {
 	for _, record := range byID {
 		if isBuiltInPluginSource(record.Source) {
 			if _, exists := builtInIDs[record.ID]; !exists {
-				// Built-in records are reconciled from repository packages and host
-				// manifests on every startup, so removed plugins cannot survive stale.
-				var manifest protocol.Manifest
-				if err := json.Unmarshal(record.Raw, &manifest); err != nil {
-					return err
-				}
-				if record.PackageSHA256 == "" || len(manifest.Contributes.Providers) == 0 {
-					continue
-				}
-				record.Withdrawn = true
+				continue
 			}
 		}
 		result = append(result, record)

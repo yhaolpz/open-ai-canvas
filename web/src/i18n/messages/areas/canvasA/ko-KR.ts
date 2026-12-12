@@ -93,7 +93,8 @@ export const koKR: DeepStringRecord<typeof zhCN> = {
         modelUnavailable: "현재 모델이 선택 가능한 목록에 없습니다. 다시 선택하세요. 제출 시 모델과 사양을 다시 확인합니다.",
         spec: "이번 사양: {{spec}}",
         seconds: "{{count}}초",
-        note: "변경 사항은 이번 생성에만 적용되며 비용은 최종 모델과 사양으로 계산됩니다.",
+        localNote: "설정은 이번 생성에만 적용되며 결과는 캔버스에 표시됩니다.",
+      note: "변경 사항은 이번 생성에만 적용되며 비용은 최종 모델과 사양으로 계산됩니다.",
     },
     collaboration: {
         deviceLabel: "기기 {{number}}",

@@ -4,7 +4,6 @@ import { CanvasWorkspacePanel } from "@/components/canvas/canvas-workspace-panel
 import { CanvasGestureRenderWindow } from "./canvas-gesture-render-window";
 import { CanvasNodeResizeMotionProvider } from "@/components/canvas/canvas-node-resize-motion";
 import "@/lib/plugins/builtin/ai-art-critique";
-import "@/lib/plugins/builtin/media-conversion";
 import { useCanvasImageLayerGroups } from "./use-canvas-image-layer-groups";
 import { useCanvasImageLayerMaterials } from "./use-canvas-image-layer-materials";
 import { isCanvasNodeGenerating } from "@/lib/canvas/canvas-node-task-state";
@@ -662,7 +661,7 @@ function CanvasViewportPage() {
         } else {
             activeChatIdRef.current = sessionId;
             setActiveChatId(sessionId);
-            openAgent();
+            if (!sessionId.startsWith("creation:")) openAgent();
         }
         const next = new URLSearchParams(searchParams);
         next.delete("conversation");

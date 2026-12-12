@@ -204,6 +204,7 @@ func RegisterAuthRoutes(r *gin.RouterGroup, svc *service.Service) {
 			failService(c, err)
 			return
 		}
+		publicUser.StudioOwner = c.GetString(studioSessionKey) != ""
 		ok(c, gin.H{"user": publicUser, "userGroup": svc.PublicUserGroupFor(user), "runtimeLimits": limits, "drawingEngine": drawingEngine, "features": features, "referralAvailable": referralAvailable})
 	})
 	r.GET("/channels/system", func(c *gin.Context) {
@@ -677,6 +678,9 @@ func currentUser(c *gin.Context, svc *service.Service) (*model.User, error) {
 }
 
 func sessionCookie(c *gin.Context) string {
+	if internal := c.GetString(studioSessionKey); internal != "" {
+		return internal
+	}
 	value, _ := c.Cookie(service.SessionCookieName)
 	return value
 }

@@ -1,3 +1,4 @@
+import { usableResourceBlob } from "@/lib/resource-access-url";
 import localforage from "localforage";
 
 import { getActiveUserScope } from "@/lib/user-scope";
@@ -74,7 +75,7 @@ export async function loadCachedResourceObjectUrl(storageKey: string): Promise<R
     const existing = acquireCachedResourceObjectUrl(storageKey);
     if (existing) return existing;
     const blob = await blobStore.getItem<Blob>(target.key);
-    if (!blob || !isCurrent(target, generation)) return null;
+    if (!usableResourceBlob(blob) || !isCurrent(target, generation)) return null;
     rememberBlob(target.key, blob);
     touchCacheMetaSafely(target);
     return leaseBlob(target.key, blob);
@@ -154,7 +155,7 @@ function runDownloadQueue() {
 /** 资源已由服务端保存；预热只留有界 Blob，不把无人持有的 objectURL 挂到整个会话。 */
 export async function primeResourceBlobCache(storageKey: string, blob: Blob) {
     const target = cacheTarget(storageKey);
-    if (!target) return "";
+    if (!target || !usableResourceBlob(blob)) return "";
     rememberBlob(target.key, blob);
     void enqueuePersist(target, blob, cacheGeneration);
     return resourceFileUrl(target.resourceId);
@@ -168,7 +169,7 @@ export async function getCachedResourceBlob(storageKey: string) {
     if (blob) return blob;
     const cached = await blobStore.getItem<Blob>(target.key);
     if (!isCurrent(target, generation)) return null;
-    if (cached) {
+    if (usableResourceBlob(cached)) {
         rememberBlob(target.key, cached);
         touchCacheMetaSafely(target);
         return cached;

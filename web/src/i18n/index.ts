@@ -17,8 +17,19 @@ import { membershipMessages } from "./membership-messages";
 const CORE_CATALOGS: Record<AppLocale, object> = { "zh-CN": zhCN, "en-US": enUS, "fr-FR": frFR, "de-DE": deDE, "ja-JP": jaJP, "ko-KR": koKR };
 const STUDIO_MESSAGES = {
     "zh-CN": {
-        adminShort: "管理",
-        adminConsole: "管理后台",
+        personalSettings: "个人设置",
+        ownerProfile: "此创作台由当前实例共用，可在此更换头像。",
+        personalSettingsSignIn: "未能连接创作台服务，请刷新页面重试。",
+        comfyUIEndpoint: "镜像内 ComfyUI 接口",
+        systemModelSettings: "系统模型配置",
+        endpointNotConfigured: "未配置接口地址",
+        endpointAddress: "接口地址",
+        channels: {
+            title: "系统渠道", refresh: "刷新目录", flowCount: "{{count}} 条工作流", workflows: "镜像工作流",
+            video: "视频模型", text: "文本模型", image: "生图模型", audio: "音频模型", enhancement: "放大模型", other: "其他模型",
+            hint: "在模型选择中设置默认工作流。下方模型文件仅供核对。",
+            unavailable: "未能读取 {{names}}", loading: "正在读取模型目录…", empty: "暂未检测到对应模型", error: "模型目录读取失败，请刷新重试。",
+        },
         returnToStudio: "返回创作台",
         back: "返回",
         assistant: "创作助手",
@@ -31,8 +42,19 @@ const STUDIO_MESSAGES = {
         modes: { video: "视频", image: "图片", text: "文本", group: "创作模式" },
     },
     "en-US": {
-        adminShort: "Admin",
-        adminConsole: "Admin console",
+        personalSettings: "Personal settings",
+        ownerProfile: "This instance shares one workspace. You can change its avatar here.",
+        personalSettingsSignIn: "Could not reach the studio. Refresh to retry.",
+        comfyUIEndpoint: "ComfyUI endpoint in this image",
+        systemModelSettings: "System model settings",
+        endpointNotConfigured: "Endpoint URL is unconfigured",
+        endpointAddress: "Endpoint URL",
+        channels: {
+            title: "System channels", refresh: "Refresh catalog", flowCount: "{{count}} workflows", workflows: "Workflows",
+            video: "Video models", text: "Language models", image: "Image models", audio: "Audio models", enhancement: "Upscalers", other: "Other models",
+            hint: "Pick default workflows in Model selection. Model files are listed below for reference.",
+            unavailable: "Unable to read {{names}}", loading: "Reading models…", empty: "No matching models found", error: "Could not read the catalog. Refresh to try again.",
+        },
         returnToStudio: "Back to Studio",
         back: "Back",
         assistant: "Assistant",

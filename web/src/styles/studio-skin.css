@@ -43,6 +43,15 @@
     backdrop-filter: none;
 }
 
+:root[data-skin="classic"] .app-user-workspace .app-workspace-sidebar .workspace-history-item:is(.is-active, :hover) {
+    background: var(--studio-rail-selected) !important;
+    color: var(--studio-rail-ink) !important;
+}
+
+:root[data-skin="classic"] .app-user-workspace .app-workspace-sidebar :is(.workspace-history-all, .workspace-history-heading) {
+    color: var(--studio-rail-muted) !important;
+}
+
 :root[data-skin="classic"] .app-user-workspace .app-workspace-sidebar .app-workspace-sidebar-nav {
     background: transparent !important;
 }

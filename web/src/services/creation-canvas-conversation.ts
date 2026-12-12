@@ -1,3 +1,4 @@
+import { appendCreationTexts } from "@/lib/canvas/creation-text-handoff";
 import type { CanvasAssistantMessage, CanvasAssistantSession } from "@/types/canvas";
 import { getActiveUserScope } from "@/lib/user-scope";
 import { flushCanvasStorePersistence, useCanvasStore } from "@/stores/canvas/use-canvas-store";
@@ -47,7 +48,7 @@ export async function continueCreationConversationOnCanvas(source: SourceConvers
             return replacement || item;
         });
         const session: CanvasAssistantSession = { ...previous, id: sessionId, title: source.title, createdAt: previous?.createdAt || source.messages[0].createdAt, updatedAt: new Date().toISOString(), messages: [...merged, ...incoming.values()] };
-        useCanvasStore.getState().updateProject(project.id, { chatSessions: [...sessions.filter((item) => item.id !== sessionId), session], activeChatId: sessionId });
+        useCanvasStore.getState().updateProject(project.id, { nodes: appendCreationTexts(project.nodes, source.messages, source.title, source.id), chatSessions: [...sessions.filter((item) => item.id !== sessionId), session], activeChatId: sessionId });
         id = project.id;
         await flushCanvasStorePersistence();
         assertScope();
@@ -56,7 +57,7 @@ export async function continueCreationConversationOnCanvas(source: SourceConvers
         } catch (cause) { syncError = cause; }
     } else {
         const session: CanvasAssistantSession = { id: sessionId, title: source.title, createdAt: source.messages[0].createdAt, updatedAt: source.updatedAt, messages };
-        const created = await createCanvasProjectWithRemoteSync(source.title || "创作画布", undefined, { chatSessions: [session], activeChatId: sessionId });
+        const created = await createCanvasProjectWithRemoteSync(source.title || "创作画布", undefined, { nodes: appendCreationTexts([], source.messages, source.title, source.id), chatSessions: [session], activeChatId: sessionId });
         id = created.id;
         syncError = created.syncError;
         await flushCanvasStorePersistence();

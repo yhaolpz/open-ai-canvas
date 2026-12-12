@@ -253,7 +253,7 @@ export default function DramaStudioPage() {
         if (summary?.production.status !== "paused" || !summary.production.settings.confirmBatch) return toggleRun.mutate();
         modal.confirm({
             title: "继续整个项目的制作？",
-            content: "所有已放行的集都会继续生成并按用量计费。只想测试本集视频提示词时，请在分集菜单选择重写提示词。",
+            content: "所有已放行的集都会继续生成。只想测试本集视频提示词时，请在分集菜单选择重写提示词。",
             okText: "继续整个项目",
             cancelText: "返回",
             onOk: () => toggleRun.mutateAsync(),
@@ -443,7 +443,7 @@ export default function DramaStudioPage() {
             ? release.mutate({ target: "all" })
             : modal.confirm({
                   title: `放行作品内全部 ${episodes.length} 集的媒体生成？`,
-                  content: `当前 ${awaitingCount} 集在等放行。此操作也会放行仍在编写剧本的集，并生成所需的参考图与段视频，按实际用量计费。`,
+                  content: `当前 ${awaitingCount} 集在等放行。此操作也会放行仍在编写剧本的集，并生成所需的参考图与段视频。`,
                   okText: "全部开始",
                   cancelText: "再看看",
                   centered: true,
@@ -456,7 +456,7 @@ export default function DramaStudioPage() {
         if (!summary?.production.settings.confirmBatch) return partial ? generateSegments.mutate({ targetId: target.id, segments: "ready" }) : release.mutate({ target: "episodes", episodeIds: [target.id] });
         return modal.confirm({
             title: partial ? `先生成第 ${target.number} 集已就绪的段视频？` : `开始生成第 ${target.number} 集？`,
-            content: partial ? "会生成已就绪段的视频及所需参考图，按实际用量计费。需要上一段尾帧的段会按顺序等待。" : "会生成本集需要的参考图与段视频，按实际用量计费。",
+            content: partial ? "会生成已就绪段的视频及所需参考图。需要上一段尾帧的段会按顺序等待。" : "会生成本集需要的参考图与段视频。",
             okText: partial ? "生成已就绪的段" : "开始生成",
             cancelText: "再看看",
             centered: true,
@@ -844,7 +844,7 @@ export default function DramaStudioPage() {
                             item.episodeId &&
                             modal.confirm({
                                 title: `重写${item.title}的提示词？`,
-                                content: "将调用作品的文本模型，按实际用量计费。已有手写稿会保留供你比较。",
+                                content: "将调用作品的文本模型。已有手写稿会保留供你比较。",
                                 okText: "重写此段",
                                 cancelText: "取消",
                                 onOk: () => repairPrompt.mutateAsync({ itemId: item.id, targetEpisodeId: item.episodeId!, segmentIndex: item.segmentIndex }),

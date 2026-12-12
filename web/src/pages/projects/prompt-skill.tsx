@@ -122,7 +122,7 @@ function PromptSkillModal({ open, step, initial, onClose, onPick }: { open: bool
                 <header className="drama-skill-import-head">
                     <div>
                         <strong>{copy.title}</strong>
-                        <span>{copy.detail} 当手册超出本次可用上下文时，会增加一次按用量计费的文本模型选章任务。</span>
+                        <span>{copy.detail} 当手册超出本次可用上下文时，会额外调用一次文本模型的文本模型选章任务。</span>
                     </div>
                 </header>
                 <div className="drama-skill-import-body">

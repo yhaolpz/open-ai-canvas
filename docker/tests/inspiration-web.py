@@ -50,7 +50,8 @@ def run(image):
         index = http("/", "-f")
         assert http("/inspirations", "-f") == index and http("/inspirations/", "-f") == index
         manifest = json.loads(http("/inspirations/manifest.json", "-f"))
-        for source in ("haohaoxue", "seedance", "youmind"):
+        assert set(manifest["sources"]) == {"seedance", "youmind"}
+        for source in ("seedance", "youmind"):
             catalog = json.loads(http(f"/inspirations/{source}.json", "-f"))
             assert catalog["count"] == len(catalog["entries"]) == manifest["sources"][source]["count"]
             path = next(entry["image"] for entry in catalog["entries"] if entry["image"].startswith("/"))

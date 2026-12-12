@@ -155,6 +155,10 @@ func (s *Service) Register(req RegisterRequest) (*AuthSessionResult, error) {
 	return s.authDomain().Register(req)
 }
 
+func (s *Service) StudioSession(owner string) (*AuthSessionResult, error) {
+	return s.authDomain().StudioSession(owner)
+}
+
 func (s *Service) Login(req LoginRequest) (*AuthSessionResult, error) {
 	return s.authDomain().Login(req)
 }

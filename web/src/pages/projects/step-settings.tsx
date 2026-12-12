@@ -255,7 +255,7 @@ export function VideoResolutionField({ option, value, onChange, options }: { opt
             ) : !fallback ? (
                 <small className="drama-step-note">该模型未声明默认分辨率；不选档位时按上游默认出片</small>
             ) : (
-                <small className="drama-step-note">分辨率越高越清晰，单段越贵；横竖由作品画幅决定</small>
+                <small className="drama-step-note">分辨率越高，生成通常越久。横竖由作品画幅决定。</small>
             )}
         </div>
     );

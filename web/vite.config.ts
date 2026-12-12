@@ -16,6 +16,11 @@ const buildTime = process.env.CANVAS_BUILD_TIME?.trim() || process.env.VITE_BUIL
 const appChangelog = readFileSync(resolve(webDir, "../CHANGELOG.md"), "utf8");
 const apiProxyTarget = process.env.VITE_API_PROXY_TARGET?.trim() || "http://127.0.0.1:8080";
 
+// Only the loopback server may attach the studio credential. It must never
+// enter the browser bundle or be forwarded to a remote API target.
+const studioKey = process.env.AHAB_STUDIO_KEY;
+if (studioKey && !/^http:\/\/127\.0\.0\.1:\d+\/?$/.test(apiProxyTarget)) throw new Error("The studio API must be on loopback.");
+
 export default defineConfig({
     plugins: [react(), resilientPreload(), startupChunks(), inspirationContent(webDir), builtinSkillEntries(webDir)],
     worker: { format: "es" },
@@ -33,6 +38,7 @@ export default defineConfig({
                 changeOrigin: true,
                 xfwd: true,
                 ws: true,
+                ...(studioKey ? { headers: { "X-Ahab-Studio-Key": studioKey } } : {}),
             },
             "/oauth/linuxdo/callback": {
                 target: apiProxyTarget,

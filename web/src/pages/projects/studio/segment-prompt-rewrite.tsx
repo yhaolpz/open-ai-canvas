@@ -123,7 +123,7 @@ export function SegmentPromptRewrite({
         <details className="mt-3 rounded-[var(--radius-md)] border border-border p-3">
             <summary className="cursor-pointer text-sm font-medium">让 AI 按要求修改</summary>
             <div className="mt-3 flex flex-col gap-3">
-                <p className="text-sm text-muted-foreground">写明需要调整的暴力或敏感描写，也可粘贴生成失败原因并补充要求。先查看候选，不满意可继续修改，采用后保存。调用作品的提示词文本模型，按实际用量计费。</p>
+                <p className="text-sm text-muted-foreground">写明需要调整的暴力或敏感描写，也可粘贴生成失败原因并补充要求。先查看候选，不满意可继续修改，采用后保存。调用作品的提示词文本模型。</p>
                 <Input.TextArea
                     aria-label="提示词修改要求"
                     value={instruction}

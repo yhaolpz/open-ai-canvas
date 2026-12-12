@@ -548,9 +548,13 @@ func cloudAgentMediaApprovalPreview(plan *cloudAgentMediaPlan, modelName string)
 		title = "确认生成独立画布视频"
 		draft += "，未采用项目剧情段的生成依据"
 	}
+	submit := "确认规格后批准才会提交收费任务"
+	if args.ChannelID == studioChannelID {
+		submit = "确认后将交给本机 ComfyUI 排队生成"
+	}
 	return cloudAgentApprovalPreview{
 		Kind: "media_generation", Title: title,
-		Description: draft + "，尚未提交生成。确认规格后批准才会提交收费任务；拒绝则保留草稿，结果自动回写画布。",
+		Description: draft + "，尚未提交生成。" + submit + "；拒绝则保留草稿，结果自动回写画布。",
 		Items: []cloudAgentApprovalPreviewItem{{
 			Operation: "generate_media", NodeID: args.NodeID, NodeTitle: nodeTitle,
 			NodeType: descriptor.Type, NodeTypeLabel: descriptor.Label, Details: details,

@@ -21,6 +21,7 @@ export function invalidateAuthSessionCache() {
 }
 
 export type LocalUser = {
+    studioOwner?: boolean;
     id: string;
     username: string;
     email?: string;

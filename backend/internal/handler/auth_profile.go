@@ -32,6 +32,7 @@ func registerAuthProfileRoutes(r *gin.RouterGroup, svc *service.Service) {
 			failService(c, err)
 			return
 		}
+		result.User.StudioOwner = c.GetString(studioSessionKey) != ""
 		ok(c, result)
 	})
 	profile.PUT("/avatar", func(c *gin.Context) {

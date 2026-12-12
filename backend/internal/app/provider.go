@@ -210,6 +210,12 @@ func (s *Service) processCanvasGenerationTask(ctx context.Context, userID string
 		input.OnTextDelta = textPublisher.Publish
 		defer textPublisher.Close()
 	}
+	if config.ChannelID == studioChannelID && config.BaseURL == studioInternalURL {
+		if err := s.hydrateGenerationMedia(userID, &input, providerMediaHydrationPolicy{forceBase64: true}); err != nil {
+			return nil, err
+		}
+		return s.runStudioWorkflow(ctx, input)
+	}
 	if isWorkflowProviderInterface(input.Config.InterfaceType) {
 		if err := s.RequireWorkflowPluginForInterface(input.Config.InterfaceType); err != nil {
 			return nil, err
@@ -401,8 +407,10 @@ func (s *Service) resolveProviderConfig(config providerConfig, task *model.Task)
 	if modelKey == "" {
 		modelKey = requestedModel
 	}
-	if _, err := ValidateOutboundURLWithProxy(channel.BaseURL, channel.ProxyURL); err != nil {
-		return providerConfig{}, err
+	if channel.ID != studioChannelID || channel.BaseURL != studioInternalURL {
+		if _, err := ValidateOutboundURLWithProxy(channel.BaseURL, channel.ProxyURL); err != nil {
+			return providerConfig{}, err
+		}
 	}
 	config.ChannelID = channel.ID
 	config.APIFormat = channel.APIFormat

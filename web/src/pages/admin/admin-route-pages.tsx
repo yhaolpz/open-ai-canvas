@@ -16,7 +16,6 @@ const AccessSettingsPanel = lazy(() => import("./components/access-settings-pane
 const SMSSettingsPanel = lazy(() => import("./components/sms-settings-panel"));
 const EmailSettingsPanel = lazy(() => import("./components/email-settings-panel"));
 const FeatureAvailabilityPanel = lazy(() => import("./components/feature-availability-panel"));
-const StorageResourcesPanel = lazy(() => import("./components/storage-resources-panel"));
 const AgentLessonsPanel = lazy(() => import("./components/agent-lessons-panel"));
 const AgentMemoryDocumentsPanel = lazy(() => import("./components/agent-memory-documents-panel"));
 
@@ -127,14 +126,6 @@ export function FeatureAvailabilityPage() {
     return (
         <AdminPageFrame title="功能开放" description="决定前台用户能看到和使用哪些功能" scroll>
             <FeatureAvailabilityPanel />
-        </AdminPageFrame>
-    );
-}
-
-export function StorageResourcesPage() {
-    return (
-        <AdminPageFrame title="存储资源" description="查看资源记录、容量分布与文件预览，可删除单个或批量资源" scroll>
-            <StorageResourcesPanel />
         </AdminPageFrame>
     );
 }
