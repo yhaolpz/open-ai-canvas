@@ -240,7 +240,7 @@ export default function DatabaseBackupSettingsPage() {
             const blob = await downloadDatabaseBackupKey();
             if (!mounted.current) return;
             if (!blob.size) throw new Error("恢复密钥文件为空，请重新下载");
-            saveAs(blob, "yingce-database-backup-recovery-key.txt");
+            saveAs(blob, "ahab-studio-database-backup-recovery-key.txt");
             const controller = new AbortController();
             readController.current = controller;
             const current = await getDatabaseBackupSettings(controller.signal);

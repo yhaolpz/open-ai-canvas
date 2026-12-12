@@ -13,7 +13,7 @@ import (
 	"yingce/backend/internal/service"
 )
 
-const oidcStateCookie = "__Host-yingce-oidc-state"
+const oidcStateCookie = "__Host-ahab-studio-oidc-state"
 
 func registerOIDCRoutes(r *gin.RouterGroup, svc *service.Service) {
 	r.GET("/auth/oidc/start", func(c *gin.Context) {

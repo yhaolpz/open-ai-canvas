@@ -157,7 +157,7 @@ func (s *Service) probeStoredResourceMedia(ctx context.Context, resource *model.
 	})
 	defer watchdog.Stop()
 	defer stream.Body.Close()
-	file, err := os.CreateTemp("", "yingce-probe-*")
+	file, err := os.CreateTemp("", "ahab-studio-probe-*")
 	if err != nil {
 		return mediaProbeInfo{}, err
 	}

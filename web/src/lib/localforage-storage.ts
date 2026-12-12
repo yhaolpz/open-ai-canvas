@@ -4,7 +4,7 @@ import type { StateStorage } from "zustand/middleware";
 import { assertCurrentUserSession, captureUserSession, isUserScopedPersistenceSuppressed, scopedStorageKey } from "@/lib/user-scope";
 
 localforage.config({
-    name: "yingce",
+    name: "ahab-studio",
     storeName: "app_state",
 });
 

@@ -27,7 +27,7 @@ export type UploadedFile = {
     remoteUploadError?: string;
 };
 
-const store = localforage.createInstance({ name: "yingce", storeName: "media_files" });
+const store = localforage.createInstance({ name: "ahab-studio", storeName: "media_files" });
 
 export type MediaUploadOptions = { signal?: AbortSignal; expectedUserId?: string };
 

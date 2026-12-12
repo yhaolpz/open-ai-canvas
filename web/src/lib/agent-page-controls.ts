@@ -1,6 +1,6 @@
 import { workspaceCommandLabel, type AgentPageContext, type WorkspacePageId } from "./agent-page-context";
 
-export const AGENT_LIST_SEARCH_EVENT = "yingce:agent:list-search";
+export const AGENT_LIST_SEARCH_EVENT = "ahab-studio:agent:list-search";
 
 const MAX_OBSERVED_CONTROLS = 100;
 const MAX_OBSERVED_LABEL_LENGTH = 200;

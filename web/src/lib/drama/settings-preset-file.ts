@@ -157,7 +157,7 @@ const timestamp: Reader<string> = (input, path) => {
     return input;
 };
 
-const fileFormat = "yingce.drama-settings-preset";
+const fileFormat = "ahab-studio.drama-settings-preset";
 const fileVersion = 1;
 const readFile = fields({
     format: oneOf(fileFormat),

@@ -97,7 +97,7 @@ func RegisterAdminDatabaseBackupRoutes(r *gin.RouterGroup, svc *service.Service)
 		}
 		c.Header("Cache-Control", "no-store")
 		c.Header("X-Content-Type-Options", "nosniff")
-		c.Header("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": "yingce-database-backup-recovery-key.txt"}))
+		c.Header("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": "ahab-studio-database-backup-recovery-key.txt"}))
 		c.Header("Content-Type", "text/plain; charset=utf-8")
 		c.Header("Content-Length", strconv.Itoa(len(data)))
 		written, err := c.Writer.Write(data)

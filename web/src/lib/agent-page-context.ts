@@ -71,7 +71,7 @@ export function workspaceCommandLabel(pageId: WorkspacePageId, command: string) 
     const page = workspacePages[pageId];
     return "commands" in page && Object.hasOwn(page.commands, command) ? (page.commands as Record<string, string>)[command] : undefined;
 }
-export const AGENT_CHANNELS_CHANGED = "yingce:agent:channels-changed";
+export const AGENT_CHANNELS_CHANGED = "ahab-studio:agent:channels-changed";
 type PageAccess = { admin: boolean; features: FeatureAvailability; referralAvailable?: boolean };
 
 function workspacePageAvailable(pageId: WorkspacePageId, access: PageAccess) {

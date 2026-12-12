@@ -1,6 +1,6 @@
 import { workspaceTeamId } from "./workspace-routes";
 
-const ACTIVE_USER_SCOPE_KEY = "yingce:active-user-scope";
+const ACTIVE_USER_SCOPE_KEY = "ahab-studio:active-user-scope";
 export const GUEST_SCOPE = "guest";
 let userScopedPersistenceSuppressionDepth = 0;
 let activeUserScope = GUEST_SCOPE;

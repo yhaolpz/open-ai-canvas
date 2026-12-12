@@ -110,8 +110,8 @@ func verifyDatabaseBackupStorage(ctx context.Context, value ossSettingValue) err
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 	value.Runtime.TransferTimeout = 20 * time.Second
-	key := path.Join(value.PathPrefix, ".yingce-database-backups", ".probe-"+newID())
-	payload := []byte("yingce-encrypted-database-backup")
+	key := path.Join(value.PathPrefix, ".ahab-studio-database-backups", ".probe-"+newID())
+	payload := []byte("ahab-studio-encrypted-database-backup")
 	if _, err := storage.PutOSSObjectContext(ctx, value, key, "application/octet-stream", int64(len(payload)), bytes.NewReader(payload)); err != nil {
 		return storageConnectionTestError(value.Provider, "写入备份测试对象", err)
 	}
@@ -234,7 +234,7 @@ func (s *Service) databaseBackupStorageSnapshot(ctx context.Context, config Back
 var backupObjectName = regexp.MustCompile(`^[a-zA-Z0-9_-]{1,80}\.zip\.age$`)
 
 func validDatabaseBackupObject(value ossSettingValue, key string) bool {
-	return path.Dir(key) == path.Join(value.PathPrefix, ".yingce-database-backups") && backupObjectName.MatchString(path.Base(key)) && !strings.Contains(key, "\\")
+	return path.Dir(key) == path.Join(value.PathPrefix, ".ahab-studio-database-backups") && backupObjectName.MatchString(path.Base(key)) && !strings.Contains(key, "\\")
 }
 
 func backupTransferSettings(ctx context.Context, value ossSettingValue) ossSettingValue {

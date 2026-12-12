@@ -10,7 +10,7 @@ const packageName = "inspiration-content-v1.zip";
 const temporaryDirs: string[] = [];
 
 function workspace() {
-    const directory = mkdtempSync(join(tmpdir(), "yingce-content-test-"));
+    const directory = mkdtempSync(join(tmpdir(), "ahab-studio-content-test-"));
     temporaryDirs.push(directory);
     return directory;
 }

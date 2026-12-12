@@ -77,7 +77,9 @@ test("generated-image drag roundtrips a resource identity with a usable URL fall
     const drag = transfer();
     writeCommerceImageTransfer(drag, { resourceId: "generated-resource", name: "第 2 张生成结果", url: "https://cdn.example.com/temporary.png" });
     expect(drag.effectAllowed).toBe("copy");
-    expect(drag.getData("text/uri-list")).toBe("https://commerce.example.com/api/resources/generated-resource/file");
+    const apiRoot = (process.env.VITE_CANVAS_BACKEND_URL || "/api").replace(/\/+$/, "");
+    const expected = new URL(apiRoot + "/resources/generated-resource/file", "https://commerce.example.com/");
+    expect(drag.getData("text/uri-list")).toBe(expected.href);
     expect(readCommerceImageTransfer(drag)).toEqual({ files: [], resourceId: "generated-resource", name: "第 2 张生成结果" });
 });
 

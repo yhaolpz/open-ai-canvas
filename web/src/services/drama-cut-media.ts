@@ -6,8 +6,8 @@ import { captureVideoFrames } from "@/lib/canvas/canvas-video-frame";
 import { computeWaveformPeaks } from "@/lib/canvas/canvas-audio-waveform";
 import type { CutAsset, EpisodeCut } from "@/lib/drama/episode-cut";
 
-const drafts = localforage.createInstance({ name: "yingce", storeName: "episode_cuts" });
-const media = localforage.createInstance({ name: "yingce", storeName: "episode_cut_files" });
+const drafts = localforage.createInstance({ name: "ahab-studio", storeName: "episode_cuts" });
+const media = localforage.createInstance({ name: "ahab-studio", storeName: "episode_cut_files" });
 
 const pendingWrites = new Map<string, Promise<EpisodeCut>>();
 export async function readCutDraft(key: string) {

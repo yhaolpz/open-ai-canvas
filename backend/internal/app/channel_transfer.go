@@ -18,7 +18,7 @@ import (
 )
 
 const (
-	SystemChannelExportFormat  = "yingce.system-channels"
+	SystemChannelExportFormat  = "ahab-studio.system-channels"
 	SystemChannelExportVersion = 1
 	maxImportedSystemChannels  = 200
 	maxImportedChannelModels   = 500

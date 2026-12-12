@@ -5,7 +5,7 @@ import type { Asset } from "@/stores/use-asset-store";
 export type CanvasTransferMode = "internal" | "portable";
 export type TransferFile = { id: string; aliases?: string[]; path: string; kind: string; mimeType: string; bytes: number; sha256?: string; width?: number; height?: number; durationMs?: number };
 export type TransferSnapshot = { projects: CanvasProject[]; assets: Array<{ id: string; payload: Asset; versions?: unknown[] }>; files: TransferFile[] };
-export type TransferManifest = { format: "pixelshort.canvas-transfer"; schemaVersion: 1; mode: CanvasTransferMode; exportedAt: string; snapshot?: TransferSnapshot; ticket?: { instanceId: string; exportId: string; claim: string; expiresAt: string } };
+export type TransferManifest = { format: "ahab-studio.canvas-transfer"; schemaVersion: 1; mode: CanvasTransferMode; exportedAt: string; snapshot?: TransferSnapshot; ticket?: { instanceId: string; exportId: string; claim: string; expiresAt: string } };
 export type TransferTarget = { canvasId?: string; revision?: number; x?: number; y?: number };
 export type TransferResult = { projects: CanvasProject[]; assets: Asset[]; nodeIds: string[]; connectionIds: string[] };
 export type TransferImportStatus = {

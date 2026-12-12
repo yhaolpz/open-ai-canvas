@@ -1,6 +1,6 @@
 import { AUDIO_STEM_MODEL } from "@/lib/audio-stem/contracts";
 
-const CACHE_NAME = "pixelshort-audio-stem-v1";
+const CACHE_NAME = "ahab-studio-audio-stem-v1";
 const CACHE_KEY = `/__audio-stem-model__/${AUDIO_STEM_MODEL.sha256}`;
 
 async function validateModel(buffer: ArrayBuffer) {

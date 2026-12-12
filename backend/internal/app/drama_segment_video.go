@@ -952,7 +952,7 @@ func (s *Service) withDramaVideoFile(userID, resourceID string, fn func(resource
 	if !strings.HasPrefix(resource.MimeType, "video/") {
 		return errors.New("尾帧来源不是视频")
 	}
-	dir, err := os.MkdirTemp("", "yingce-drama-tail-")
+	dir, err := os.MkdirTemp("", "ahab-studio-drama-tail-")
 	if err != nil {
 		return err
 	}
@@ -982,7 +982,7 @@ func (s *Service) saveDramaTailFrame(userID string, resource *model.Resource, in
 	if err != nil {
 		return "", fmt.Errorf("抽取尾帧失败：%w", err)
 	}
-	dir, err := os.MkdirTemp("", "yingce-drama-tail-out-")
+	dir, err := os.MkdirTemp("", "ahab-studio-drama-tail-out-")
 	if err != nil {
 		return "", err
 	}

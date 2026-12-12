@@ -13,8 +13,8 @@ import (
 	"yingce/backend/internal/service"
 )
 
-const wechatStateCookie = "__Host-yingce-wechat-state"
-const wechatRegistrationCookie = "__Host-yingce-wechat-registration"
+const wechatStateCookie = "__Host-ahab-studio-wechat-state"
+const wechatRegistrationCookie = "__Host-ahab-studio-wechat-registration"
 
 func setWechatCookie(c *gin.Context, name, value string, maxAge int) {
 	http.SetCookie(c.Writer, &http.Cookie{Name: name, Value: value, Path: "/", MaxAge: maxAge, HttpOnly: true, Secure: true, SameSite: http.SameSiteLaxMode})

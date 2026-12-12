@@ -4,10 +4,10 @@
 
 ## 1. 包格式
 
-上传文件必须是 `.yingce-plugin` ZIP 包，大小不超过 48 MiB。包内必须有根目录 `manifest.json`；不能上传裸 JSON。清单和可选的 Web 运行时代码、静态资源属于同一个版本、权限和生命周期：
+请上传不超过 48 MiB 的 ZIP 包，根目录须包含 `manifest.json`。清单和可选的 Web 运行时代码、静态资源属于同一个版本、权限和生命周期：
 
 ```text
-my-plugin.yingce-plugin
+my-plugin.zip
 ├── manifest.json
 ├── web/entry.js       # 可选；必须配合 runtime.web=sandbox 或 worker
 ├── web/assets/...     # 可选静态资源

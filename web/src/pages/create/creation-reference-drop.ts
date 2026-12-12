@@ -4,7 +4,7 @@ import type { Asset } from "@/stores/use-asset-store";
 import { creationAttachmentFromAsset, type CreationAttachment } from "./creation-assets";
 import type { CreationMessage } from "./creation-types";
 
-export const CREATION_IMAGE_DRAG_TYPE = "application/x-yingce-creation-image";
+export const CREATION_IMAGE_DRAG_TYPE = "application/x-ahab-studio-creation-image";
 export type CreationImageDrag = { messageId: string; resultKey: string };
 export type CreationReferenceDrop = { kind: "files"; files: File[] } | { kind: "result"; image: CreationImageDrag };
 

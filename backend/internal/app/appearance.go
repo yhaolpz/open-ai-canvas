@@ -43,7 +43,7 @@ const (
 
 const (
 	defaultAppearanceBrandName = "Ahab 创作台"
-	defaultAppearanceBrandSlug = "open-ai-canvas"
+	defaultAppearanceBrandSlug = "ahab-studio"
 	defaultAppearanceSkinID    = "classic"
 	defaultAppearanceLogoURL   = "/ahab-mark.png"
 	defaultAppearanceVideoURL  = "https://boss-shjd.biliapi.net/updream/aniforge/video/video_bbcb00bd-650d-4249-9346-5cd21fd2484c_m1hc-u0-1pu13x-3v1s.mp4"

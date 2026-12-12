@@ -41,7 +41,7 @@ func TestDatabaseBackupStorageFreezesCredentialsAndRestrictsKeys(t *testing.T) {
 	if err != nil || old.Bucket != "original" || old.AccessKeySecret != "first-secret" || old.CDNBaseURL != "" {
 		t.Fatalf("snapshot lost: %v", err)
 	}
-	if validDatabaseBackupObject(old, "prefix/assets/user-image.png") || validDatabaseBackupObject(old, "prefix/.yingce-database-backups/../file.zip.age") || !validDatabaseBackupObject(old, "prefix/.yingce-database-backups/test-id.zip.age") {
+	if validDatabaseBackupObject(old, "prefix/assets/user-image.png") || validDatabaseBackupObject(old, "prefix/.ahab-studio-database-backups/../file.zip.age") || !validDatabaseBackupObject(old, "prefix/.ahab-studio-database-backups/test-id.zip.age") {
 		t.Fatal("backup namespace guard failed")
 	}
 	a.Scope = "platform"
@@ -59,7 +59,7 @@ func TestDatabaseBackupManualJobUsesPlatformDestinationAtQueueTime(t *testing.T)
 	initializeBackupTestKey(t, svc, admin)
 	var uploadedSize atomic.Int64
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if !strings.HasPrefix(r.URL.Path, "/original/prefix/.yingce-database-backups/") {
+		if !strings.HasPrefix(r.URL.Path, "/original/prefix/.ahab-studio-database-backups/") {
 			t.Errorf("unexpected destination: %s", r.URL.Path)
 			w.WriteHeader(http.StatusBadRequest)
 			return
@@ -118,7 +118,7 @@ func TestDatabaseBackupUploadAndDownloadUseFrozenOrigin(t *testing.T) {
 	wrongSize := false
 	deleted := false
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/bucket/prefix/.yingce-database-backups/test-id.zip.age" {
+		if r.URL.Path != "/bucket/prefix/.ahab-studio-database-backups/test-id.zip.age" {
 			t.Errorf("unexpected target %s", r.URL.Path)
 		}
 		switch r.Method {
@@ -154,7 +154,7 @@ func TestDatabaseBackupUploadAndDownloadUseFrozenOrigin(t *testing.T) {
 	if err := os.WriteFile(filename, payload, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	key := "prefix/.yingce-database-backups/test-id.zip.age"
+	key := "prefix/.ahab-studio-database-backups/test-id.zip.age"
 	if err := svc.uploadDatabaseBackup(context.Background(), location.ID, key, filename, 100); err != nil {
 		t.Fatal(err)
 	}

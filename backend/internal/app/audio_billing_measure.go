@@ -177,7 +177,7 @@ func decodedAudioDurationMs(report io.Reader) int64 {
 }
 
 func measureAudioReader(body io.Reader, size int64) (int64, error) {
-	f, err := os.CreateTemp("", "yingce-audio-*")
+	f, err := os.CreateTemp("", "ahab-studio-audio-*")
 	if err != nil {
 		return 0, err
 	}

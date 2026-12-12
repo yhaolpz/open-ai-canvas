@@ -690,6 +690,6 @@ func libTVOAuthHTML(ok bool, message string) string {
 		`<body style="font:16px/1.7 system-ui,sans-serif;padding:48px;color:#111;background:#fff">` +
 		`<h2 style="color:` + color + `">` + html.EscapeString(title) + `</h2>` +
 		`<p>` + html.EscapeString(message) + `</p>` +
-		`<script>try{if(window.opener){window.opener.postMessage({source:"yingce-libtv-oauth",status:` + fmt.Sprintf("%q", status) + `},window.location.origin);} }catch(e){} setTimeout(function(){window.close();},800);</script>` +
+		`<script>try{if(window.opener){window.opener.postMessage({source:"ahab-studio-libtv-oauth",status:` + fmt.Sprintf("%q", status) + `},window.location.origin);} }catch(e){} setTimeout(function(){window.close();},800);</script>` +
 		`</body></html>`
 }

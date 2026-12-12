@@ -167,7 +167,7 @@ func postgresEnvironment(dsn string) ([]string, error) {
 		}
 	}
 	environment = append(environment, "PGHOST="+config.Host, "PGPORT="+strconv.Itoa(int(config.Port)), "PGDATABASE="+config.Database,
-		"PGUSER="+config.User, "PGPASSWORD="+config.Password, "PGCONNECT_TIMEOUT=5", "PGAPPNAME=yingce-database-backup", "PGOPTIONS=-c default_transaction_read_only=on")
+		"PGUSER="+config.User, "PGPASSWORD="+config.Password, "PGCONNECT_TIMEOUT=5", "PGAPPNAME=ahab-studio-database-backup", "PGOPTIONS=-c default_transaction_read_only=on")
 	for parameter, variable := range mapping {
 		if value := values[parameter]; value != "" {
 			environment = append(environment, variable+"="+value)

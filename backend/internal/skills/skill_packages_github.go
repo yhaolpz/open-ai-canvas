@@ -258,7 +258,7 @@ func fetchGitHubSkillZip(ctx context.Context, client *http.Client, spec githubSk
 }
 
 func archiveFromLargeGitHubResponse(body io.Reader, prefix []byte) (skillPackageArchive, error) {
-	temporary, err := os.CreateTemp("", "yingce-github-skill-*.zip")
+	temporary, err := os.CreateTemp("", "ahab-studio-github-skill-*.zip")
 	if err != nil {
 		return skillPackageArchive{}, err
 	}

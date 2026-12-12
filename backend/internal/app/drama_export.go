@@ -27,7 +27,7 @@ import (
 
 const (
 	// DramaAssetPackageFormat 写在资产清单里，导入时据此识别资产包。
-	DramaAssetPackageFormat  = "yingce.drama-asset-package"
+	DramaAssetPackageFormat  = "ahab-studio.drama-asset-package"
 	dramaAssetPackageVersion = 1
 	dramaAssetManifestFile   = "资产清单.json"
 	dramaArchiveMaxBytes     = int64(8) << 30

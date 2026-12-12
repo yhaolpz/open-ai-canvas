@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-const Format = "pixelshort.canvas-transfer"
+const Format = "ahab-studio.canvas-transfer"
 const SchemaVersion = 1
 const ManifestPath = "transfer.json"
 

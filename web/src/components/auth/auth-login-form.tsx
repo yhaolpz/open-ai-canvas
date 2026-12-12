@@ -160,7 +160,7 @@ export function AuthLoginForm({ settings, settingsFailed, onReloadSettings, next
             throw error;
         }
         clearReferralCode();
-        if (!settings?.firstUser) window.sessionStorage.setItem("yingce:model-setup-guide", "1");
+        if (!settings?.firstUser) window.sessionStorage.setItem("ahab-studio:model-setup-guide", "1");
         await restoreCreatedAccount(created);
     };
 

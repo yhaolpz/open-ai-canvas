@@ -103,7 +103,7 @@ export default function LibTVSettingsPage() {
         const onMessage = (event: MessageEvent) => {
             if (event.origin !== window.location.origin) return;
             const data = event.data as { source?: string; status?: string } | null;
-            if (!data || data.source !== "yingce-libtv-oauth") return;
+            if (!data || data.source !== "ahab-studio-libtv-oauth") return;
             if (data.status === "success") {
                 void load(false);
                 message.success("已连接 LibTV 账号");
@@ -194,7 +194,7 @@ export default function LibTVSettingsPage() {
             const result = await startAdminLibTVOAuth(window.location.origin);
             if (!result?.authorizeUrl) throw new Error("未能创建 LibTV 授权请求");
             setConnectFlow(result);
-            window.open(result.authorizeUrl, "yingce-libtv-oauth", "popup=yes,width=480,height=720");
+            window.open(result.authorizeUrl, "ahab-studio-libtv-oauth", "popup=yes,width=480,height=720");
             if (result.callbackMode === "redirect") startPoll();
             message.info(result.hint || "请在打开的窗口中用微信扫码授权");
         } catch (error) {

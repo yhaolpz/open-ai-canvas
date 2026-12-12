@@ -55,10 +55,10 @@ describe("profile avatar deployment routing", () => {
         for (const [base, expected] of [
             ["/api", canonical],
             ["/api/", canonical],
-            ["/proxy/yingce/api", "/proxy/yingce/api/auth/profile/avatar/user-1?v=012abc"],
-            ["/proxy/yingce/api///", "/proxy/yingce/api/auth/profile/avatar/user-1?v=012abc"],
+            ["/proxy/ahab-studio/api", "/proxy/ahab-studio/api/auth/profile/avatar/user-1?v=012abc"],
+            ["/proxy/ahab-studio/api///", "/proxy/ahab-studio/api/auth/profile/avatar/user-1?v=012abc"],
             ["https://backend.example.com/api", "https://backend.example.com/api/auth/profile/avatar/user-1?v=012abc"],
-            ["https://backend.example.com/proxy/yingce/", "https://backend.example.com/proxy/yingce/auth/profile/avatar/user-1?v=012abc"],
+            ["https://backend.example.com/proxy/ahab-studio/", "https://backend.example.com/proxy/ahab-studio/auth/profile/avatar/user-1?v=012abc"],
             ["http://localhost:8080", "http://localhost:8080/auth/profile/avatar/user-1?v=012abc"],
             ["/", "/auth/profile/avatar/user-1?v=012abc"],
         ]) {

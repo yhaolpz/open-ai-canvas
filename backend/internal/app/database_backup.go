@@ -425,7 +425,7 @@ func (s *Service) executeDatabaseBackup(ctx context.Context, job *model.Database
 	if settings.Storage.Mode == "local" {
 		return nil
 	}
-	objectKey := path.Join(target.Prefix, ".yingce-database-backups", job.ID+".zip.age")
+	objectKey := path.Join(target.Prefix, ".ahab-studio-database-backups", job.ID+".zip.age")
 	if err := s.repo.UpdateOwnedDatabaseBackup(job.ID, s.workerID, map[string]any{"status": "uploading", "storage_location_id": target.LocationID, "object_key": objectKey, "storage_label": target.Label}); err != nil {
 		return err
 	}

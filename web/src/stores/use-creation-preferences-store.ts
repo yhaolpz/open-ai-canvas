@@ -34,7 +34,7 @@ type CreationPreferencesStore = {
     rememberVideoSettings: (settings: CreationVideoPreferences) => void;
 };
 
-export const CREATION_PREFERENCES_STORE_KEY = "open_ai_canvas:creation_preferences";
+export const CREATION_PREFERENCES_STORE_KEY = "ahab-studio:creation_preferences";
 
 function nonEmptyString(value: unknown): value is string {
     return typeof value === "string" && Boolean(value.trim());

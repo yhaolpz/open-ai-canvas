@@ -27,9 +27,9 @@ type CanvasClipboard = {
     connections: CanvasConnection[];
 };
 
-const CANVAS_NODES_CLIPBOARD_PREFIX = "open-ai-canvas-nodes:";
-const CANVAS_NODES_JSON_CLIPBOARD_PREFIX = "open-ai-canvas-nodes-json:";
-const CANVAS_NODES_CLIPBOARD_STORAGE_KEY = "open-ai-canvas:nodes-clipboard";
+const CANVAS_NODES_CLIPBOARD_PREFIX = "ahab-studio-nodes:";
+const CANVAS_NODES_JSON_CLIPBOARD_PREFIX = "ahab-studio-nodes-json:";
+const CANVAS_NODES_CLIPBOARD_STORAGE_KEY = "ahab-studio:nodes-clipboard";
 
 type UseCanvasNodeOperationsOptions = {
     projectId: string;

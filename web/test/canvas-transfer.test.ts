@@ -6,7 +6,7 @@ import { createCanvasTransferHistory } from "../src/lib/canvas/canvas-transfer-h
 import type { CanvasNodeData } from "../src/types/canvas";
 import type { CanvasProject } from "../src/stores/canvas/use-canvas-store";
 
-const internal = { format: "pixelshort.canvas-transfer", schemaVersion: 1, mode: "internal", exportedAt: "", ticket: { instanceId: "site", exportId: "export", claim: "one-package-only", expiresAt: "2099-01-01" } };
+const internal = { format: "ahab-studio.canvas-transfer", schemaVersion: 1, mode: "internal", exportedAt: "", ticket: { instanceId: "site", exportId: "export", claim: "one-package-only", expiresAt: "2099-01-01" } };
 
 test("实际导出入口在模式选择期间取消立即结束且不进入保存", async () => {
     const controller = new AbortController();
@@ -33,32 +33,22 @@ test("拒绝路径穿越、重复路径和缺少媒体的完整包", async () =>
     await expect(readCanvasTransferArchive(await createZip([{ name: "transfer.json", data: JSON.stringify(portable) }]))).rejects.toThrow("媒体文件缺失");
 });
 
-test("旧版 ZIP 转入统一清单，清除源素材和任务绑定", async () => {
-    const project = { id: "old", nodes: [{ id: "image", type: "image", metadata: { storageKey: "resource:alice-image", content: "/api/resources/alice-image/file", assetId: "alice-asset", taskId: "alice-task" } }], connections: [] };
-    const data = { app: "yingce", version: 4, exportedAt: "", projects: [{ project, files: [{ storageKey: "resource:alice-image", path: "files/image", bytes: 3, mimeType: "image/png" }] }] };
-    const archive = await readCanvasTransferArchive(
-        await createZip([
-            { name: "projects.json", data: JSON.stringify(data) },
-            { name: "files/image", data: "png" },
-        ]),
-    );
-    const snapshot = archive.manifest.snapshot!;
-    expect(snapshot.files[0].sha256).toHaveLength(64);
-    expect(snapshot.projects[0].nodes[0].metadata).toEqual({ storageKey: "resource:legacy-1", content: "/api/resources/legacy-1/file" });
-    expect(snapshot.assets).toEqual([]);
+test("仅接受当前创作台的画布清单", async () => {
+    const other = JSON.stringify({ ...internal, format: "other.canvas-transfer" });
+    await expect(readCanvasTransferArchive(await createZip([{ name: "transfer.json", data: other }]))).rejects.toThrow("不支持");
+    await expect(readCanvasTransferArchive(await createZip([{ name: "projects.json", data: "{}" }]))).rejects.toThrow("缺少有效画布清单");
 });
 
-test("旧版绘图文档和预览进入同一导入流程", async () => {
-    const document = { version: 2, engine: "tldraw", drawingId: "drawing", snapshot: { document: { store: {} } }, previewPath: "drawings/preview.png", revision: 1, updatedAt: "", shapeCount: 0, pageCount: 1 };
-    const data = { app: "yingce", version: 4, exportedAt: "", projects: [{ project: { id: "old", nodes: [{ id: "drawing-node", type: "drawing", metadata: { drawingId: "drawing" } }], connections: [] }, files: [], drawingDocuments: [document] }] };
-    const archive = await readCanvasTransferArchive(
-        await createZip([
-            { name: "projects.json", data: JSON.stringify(data) },
-            { name: "drawings/preview.png", data: "png" },
-        ]),
-    );
-    expect(archive.manifest.snapshot!.files).toHaveLength(1);
-    expect(archive.manifest.snapshot!.projects[0].nodes[0].metadata?.drawingDocument?.previewStorageKey).toBe("resource:legacy-1");
+test("完整包保留绘图文档、对应预览和素材清单", async () => {
+    const drawingDocument = { version: 2, engine: "tldraw", drawingId: "drawing", previewStorageKey: "resource:preview" };
+    const project = { id: "sample", nodes: [{ id: "drawing-node", type: "drawing", metadata: { drawingDocument } }] };
+    const path = "files/preview.png";
+    const sha256 = "8f8cbb7dcf46e0bc7d53265749a6c17d116093a6ba95e442764060c76fd4a86c";
+    const files = [{ id: "preview", path, bytes: 3, kind: "image", mimeType: "image/png", sha256 }];
+    const manifest = { ...internal, mode: "portable", ticket: undefined, snapshot: { projects: [project], assets: [], files } };
+    const archive = await readCanvasTransferArchive(await createZip([{ name: "transfer.json", data: JSON.stringify(manifest) }, { name: path, data: "png" }]));
+    expect(archive.manifest.snapshot).toEqual(manifest.snapshot);
+    expect(archive.entries.get(path)?.size).toBe(3);
 });
 
 test("撤销导入组只移除本次戏段和片段，重做恢复且保留后续独立内容", () => {

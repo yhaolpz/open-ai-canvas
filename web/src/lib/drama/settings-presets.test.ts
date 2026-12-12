@@ -35,7 +35,7 @@ const portable: Omit<DramaSettingsPreset, "id"> = {
 test("shareable JSON round-trips a typed snapshot without account, work or database fields", () => {
     const privateRow = { ...portable, id: "storage-id", userId: "private-account", projectId: "private-project", spentMicrocredits: 100 };
     const raw = serializeDramaSettingsPresetFile(privateRow);
-    assert.deepEqual(JSON.parse(raw), { format: "yingce.drama-settings-preset", version: 1, ...portable });
+    assert.deepEqual(JSON.parse(raw), { format: "ahab-studio.drama-settings-preset", version: 1, ...portable });
     assert.deepEqual(parseDramaSettingsPresetFile(`\uFEFF${raw}`), portable);
 });
 

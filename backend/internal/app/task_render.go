@@ -224,7 +224,7 @@ type renderSourceFile struct {
 // 同资源复用同一份本地文件；返回工作目录与清理函数。
 // 每份文件探测一次显示尺寸（决定裁切还是留边）与容器 AIGC 标签；探测不可用时沿用资源记录的尺寸。
 func materializeRenderSources(ctx context.Context, s *Service, userID string, plan *renderPlan) (string, func(), error) {
-	tmpDir, err := os.MkdirTemp("", "yingce-render-*")
+	tmpDir, err := os.MkdirTemp("", "ahab-studio-render-*")
 	if err != nil {
 		return "", nil, fmt.Errorf("创建临时目录失败: %w", err)
 	}

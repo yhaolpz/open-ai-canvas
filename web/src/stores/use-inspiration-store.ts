@@ -13,7 +13,7 @@ import { catalogIdOf, type CreationInspiration, type InspirationSourceId } from 
 import { CUSTOM_ID_PREFIX, isCustomInspiration, type InspirationOverride } from "@/lib/inspirations/resolve";
 import { localForageStorageForScope } from "@/lib/localforage-storage";
 
-export const INSPIRATION_STORE_KEY = "open_ai_canvas:inspirations";
+export const INSPIRATION_STORE_KEY = "ahab-studio:inspirations";
 /** 导入导出文件的格式版本，字段变化时递增并在这里做迁移。 */
 export const INSPIRATION_PAYLOAD_VERSION = 1;
 

@@ -23,7 +23,7 @@ const (
 	// SourceCustom 是管理员在后台逐张上传的自建姿势。
 	SourceCustom = "custom"
 	// PackFormat 是Ahab 创作台通用姿势包格式标识，供以后接入其他姿势来源。
-	PackFormat = "yingce-pose-library"
+	PackFormat = "ahab-studio-pose-library"
 
 	// MaxImportBytes 是导入 JSON 的大小上限；ai-pose-gallery-zh 的 pose-zh.json 约 0.6 MB。
 	MaxImportBytes int64 = 16 << 20

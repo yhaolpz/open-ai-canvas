@@ -5,7 +5,7 @@ import { uploadResourceFile } from "@/services/api/resources";
 // 资产包导入：浏览器按 ZIP 中央目录只读取清单与要用的图片，按设定类型与名称、集号与段号
 // 套用到当前作品。全部写入都走现有的短剧接口，归属与校验由后端负责；视频与声音样本不导入。
 
-export const DRAMA_ASSET_PACKAGE_FORMAT = "yingce.drama-asset-package";
+export const DRAMA_ASSET_PACKAGE_FORMAT = "ahab-studio.drama-asset-package";
 const MANIFEST_FILE = "资产清单.json";
 const MAX_MANIFEST_BYTES = 20 << 20;
 

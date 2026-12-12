@@ -186,7 +186,7 @@ export type AiConfig = {
     canvasImageCount: string;
 };
 
-export const CONFIG_STORE_KEY = "open_ai_canvas:ai_config_store";
+export const CONFIG_STORE_KEY = "ahab-studio:ai_config_store";
 export type ModelCapability = "image" | "video" | "text" | "audio";
 const OPENAI_BASE_URL = "https://api.openai.com";
 const GEMINI_BASE_URL = "https://generativelanguage.googleapis.com";

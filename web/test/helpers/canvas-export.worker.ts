@@ -26,7 +26,7 @@ const read = async (key: string) => {
 mock.module("../../src/services/image-storage", () => ({ getImageBlob: read }));
 mock.module("../../src/services/file-storage", () => ({ getMediaBlob: read }));
 const { MediaPackage } = await import("../../src/lib/media-package");
-const { readZip } = await import("../../src/lib/zip");
+const { readZip, createZip } = await import("../../src/lib/zip");
 
 test("慢素材期间继续有界读取，完成后 ZIP 保留全部素材", async () => {
     const archive = new MediaPackage();
@@ -41,7 +41,7 @@ test("慢素材期间继续有界读取，完成后 ZIP 保留全部素材", asy
     }
     const assets = await pending;
     expect(assets.map((asset) => asset.storageKey)).toEqual(keys);
-    const zip = await readZip(await archive.finish("projects.json", { files: assets }));
+    const zip = await readZip(await archive.finish("assets.json", { files: assets }));
     for (const asset of assets) expect(await zip.get(asset.path)!.text()).toBe(asset.storageKey);
 });
 
@@ -55,12 +55,30 @@ mock.module("file-saver", () => ({
         downloads.push(blob);
     },
 }));
-mock.module("../../src/lib/canvas/canvas-drawing-storage", () => ({
-    loadCanvasDrawing: async () => null,
-    loadCanvasDrawingPreview: async () => null,
-    loadCanvasDrawingRender: async () => null,
+mock.module("../../src/stores/canvas/use-canvas-store", () => ({ useCanvasStore: {} }));
+mock.module("../../src/stores/use-asset-store", () => ({ useAssetStore: {} }));
+mock.module("../../src/services/user-data-sync", () => ({ saveRemoteUserDataNow: async () => {}, refreshCanvasAfterAgent: async () => {} }));
+mock.module("../../src/services/canvas-transfer-drawings", () => ({ prepareCanvasTransferDrawings: async () => [] }));
+mock.module("../../src/stores/canvas/use-canvas-transfer-store", () => ({ useCanvasTransferStore: { getState: () => ({ chooseExport: async () => "portable" }) } }));
+mock.module("../../src/hooks/use-canvas-transfer-access", () => ({ useCanvasTransferAccess: () => ({ allowed: true }) }));
+let failExport = false;
+const transferApi = await import("../../src/services/api/canvas-transfer");
+mock.module("../../src/services/api/canvas-transfer", () => ({
+    ...transferApi,
+    createCanvasTransferExport: async (ids: string[], mode: string) => {
+        expect(ids).toEqual(["canvas-export"]);
+        expect(mode).toBe("portable");
+        return { id: "sample" };
+    },
+    downloadCanvasTransferExport: async () => {
+        if (failExport) throw new Error("资源读取失败（403）");
+        const path = "files/image.png";
+        const files = [{ id: "img", path, bytes: 3, mimeType: "image/png", kind: "image", sha256: "8f8cbb7dcf46e0bc7d53265749a6c17d116093a6ba95e442764060c76fd4a86c" }];
+        const manifest = { format: "ahab-studio.canvas-transfer", schemaVersion: 1, mode: "portable", snapshot: { projects: [project("resource:img")], assets: [], files } };
+        return createZip([{ name: "transfer.json", data: JSON.stringify(manifest) }, { name: path, data: "png" }]);
+    },
 }));
-const { exportCanvasProjects } = await import("../../src/lib/canvas/canvas-export");
+const { exportCanvasTransfer } = await import("../../src/services/canvas-transfer");
 
 function project(storageKey: string): import("../../src/stores/canvas/use-canvas-store").CanvasProject {
     return {
@@ -74,19 +92,24 @@ function project(storageKey: string): import("../../src/stores/canvas/use-canvas
     } as import("../../src/stores/canvas/use-canvas-store").CanvasProject;
 }
 
-test("真实画布导出报告素材和打包阶段，下载包含原文件", async () => {
+test("完整包交付前校验现用清单，并报告导出进度", async () => {
     const progress: string[] = [];
-    await exportCanvasProjects([project("image:user:export")], "测试", { onProgress: (label) => progress.push(label) });
-    expect(progress).toEqual(["画布 1/1：正在读取素材 0/1…", "画布 1/1：正在读取素材 1/1…", "正在打包 ZIP，完成后将开始下载…"]);
+    await exportCanvasTransfer([project("resource:img")], "测试", (label) => progress.push(label));
+    expect(progress).toEqual(["正在保存画布并检查导出依赖…", "正在打包完整资源，完成后下载…"]);
     const zip = await readZip(downloads.at(-1)!);
-    const manifest = JSON.parse(await zip.get("projects.json")!.text());
-    expect(await zip.get(manifest.projects[0].files[0].path)!.text()).toBe("image:user:export");
+    const manifest = JSON.parse(await zip.get("transfer.json")!.text());
+    expect(await zip.get(manifest.snapshot.files[0].path)!.text()).toBe("png");
 });
 
-test("真实导出读取失败不触发下载", async () => {
+test("导出读取失败不触发下载", async () => {
     const before = downloads.length;
-    await expect(exportCanvasProjects([project("resource:failed")])).rejects.toThrow("403");
-    expect(downloads.length).toBe(before);
+    failExport = true;
+    try {
+        await expect(exportCanvasTransfer([project("resource:img")], "测试", () => {})).rejects.toThrow("403");
+        expect(downloads.length).toBe(before);
+    } finally {
+        failExport = false;
+    }
 });
 
 const messages: Array<{ type: string; content: string }> = [];
@@ -99,12 +122,6 @@ const message = Object.fromEntries(
     ]),
 );
 mock.module("antd", () => ({ App: { useApp: () => ({ message }) } }));
-mock.module("../../src/services/canvas-transfer", () => ({
-    exportCanvasTransfer: async (projects: import("../../src/stores/canvas/use-canvas-store").CanvasProject[], name: string, onProgress: (label: string) => void) => {
-        await exportCanvasProjects(projects, name, { onProgress });
-        return true;
-    },
-}));
 const { useCanvasExport } = await import("../../src/components/canvas/use-canvas-export");
 
 test("导出入口立即提示、拒绝重复点击，失败后恢复并可重试", async () => {

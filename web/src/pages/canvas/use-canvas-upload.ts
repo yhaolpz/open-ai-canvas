@@ -527,7 +527,7 @@ export function useCanvasUpload({ canvasId, domainProjectId, nodesRef, selectedN
         async (position?: Position, clipboardEvent?: ClipboardEvent | null) => {
             const isNodeMarker = (value: string) => {
                 const trimmed = value.trim();
-                return trimmed.startsWith("open-ai-canvas-nodes:") || trimmed.startsWith("open-ai-canvas-nodes-json:");
+                return trimmed.startsWith("ahab-studio-nodes:") || trimmed.startsWith("ahab-studio-nodes-json:");
             };
             const pasteImageFile = async (file: File) => {
                 const selected = nodesRef.current.filter((node) => selectedNodeIdsRef.current.has(node.id));

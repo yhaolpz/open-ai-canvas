@@ -124,7 +124,7 @@ describe("用户隔离", () => {
             await savePrevisOnboardingProgress("user-a", progress);
             expect(await loadPrevisOnboardingProgress("user-a")).toEqual(progress);
             expect([...harness.durable.keys()]).toEqual([`${PREVIS_ONBOARDING_KEY}:user:user-a`]);
-            expect(harness.localStorageCalls.filter((call) => call !== "get:yingce:active-user-scope")).toEqual([]);
+            expect(harness.localStorageCalls.filter((call) => call !== "get:ahab-studio:active-user-scope")).toEqual([]);
         } finally {
             harness.restore();
         }

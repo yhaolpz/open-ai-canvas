@@ -1,4 +1,4 @@
-const ANNOUNCEMENT_REVIEW_STORAGE_KEY = "yingce.admin.announcements.pending-review";
+const ANNOUNCEMENT_REVIEW_STORAGE_KEY = "ahab-studio.admin.announcements.pending-review";
 
 export type AnnouncementPendingReview = {
     operation: "create" | "update" | "close";

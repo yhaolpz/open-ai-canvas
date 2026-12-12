@@ -510,7 +510,7 @@ func TestDatabaseBackupRetentionUsesSnapshotAndKeepsFailedCopies(t *testing.T) {
 	svc, db, _ := newDatabaseBackupTestService(t)
 	deleted := map[string]bool{}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodDelete || !strings.HasPrefix(r.URL.Path, "/original/prefix/.yingce-database-backups/") {
+		if r.Method != http.MethodDelete || !strings.HasPrefix(r.URL.Path, "/original/prefix/.ahab-studio-database-backups/") {
 			t.Errorf("unexpected retention request %s %s", r.Method, r.URL.Path)
 			w.WriteHeader(400)
 			return
@@ -533,9 +533,9 @@ func TestDatabaseBackupRetentionUsesSnapshotAndKeepsFailedCopies(t *testing.T) {
 	}
 	now := time.Now().UTC()
 	jobs := []model.DatabaseBackup{
-		{ID: "latest", Status: "succeeded", LocalAvailable: true, RemoteAvailable: true, ObjectKey: "prefix/.yingce-database-backups/latest.zip.age", CreatedAt: now},
-		{ID: "old", Status: "succeeded", LocalAvailable: true, RemoteAvailable: true, ObjectKey: "prefix/.yingce-database-backups/old.zip.age", CreatedAt: now.Add(-time.Minute)},
-		{ID: "refused", Status: "succeeded", RemoteAvailable: true, ObjectKey: "prefix/.yingce-database-backups/refused.zip.age", CreatedAt: now.Add(-2 * time.Minute)},
+		{ID: "latest", Status: "succeeded", LocalAvailable: true, RemoteAvailable: true, ObjectKey: "prefix/.ahab-studio-database-backups/latest.zip.age", CreatedAt: now},
+		{ID: "old", Status: "succeeded", LocalAvailable: true, RemoteAvailable: true, ObjectKey: "prefix/.ahab-studio-database-backups/old.zip.age", CreatedAt: now.Add(-time.Minute)},
+		{ID: "refused", Status: "succeeded", RemoteAvailable: true, ObjectKey: "prefix/.ahab-studio-database-backups/refused.zip.age", CreatedAt: now.Add(-2 * time.Minute)},
 		{ID: "upload-failed", Status: "failed", LocalAvailable: true, CreatedAt: now.Add(time.Minute)},
 		{ID: "other-instance", Status: "succeeded", LocalAvailable: true, LocalOwner: "another-owner", CreatedAt: now.Add(-3 * time.Minute)},
 	}
@@ -574,7 +574,7 @@ func TestDatabaseBackupRetentionUsesSnapshotAndKeepsFailedCopies(t *testing.T) {
 	refused, _ := svc.repo.DatabaseBackup("refused")
 	failed, _ := svc.repo.DatabaseBackup("upload-failed")
 	other, _ := svc.repo.DatabaseBackup("other-instance")
-	if latest.LocalAvailable || !latest.RemoteAvailable || old.LocalAvailable || old.RemoteAvailable || !deleted["/original/prefix/.yingce-database-backups/old.zip.age"] {
+	if latest.LocalAvailable || !latest.RemoteAvailable || old.LocalAvailable || old.RemoteAvailable || !deleted["/original/prefix/.ahab-studio-database-backups/old.zip.age"] {
 		t.Fatal("successful remote backup retention incorrect")
 	}
 	if !refused.RemoteAvailable || refused.CleanupError == "" {
@@ -585,7 +585,7 @@ func TestDatabaseBackupRetentionUsesSnapshotAndKeepsFailedCopies(t *testing.T) {
 	}
 	for i := 0; i < 4; i++ {
 		id := "cancelled-" + string(rune('a'+i))
-		job := model.DatabaseBackup{ID: id, Status: "cancelled", ScheduleSlot: id, RemoteAvailable: true, StorageLocationID: location.ID, ObjectKey: "prefix/.yingce-database-backups/" + id + ".zip.age", CreatedAt: now.Add(time.Duration(i) * time.Second)}
+		job := model.DatabaseBackup{ID: id, Status: "cancelled", ScheduleSlot: id, RemoteAvailable: true, StorageLocationID: location.ID, ObjectKey: "prefix/.ahab-studio-database-backups/" + id + ".zip.age", CreatedAt: now.Add(time.Duration(i) * time.Second)}
 		if err := db.Create(&job).Error; err != nil {
 			t.Fatal(err)
 		}

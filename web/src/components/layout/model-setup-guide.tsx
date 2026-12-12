@@ -12,14 +12,14 @@ export function ModelSetupGuide({ hidden = false }: { hidden?: boolean }) {
     const { t } = useTranslation();
     const reducedMotion = useReducedMotion();
     const [dismissed, setDismissed] = useState(false);
-    const registrationGuide = typeof window !== "undefined" && window.sessionStorage.getItem("yingce:model-setup-guide") === "1";
+    const registrationGuide = typeof window !== "undefined" && window.sessionStorage.getItem("ahab-studio:model-setup-guide") === "1";
     const hydrated = useUserStore((state) => state.hydrated);
     const user = useUserStore((state) => state.user);
     const models = useConfigStore((state) => state.config.models);
     if (hidden || dismissed || !hydrated || !user || user.role === "admin" || (!registrationGuide && models.length > 0)) return null;
 
     const close = () => {
-        window.sessionStorage.removeItem("yingce:model-setup-guide");
+        window.sessionStorage.removeItem("ahab-studio:model-setup-guide");
         setDismissed(true);
     };
 

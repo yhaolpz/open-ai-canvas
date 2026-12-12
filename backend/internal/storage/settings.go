@@ -11,7 +11,7 @@ const (
 	qiniuKodoProvider     = "qiniu"
 	volcengineTOSProvider = "volcengine"
 	s3Provider            = "s3"
-	defaultOSSPathPrefix  = "open-ai-canvas"
+	defaultOSSPathPrefix  = "ahab-studio"
 	resourceAccessURLTTL  = 4 * time.Hour
 )
 
