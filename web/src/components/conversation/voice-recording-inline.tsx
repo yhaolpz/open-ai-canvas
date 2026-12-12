@@ -6,12 +6,12 @@ import { useSpeechRecognition } from "@/hooks/use-speech-recognition";
 import { canvasThemes } from "@/lib/canvas-theme";
 import { useActiveTheme } from "@/stores/canvas/use-canvas-theme-store";
 
-type VoiceRecordingInlineProps = { onTranscribed: (text: string) => void; onCancel: () => void };
+type VoiceRecordingInlineProps = { onPreview?: (text: string) => void; onTranscribed: (text: string) => void; onCancel: () => void };
 
 /** 语音文字输入只启用 Web Speech；角色样本录制独立使用 MediaRecorder。 */
-export function VoiceRecordingInline({ onTranscribed, onCancel }: VoiceRecordingInlineProps) {
+export function VoiceRecordingInline({ onTranscribed, onCancel, onPreview }: VoiceRecordingInlineProps) {
     const theme = canvasThemes[useActiveTheme()];
-    const { supported, listening, error, start, stop, cancel } = useSpeechRecognition();
+    const { supported, listening, error, start, stop, cancel } = useSpeechRecognition({ onPreview });
     const [duration, setDuration] = useState(0);
     const [transcribing, setTranscribing] = useState(false);
     const [emptyError, setEmptyError] = useState("");

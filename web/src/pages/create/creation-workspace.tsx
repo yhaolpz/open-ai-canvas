@@ -223,6 +223,8 @@ export function CreationComposer(props: ComposerProps) {
     const [previewUrl, setPreviewUrl] = useState("");
     const [previewStorageKey, setPreviewStorageKey] = useState<string | undefined>(undefined);
     const [previewType, setPreviewType] = useState<"image" | "video">("image");
+    const [voicePreview, setVoicePreview] = useState("");
+    const withVoice = (text: string) => props.prompt.trim() ? props.prompt + " " + text : text;
     const [promptOptimizerOpen, setPromptOptimizerOpen] = useState(false);
     const [promptHeight, setPromptHeight] = useState(CREATION_PROMPT_MIN_HEIGHT);
     const [referenceFilter, setReferenceFilter] = useState<CreationReferenceFilter>("all");
@@ -239,7 +241,7 @@ export function CreationComposer(props: ComposerProps) {
     const settingsError = mediaSettingIssues(props.config, props.mode, props.model)
         .map((item) => item.message)
         .join("；");
-    const canSubmit = Boolean(props.prompt.trim()) && !interactionBusy && !settingsError;
+    const canSubmit = !voicePreview && Boolean(props.prompt.trim()) && !interactionBusy && !settingsError;
     const creditsEnabled = useUserStore((state) => state.features.creditsEnabled);
     const userId = useUserStore((state) => state.user?.id);
     const priceChannel = resolveModelChannel(props.config, props.model);
@@ -454,7 +456,7 @@ export function CreationComposer(props: ComposerProps) {
                     <div className="creation-chat-editor-input" style={props.variant === "empty" ? { height: promptHeight } : undefined}>
                         <CanvasResourceMentionTextarea
                             ref={props.composerFocusRef}
-                            value={props.prompt}
+                            value={voicePreview ? withVoice(voicePreview) : props.prompt}
                             references={props.references}
                             mentionMenuWidth={400}
                             mentionMenuLabels={{ connected: t("create.references.currentTitle") }}
@@ -469,7 +471,7 @@ export function CreationComposer(props: ComposerProps) {
                             placeholder={props.placeholderOverride || (props.variant === "empty" ? emptyPlaceholder : placeholder)}
                             aria-label="创作提示词，可使用 @ 引用当前参考内容或技能；回车发送，Shift+回车换行"
                             spellCheck
-                            disabled={interactionBusy}
+                            disabled={interactionBusy || Boolean(voicePreview)}
                             activeDropReferenceId={dropTargetReferenceId}
                             onReferenceFilesDrop={(reference, files) => {
                                 const target = props.references.find((item) => item.id === reference.id);
@@ -601,7 +603,15 @@ export function CreationComposer(props: ComposerProps) {
                             </button>
                         </Tooltip>
                     ) : null}
-                    <VoiceRecordingButton className="creation-voice-trigger" disabled={interactionBusy} onTranscribed={(text) => props.setPrompt(props.prompt.trim() ? `${props.prompt} ${text}` : text)} />
+                    <VoiceRecordingButton
+                        className="creation-voice-trigger"
+                        disabled={interactionBusy}
+                        onPreview={setVoicePreview}
+                        onTranscribed={(text) => {
+                            setVoicePreview("");
+                            props.setPrompt(withVoice(text));
+                        }}
+                    />
                     {canOptimizePrompt ? (
                         <Tooltip title="用 AI 优化提示词">
                             <button type="button" className="creation-chat-control" onClick={() => setPromptOptimizerOpen(true)} aria-label="优化提示词" aria-expanded={promptOptimizerOpen} aria-haspopup="dialog">

@@ -22,9 +22,11 @@ function getRecognition(): RecognitionConstructor | undefined {
 export type SpeechRecognitionError = { code: string; message: string };
 
 /** 文字输入直接使用浏览器识别，不额外录制一份不会使用的音频。 */
-export function useSpeechRecognition({ lang = "zh-CN" }: { lang?: string } = {}) {
+export function useSpeechRecognition({ lang = "zh-CN", onPreview }: { lang?: string; onPreview?: (text: string) => void } = {}) {
+    const preview = useRef(onPreview);
+    preview.current = onPreview;
     const active = useRef<Recognition | null>(null);
-    const finalText = useRef("");
+    const transcript = useRef("");
     const pendingStop = useRef<{ promise: Promise<string>; resolve: (text: string) => void } | null>(null);
     const deadline = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
     const mounted = useRef(true);
@@ -50,11 +52,12 @@ export function useSpeechRecognition({ lang = "zh-CN" }: { lang?: string } = {})
         }
         const pending = pendingStop.current;
         pendingStop.current = null;
-        pending?.resolve(finalText.current);
+        pending?.resolve(transcript.current);
         if (mounted.current) setListening(false);
     }, []);
     const cancel = useCallback(() => {
-        finalText.current = "";
+        transcript.current = "";
+        preview.current?.("");
         if (active.current) finish(active.current, true);
         else {
             clearTimeout(deadline.current);
@@ -73,7 +76,7 @@ export function useSpeechRecognition({ lang = "zh-CN" }: { lang?: string } = {})
         active.current = recognition;
         recognition.lang = lang;
         recognition.continuous = true;
-        recognition.interimResults = false;
+        recognition.interimResults = true;
         recognition.maxAlternatives = 1;
         setError(null);
         setListening(true);
@@ -83,11 +86,11 @@ export function useSpeechRecognition({ lang = "zh-CN" }: { lang?: string } = {})
         recognition.onresult = ({ results }) => {
             if (active.current !== recognition) return;
             // Web Speech 每次返回累计结果，直接重建，避免每个事件重复追加旧句子。
-            finalText.current = Array.from(results)
-                .filter((result) => result.isFinal)
+            transcript.current = Array.from(results)
                 .map((result) => result[0]?.transcript.trim() || "")
                 .filter(Boolean)
                 .join(" ");
+            preview.current?.(transcript.current);
         };
         recognition.onerror = ({ error: code }) => {
             if (active.current !== recognition) return;
@@ -99,6 +102,8 @@ export function useSpeechRecognition({ lang = "zh-CN" }: { lang?: string } = {})
                       : code === "network"
                         ? "语音识别服务不可用，请检查网络后重试"
                         : `语音识别失败（${code}）`;
+            transcript.current = "";
+            preview.current?.("");
             setError({ code, message });
             finish(recognition, true);
         };
@@ -113,7 +118,7 @@ export function useSpeechRecognition({ lang = "zh-CN" }: { lang?: string } = {})
     const stop = useCallback((): Promise<string> => {
         if (pendingStop.current) return pendingStop.current.promise;
         const recognition = active.current;
-        if (!recognition) return Promise.resolve(finalText.current);
+        if (!recognition) return Promise.resolve(transcript.current);
         let resolve!: (text: string) => void;
         const promise = new Promise<string>((done) => {
             resolve = done;
