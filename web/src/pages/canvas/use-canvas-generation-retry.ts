@@ -558,6 +558,7 @@ export function useCanvasGenerationRetry({
                                           size: generationConfig.size,
                                           seconds: generationConfig.videoSeconds,
                                           vquality: generationConfig.vquality,
+                                          studioVideo: generationConfig.studioVideo,
                                           generateAudio: generationConfig.videoGenerateAudio,
                                           watermark: generationConfig.videoWatermark,
                                           ...videoGenerationMetadata,

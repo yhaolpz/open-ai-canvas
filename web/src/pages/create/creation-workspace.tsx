@@ -1,3 +1,4 @@
+import { StudioVideoSettings } from "@/components/studio-video-settings";
 import { ImageSizePicker } from "@/components/image-size-picker";
 import { workspaceTeamId } from "@/lib/workspace-routes";
 import { ImageParameterFields } from "@/components/image-parameter-fields";
@@ -191,6 +192,7 @@ type ComposerProps = {
     setTransparentBackground: (value: string) => void;
     videoQuality: string;
     setVideoQuality: (value: string) => void;
+    setStudioVideo: (value: string) => void;
     count: string;
     setCount: (value: string) => void;
     textStreaming: boolean;
@@ -634,6 +636,7 @@ export function CreationComposer(props: ComposerProps) {
                     />
                     {props.mode === "video" || (props.mode === "image" && imageSettingsSupported) ? <GenerationSettingsMenu {...props} /> : null}
                     {props.mode === "video" ? <DurationMenu profile={props.videoProfile} seconds={props.seconds} onChange={props.setSeconds} /> : null}
+                    {props.mode === "video" ? <StudioVideoSettings model={props.model} value={props.config.studioVideo} onChange={props.setStudioVideo} /> : null}
                     {props.mode === "text" ? (
                         <>
                             <Tooltip title={interactionBusy ? "生成中，此开关将在下次发送时生效" : props.textStreaming ? "流式输出已开启" : "流式输出已关闭"}>
@@ -970,7 +973,7 @@ function GenerationSettingsMenu(props: ComposerProps) {
             classNames={{ root: "creation-control-popover", container: "creation-control-popover-surface", content: "creation-control-popover-content" }}
             content={panel}
         >
-            <button type="button" className="creation-chat-control" aria-label={`生成设置：${summary}`}>
+            <button type="button" className="creation-chat-control" aria-label={`${props.mode === "video" ? "画幅与清晰度" : "生成设置"}：${summary}`}>
                 <SlidersHorizontal />
                 <span>{summary}</span>
                 <ChevronDown className={open ? "is-open" : ""} />

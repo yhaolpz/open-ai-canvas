@@ -94,7 +94,7 @@ func studioRequest(key string, f studioFlow) ChannelModelRequest {
 		v.References.MaxImages = 7
 		v.References.MaxVideos = 0
 		v.References.MaxAudios = 0
-		if key == "ahab-video-1" || key == "ahab-video-2" {
+		if strings.HasPrefix(key, "ahab-video-") {
 			v.References.MaxAudios = 3
 			v.References.MaxVideos = 3
 			v.Ratios = append(v.Ratios, "4:3", "3:4")

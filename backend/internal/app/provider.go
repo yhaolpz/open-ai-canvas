@@ -17,6 +17,7 @@ import (
 )
 
 type canvasGenerationInput struct {
+	studioSystem     string                 // Resolved for this task only, never taken from the client.
 	Mode             string                 `json:"mode"`
 	Prompt           string                 `json:"prompt"`
 	Config           providerConfig         `json:"config"`
@@ -212,6 +213,9 @@ func (s *Service) processCanvasGenerationTask(ctx context.Context, userID string
 		defer textPublisher.Close()
 	}
 	if config.ChannelID == studioChannelID && config.BaseURL == studioInternalURL {
+		if err := s.applyStudioSystemPrompt(ctx, userID, &input); err != nil {
+			return nil, err
+		}
 		if err := s.hydrateGenerationMedia(userID, &input, providerMediaHydrationPolicy{forceBase64: true}); err != nil {
 			return nil, err
 		}

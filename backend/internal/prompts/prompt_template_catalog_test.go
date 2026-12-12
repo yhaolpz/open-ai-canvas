@@ -7,6 +7,7 @@ import (
 
 func TestPromptOperationCatalogContainsProductJobs(t *testing.T) {
 	want := []string{
+		OperationStudioH3System, OperationStudioBoardSystem,
 		OperationChapterAssetsExtract,
 		OperationStoryboardPlan,
 		OperationStoryboardRepair,

@@ -19,7 +19,6 @@ export const workspaceAdminGroups: readonly { key: string; label: string; pages:
         label: "模型与资源",
         pages: [
             { path: "/admin/channels", title: "系统渠道", description: "查看镜像工作流及配套模型。" },
-            { path: "/admin/prompt-templates", title: "提示词模板", description: "管理创作提示词和模板版本。", columns: ["模板", "用途", "更新时间"] },
             { path: "/admin/workbench-tools", title: "工作台工具", description: "管理创作入口和工具预设。", columns: ["工具", "能力", "状态"] },
         ],
     },

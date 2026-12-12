@@ -231,6 +231,7 @@ export default function CreatePage() {
     const [quality, setQuality] = useState("auto");
     const [imageResolution, setImageResolution] = useState("auto");
     const [imageParameters, setImageParameters] = useState("{}");
+    const [studioVideo, setStudioVideo] = useState("");
     const [videoQuality, setVideoQuality] = useState(config.vquality || "720");
     const [count, setCount] = useState(String(Math.max(1, Math.min(4, Number(config.count) || 1))));
     const [textStreaming, setTextStreaming] = useState(() => readComposerPref(TEXT_STREAMING_PREF_KEY, true));
@@ -313,11 +314,11 @@ export default function CreatePage() {
     const generationConfig = useMemo(
         () =>
             mode === "video"
-                ? creationVideoConfig(config, selectedModel, { ratio, seconds, videoQuality })
+                ? { ...creationVideoConfig(config, selectedModel, { ratio, seconds, videoQuality }), studioVideo }
                 : mode === "image"
                   ? { ...config, model: selectedModel, imageModel: selectedModel, size: ratio, quality, imageResolution, imageParameters, count }
                   : config,
-        [config, mode, ratio, seconds, selectedModel, videoQuality, quality, imageResolution, imageParameters, count],
+        [config, mode, ratio, seconds, selectedModel, studioVideo, videoQuality, quality, imageResolution, imageParameters, count],
     );
     const imageProfile = useMemo(() => modelCapabilityConfigFor(config, selectedModel).image!, [config, selectedModel]);
     const videoProfile = useMemo(() => modelCapabilityConfigFor(config, selectedModel).video!, [config, selectedModel]);
@@ -1102,7 +1103,7 @@ export default function CreatePage() {
             releaseSubmitGate();
             return;
         }
-        const settings = { ratio, seconds, quality, videoQuality, count };
+        const settings = { ratio, seconds, quality, videoQuality, count, ...(mode === "video" && studioVideo ? { studioVideo } : {}) };
         const references = selectedCreationReferences(text, mentionReferences);
         // 后端对图片和视频使用不同的参考字段；这里先拆分，避免媒体类型在写入任务时被误判。
         const { referenceImages, referenceVideos, referenceAudios } = splitCreationAttachments(attachments);
@@ -1555,6 +1556,7 @@ export default function CreatePage() {
         setSeconds(nextSettings.seconds);
         setQuality(nextSettings.quality);
         setVideoQuality(nextSettings.videoQuality);
+        if (nextMode === "video") setStudioVideo(nextSettings.studioVideo || "");
         setCount(nextSettings.count);
         if (nextMode === "image") rememberImageSettings({ ratio: nextSettings.ratio, quality: nextSettings.quality, count: nextSettings.count });
         if (nextMode === "video") rememberVideoSettings({ ratio: nextSettings.ratio, seconds: nextSettings.seconds, videoQuality: nextSettings.videoQuality });
@@ -1703,6 +1705,7 @@ export default function CreatePage() {
         imageProfile,
         videoProfile,
         config: generationConfig,
+        setStudioVideo,
         onModelChange: (value: string) => updateConfig(mode === "text" ? "textModel" : mode === "image" ? "imageModel" : "videoModel", value),
         ratio,
         setRatio: setComposerRatio,

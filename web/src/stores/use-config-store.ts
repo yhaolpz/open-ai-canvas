@@ -166,6 +166,8 @@ export type AiConfig = {
     audioEmotionMelancholic: string;
     audioEmotionSurprised: string;
     audioEmotionCalm: string;
+    studioVideo?: string;
+    studioFirstFrame?: boolean;
     videoSeconds: string;
     vquality: string;
     videoDraftMode?: boolean;

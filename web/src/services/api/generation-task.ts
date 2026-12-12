@@ -1,3 +1,4 @@
+import { studioVideoRequest } from "@/lib/studio-video";
 import { assertMediaSettings, resolvedMediaConfig } from "@/lib/media-settings";
 import type { ThinkingRequest } from "@/lib/text-thinking";
 import { createClientUUID } from "@/lib/client-id";
@@ -447,6 +448,7 @@ export function backendProviderConfig(config: AiConfig, mode: BackendGenerationM
     if (workflow) return workflowProviderConfig(config, requestConfig, workflow);
     const profile = modelCapabilityConfigFor(config, config.model);
     const generationOptions = {
+        ...(mode === "video" ? studioVideoRequest(config.model, config.studioVideo, config.studioFirstFrame) : {}),
         ...(mode === "image" ? { imageParameters: imageParameterRequest(profile.image!, config, true) } : {}),
         size: (mode === "image" && profile.image?.size.parameter === "none") || (mode === "video" && !profile.video?.ratios.length) ? undefined : config.size,
         imageResolution: omittedImageQuality(config.imageResolution),

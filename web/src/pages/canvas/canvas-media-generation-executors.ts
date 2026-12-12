@@ -79,6 +79,7 @@ export async function executeVideoGeneration({
             size: generationConfig.size,
             seconds: generationConfig.videoSeconds,
             vquality: generationConfig.vquality,
+            studioVideo: generationConfig.studioVideo,
             generateAudio: generationConfig.videoGenerateAudio,
             watermark: generationConfig.videoWatermark,
             references: generationReferenceUrls(generationContext),

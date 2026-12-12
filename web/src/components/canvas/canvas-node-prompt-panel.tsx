@@ -1,3 +1,4 @@
+import { StudioVideoSettings } from "@/components/studio-video-settings";
 import { mediaSettingIssues } from "@/lib/media-settings";
 import { modelCapabilityConfigFor, videoDraftCapabilityFor, videoProfileForOperation } from "@/lib/model-capabilities";
 import { InputNumber } from "antd";
@@ -801,7 +802,8 @@ export function CanvasNodePromptPanel({
                             />
                         </>
                     ) : mode === "video" ? (
-                        <CanvasVideoSettingsPopover
+                        <>
+                            <CanvasVideoSettingsPopover
                             config={config}
                             operation={resolvedRequirements.videoOperation}
                             placement={expanded ? "topRight" : "topLeft"}
@@ -809,6 +811,8 @@ export function CanvasNodePromptPanel({
                             buttonClassName="canvas-node-composer-settings-trigger [&>span]:min-w-0 [&_.lucide]:!size-3"
                             onConfigChange={(key, value) => onConfigChange(node.id, videoConfigPatch(key, value))}
                         />
+                            <StudioVideoSettings canvas model={config.model} value={node.metadata?.studioVideo} onChange={(studioVideo) => onConfigChange(node.id, { studioVideo })} />
+                        </>
                     ) : mode === "audio" ? (
                         <CanvasAudioSettingsPopover
                             config={{ ...config, audioVoiceBindings: canvasAudioVoiceBindings(node.metadata) }}

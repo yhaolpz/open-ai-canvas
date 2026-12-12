@@ -478,6 +478,8 @@ export function buildGenerationConfig(config: AiConfig, node: CanvasNodeData | u
     };
     const requestedConfig: AiConfig = {
         ...config,
+        studioVideo: node?.metadata?.studioVideo,
+        studioFirstFrame: Boolean(node?.metadata?.videoStartFrameNodeId && node && canvasVideoReferenceMode(node, true) === "frames"),
         quality: node?.metadata?.quality ?? workflowParameterValue("quality") ?? config.quality ?? defaultConfig.quality,
         imageResolution: node?.metadata?.imageResolution ?? workflowParameterValue("imageResolution") ?? config.imageResolution ?? defaultConfig.imageResolution,
         imageParameters: node?.metadata?.imageParameters ?? workflowParameterValue("imageParameters") ?? config.imageParameters ?? "{}",

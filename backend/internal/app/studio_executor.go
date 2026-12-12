@@ -212,7 +212,7 @@ func studioBuild(f studioFlow, key string, in canvasGenerationInput, files []str
 				return nil, err
 			}
 			v["提示词"] = prompt
-			v["系统提示词"] = system
+			v["系统提示词"] = firstNonEmpty(in.studioSystem, system)
 			v["seed"] = seed % 2147483647
 			for i, link := range refs {
 				field := "图片"

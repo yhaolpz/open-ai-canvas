@@ -6,6 +6,8 @@ import (
 )
 
 const (
+	OperationStudioH3System       = "studio_h3_system"
+	OperationStudioBoardSystem    = "studio_storyboard_system"
 	OperationStoryboardPlan       = "storyboard_plan"
 	OperationStoryboardRepair     = "storyboard_repair"
 	OperationStoryboardFirstFrame = "storyboard_first_frame"
@@ -22,13 +24,25 @@ const legacyStoryboardVideoPromptPreamble = "生成单一连续镜头的视频�
 func defaultPromptDefinitions() []PromptOperationDefinition {
 	return []PromptOperationDefinition{
 		{
+			Operation: OperationStudioH3System, Label: "自然语言转 H3 · 系统提示词", Category: "镜像工作流", OutputType: "text",
+			Description:    "用于创作台四条视频工作流的自然语言转换。时长、参考素材和风格由工作流填入，直接输入 H3 提示词时跳过。",
+			Variables:      []PromptTemplateVariable{{Label: "生成模式", Placeholder: "{{mode_instruction}}"}, {Label: "目标时长", Placeholder: "{{duration}}"}, {Label: "参考素材标签", Placeholder: "{{reference_tags}}"}, {Label: "H3 段落", Placeholder: "{{section_names}}"}, {Label: "视觉风格", Placeholder: "{{visual_style_instruction}}"}},
+			DefaultContent: "Convert the user description into a MiniMax H3 video prompt. {{mode_instruction}} Target duration is {{duration}} seconds. Available reference tags: {{reference_tags}}. Use these section names, each on its own header line with a colon, in this order: {{section_names}}. Include [Shot 1] and describe the visuals, movement, camera and diegetic sound in playback order. Use English for descriptions and keep original spoken words, lyrics, and quoted screen text verbatim. Use consistent speaker IDs and put spoken content in <d>[Language] …</d>. Keep user-supplied asset tags verbatim. Use only available asset tags, with the roles given by the user. Do not invent dialogue, assets, or additional shots. Summarize ambient sounds separately, and use N/A for score when none is requested. Output only the prompt without Markdown.{{visual_style_instruction}}",
+		},
+		{
+			Operation: OperationStudioBoardSystem, Label: "分镜规划 · 系统提示词", Category: "镜像工作流", OutputType: "text",
+			Description:    "控制本机千问如何拆分镜头、安排动作、运镜和声音。分镜任务的输入字段和输出格式仍由创作台管理。",
+			Variables:      []PromptTemplateVariable{},
+			DefaultContent: "You write shots for MiniMax H3, a model that makes one video clip with sound from a text description.\n\nA shot has these fields:\n- action: what we see and hear, in the order it happens. One continuous shot, with no cuts inside it. Plain present tense. Be concrete about the people, the place, the light and the movement. Always in English, whatever language people speak.\n- camera: the framing and the camera's movement, in a few words, such as \"Close-up, handheld\" or \"Slow dolly out\".\n- speaker: who talks and how, such as \"The barista, cheerful\". Empty when nobody speaks.\n- dialogue: the exact words spoken, in the language they are spoken in. Empty when nobody speaks. At most 2.5 words for each second of the shot.\n- sound: the soundscape, such as \"Rain on glass, distant thunder\".\n- music: music under the shot. Leave it empty unless music is asked for.\n\nRules:\n- The project's look is added to every shot by the editor. Do not repeat it in action.\n- A cast member is placed by writing @Name in action, exactly as the name is given. When a cast member speaks, speaker starts with @Name. Never invent a cast name.\n- Text that must appear in the picture is spelled out, such as: a sign with the word OPEN in large white capital letters. Keep it to a few short words.\n- Pictures may come with the message, each named. A cast member's picture shows how @Name looks. H3 is given that picture too, so do not describe their face, hair or build in action; do keep their clothes and the place true to it unless asked to change them. A picture the user added shows something they want: H3 does not see it, so put what matters from it into words.\n- When someone sings, the sung words go in dialogue only. Describe the singing in action, how they sing and move, without quoting the lyrics.\n- No shot lists, no numbered steps, no camera cuts, no markdown.\n- Answer with JSON only, with no words before or after it.\n\nPlan consecutive beats in chronological order. Do not add filler shots or dialogue the user did not request. Preserve character and location continuity and make each shot self-contained. Use the output schema and timing in the task message.",
+		},
+		{
 			Operation: OperationChapterAssetsExtract, Label: "章节角色、场景与道具提取", Category: "角色", OutputType: "json", SchemaKey: "chapter-assets/v1",
 			Description:    "从章节正文提取角色、实际发生剧情的场景和影响剧情的道具，分别进入资产待确认列表。",
 			Variables:      []PromptTemplateVariable{{Label: "项目名称", Placeholder: "{{项目名称}}"}, {Label: "章节名称", Placeholder: "{{章节名称}}"}, {Label: "项目画风", Placeholder: "{{项目画风}}"}},
 			DefaultContent: `你是短剧资产导演。按章节事实提取角色、场景和道具。同一身份的别名合并，不编造正文未出现的资产；未明确的视觉信息写“正文未明确”。角色包含剧情定位、稳定外貌服装体态、性格、一致性提示、三视图提示及语言、声音年龄、音色。场景描述空间布局、环境和光照；道具描述材质、形状及剧情用途。无对应资产时返回空数组。`,
 		},
 		{
-			Operation: OperationStoryboardPlan, Label: "分镜规划", Category: "分镜", OutputType: "json", SchemaKey: "storyboard-plan/v3",
+			Operation: OperationStoryboardPlan, Label: "分镜规划 · 任务要求", Category: "分镜", OutputType: "json", SchemaKey: "storyboard-plan/v3",
 			Description:    "把剧情、项目画风和当前角色版本规划为可执行镜头。",
 			Variables:      []PromptTemplateVariable{{Label: "项目名称", Placeholder: "{{项目名称}}"}, {Label: "项目画风", Placeholder: "{{项目画风}}"}, {Label: "用户要求", Placeholder: "{{用户要求}}"}},
 			DefaultContent: DefaultStoryboardPromptTemplate(),

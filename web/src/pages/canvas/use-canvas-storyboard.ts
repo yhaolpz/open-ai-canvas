@@ -194,7 +194,7 @@ export function useCanvasStoryboard({
                     shotDurationSeconds,
                     shotCount: requestedShotCount,
                     config: backendProviderConfig(generationConfig, "text"),
-                    metadata: { nodeId, ...skillExecution.metadata },
+                    metadata: { nodeId, ...skillExecution.metadata, studioOperation: "storyboard" },
                 },
             };
             const managed = Boolean(logicalModelIDForConfig(generationConfig) || resolveModelRequestConfig(generationConfig, generationConfig.model).channelId);

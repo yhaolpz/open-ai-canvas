@@ -18,19 +18,18 @@ func studioJobCode(ctx context.Context, in canvasGenerationInput, graph studioGr
 		if in.AgentRequests != nil || cloudAgentModelOperation(&task) {
 			return 0
 		}
+		if studioStoryboardTask(ctx, in) {
+			return 2
+		}
 		switch metadataString(in.Metadata, "dramaJobKind") {
 		case model.DramaJobPlan:
 			return 5
 		case model.DramaJobBible, model.DramaJobCastExtract:
 			return 6
-		case model.DramaJobScript:
-			return 2
 		case model.DramaJobSegmentPrompt:
 			return 3
 		}
 		switch metadataString(in.Metadata, "promptTemplateOperation") {
-		case promptOperationStoryboardPlan:
-			return 2
 		case promptOperationStoryboardVideo:
 			return 3
 		case promptOperationShortDramaOutline:

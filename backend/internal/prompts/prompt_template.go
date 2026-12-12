@@ -314,6 +314,14 @@ func (s *Service) CompilePrompt(userID string, operation string, values map[stri
 	} else if !errors.Is(customizationErr, gorm.ErrRecordNotFound) {
 		return CompiledPrompt{}, customizationErr
 	}
+	// H3 fills the variables after media and duration are resolved inside ComfyUI.
+	if operation == OperationStudioH3System {
+		if err := validatePromptPlaceholders(definition, creative); err != nil {
+			return CompiledPrompt{}, err
+		}
+		compiled.Content = strings.TrimSpace(creative)
+		return compiled, nil
+	}
 	rendered, err := RenderPromptTemplate(definition, creative, values)
 	if err != nil {
 		return CompiledPrompt{}, err
