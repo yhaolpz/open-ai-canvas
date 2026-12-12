@@ -36,7 +36,7 @@ const { updateAdminSkillInfo } = await import("@/services/api/admin-skills");
 const { listSkillFiles } = await import("@/services/api/skills");
 const { useUserStore } = await import("@/stores/use-user-store");
 // Bun runs this component harness without the Vite built-in Markdown loader.
-mock.module("virtual:builtin-skill-entries", () => ({ default: {} }));
+mock.module("virtual:builtin-skill-entries", () => ({ default: {}, localSkills: [] }));
 const { default: SkillsPage } = await import("@/pages/skills");
 const { SkillEditorDrawer } = await import("@/pages/skills/skill-editor-drawer");
 const { PromptSkillField } = await import("@/pages/projects/prompt-skill");

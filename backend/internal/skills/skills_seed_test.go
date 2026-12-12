@@ -51,6 +51,7 @@ func TestCuratedSkillsSeedOfflineAndPreserveCatalogState(t *testing.T) {
 	if err != nil || firstParty.SourceType != "builtin" {
 		t.Fatalf("first-party workflow: %#v %v", firstParty, err)
 	}
+	const builtinCount = 2 // Short drama workflow and character sheet.
 	admin, err := svc.repo.User("owner")
 	if err != nil {
 		t.Fatal(err)
@@ -65,11 +66,52 @@ func TestCuratedSkillsSeedOfflineAndPreserveCatalogState(t *testing.T) {
 		t.Fatal(err)
 	}
 	var versions, active int64
-	if err := db.Model(&model.SkillVersion{}).Count(&versions).Error; err != nil || versions != int64(len(entries)) {
+	if err := db.Model(&model.SkillVersion{}).Count(&versions).Error; err != nil || versions != int64(len(entries)+builtinCount-1) {
 		t.Fatalf("unexpected versions after second boot: %d %v", versions, err)
 	}
-	if err := db.Model(&model.Skill{}).Where("status = 1").Count(&active).Error; err != nil || active != int64(len(entries)-1) {
+	if err := db.Model(&model.Skill{}).Where("status = 1").Count(&active).Error; err != nil || active != int64(len(entries)+builtinCount-2) {
 		t.Fatalf("deleted or disabled seeds returned: %d %v", active, err)
+	}
+}
+
+func TestFourViewSkillUsesSharedConversationCatalog(t *testing.T) {
+	svc, db := newCatalogTest(t)
+	const id, reader = "ahab-character-four-view", "four-view-reader"
+	createSkillTestUser(t, db, reader, model.UserRoleUser, model.UserStatusActive)
+	if err := svc.EnsureBuiltinSkills(); err != nil {
+		t.Fatal(err)
+	}
+	for _, tag := range []string{"", "drama", "ecommerce", "creative", "social", "others"} {
+		list, err := svc.Skills(reader, SkillListRequest{Scope: "public", Tag: tag, Search: "角色四视图", PageSize: 100})
+		if err != nil {
+			t.Fatal(err)
+		}
+		found := slices.ContainsFunc(list.Skills, func(s SkillItem) bool { return s.SkillID == id && s.Tag == "drama" && s.SourceType == "builtin" })
+		if found != (tag == "" || tag == "drama") {
+			t.Fatalf("unexpected four-view visibility in %q", tag)
+		}
+	}
+	item, err := svc.SetSkillAdded(reader, id, true)
+	if err != nil || !item.IsAdded {
+		t.Fatalf("add: %v", err)
+	}
+	if err := svc.EnsureBuiltinSkills(); err != nil {
+		t.Fatal(err)
+	}
+	if added, err := svc.AddedSkills(reader); err != nil || len(added) != 1 || added[0].SkillID != id || added[0].VersionID != item.VersionID {
+		t.Fatalf("creation mentions: %#v %v", added, err)
+	}
+	if catalog, err := svc.AgentSkillCatalog(reader); err != nil || len(catalog) != 1 || catalog[0].SkillID != id {
+		t.Fatalf("assistant catalog: %#v %v", catalog, err)
+	}
+	if file, err := svc.SkillPackageFile(reader, id, "SKILL.md"); err != nil || file.Content == "" {
+		t.Fatalf("skill context: %v", err)
+	}
+	if _, err := svc.SetSkillAdded(reader, id, false); err != nil {
+		t.Fatal(err)
+	}
+	if added, err := svc.AddedSkills(reader); err != nil || len(added) != 0 {
+		t.Fatalf("removed skill still available: %#v %v", added, err)
 	}
 }
 

@@ -1,5 +1,8 @@
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
 
+import { canvasResourceMentionToken } from "../src/lib/canvas/canvas-resource-references";
+import { buildCreationMentionReferences, expandCreationPrompt, selectedCreationReferences } from "../src/pages/create/creation-references";
 import type { Skill, SkillPackageFile, SkillPackageFileContent } from "../src/services/api/skills";
 import { createSkillRuntime, reconcileSkillSelection, resolveSkillMentions } from "../src/services/skill-runtime";
 
@@ -54,6 +57,32 @@ function file(path: string, content: string, kind: SkillPackageFile["kind"] = "m
 }
 
 describe("skill runtime", () => {
+    test("角色四视图通过创作对话引用，保留人物描述并载入四格构图", async () => {
+        const fourView = skill({ skillId: "ahab-character-four-view", skillName: "角色四视图" });
+        const entry = file("SKILL.md", readFileSync(new URL("../../backend/builtin/ahab-character-four-view/SKILL.md", import.meta.url), "utf8"));
+        const runtime = createSkillRuntime({
+            getFile: async () => ({ file: entry }),
+            listFiles: async () => ({ files: [entry.file] }),
+        });
+        const references = buildCreationMentionReferences([fourView]);
+        const description = "青色长衫的年轻书生";
+        expect(selectedCreationReferences(description, references)).toEqual([]);
+        const text = `${canvasResourceMentionToken(references[0])} ${description}`;
+        const selected = selectedCreationReferences(text, references);
+        expect(selected).toEqual(selectedCreationReferences(`@角色四视图 ${description}`, references));
+        const skills = selected.flatMap((reference) => (reference.skill ? [reference.skill] : []));
+        const result = await runtime.prepare({
+            profile: "creation",
+            prompt: expandCreationPrompt(text, selected),
+            skills,
+            selectedSkillIds: skills.map((item) => item.skillId),
+        });
+
+        expect(result.metadata.skillIds).toEqual([fourView.skillId]);
+        expect(result.prompt).toContain(description);
+        for (const view of ["左上正脸", "右上侧脸", "左下正面全身", "右下背面全身"]) expect(result.prompt).toContain(view);
+    });
+
     test("技能引用解析由统一规则同时支持稳定 token 和自然提及", () => {
         const director = skill();
         const storyboard = skill({ skillId: "storyboard", skillName: "小说转分镜" });

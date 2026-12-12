@@ -1,4 +1,3 @@
-import { TurnaroundSkill } from "./turnaround-skill";
 import { CollectionToolbar } from "@/components/layout/collection-toolbar";
 import { AIMessageMarkdown } from "@/components/ai/ai-message-markdown";
 import { AppModal } from "@/components/ui/product/app-modal";
@@ -47,9 +46,9 @@ import { SkillDetailModal } from "@/pages/skills/skill-detail-drawer";
 import { SkillEditorDrawer } from "@/pages/skills/skill-editor-drawer";
 import { SkillInstallModal } from "@/pages/skills/skill-install-modal";
 import { SkillShowcaseCover } from "@/pages/skills/skill-showcase-cover";
-import builtinSkills from "../../../../backend/builtin/curated/manifest.json";
+import curatedSkills from "../../../../backend/builtin/curated/manifest.json";
 import builtinSkillCovers from "../../../../backend/builtin/curated/covers.json";
-import builtinSkillEntries from "virtual:builtin-skill-entries";
+import builtinSkillEntries, { localSkills } from "virtual:builtin-skill-entries";
 import {
     addSkill,
     createSkillLibraryCategory,
@@ -108,6 +107,8 @@ export default function SkillsPage() {
     return canUseSkills ? <AccountSkillsPage /> : <BuiltinSkillsPage />;
 }
 
+const builtinSkills = [...localSkills, ...curatedSkills];
+
 function BuiltinSkillsPage() {
     const navigate = useNavigate();
     const { message } = App.useApp();
@@ -134,9 +135,8 @@ function BuiltinSkillsPage() {
             <CollectionToolbar label="技能搜索" active={Boolean(query)} onReset={() => setSearch("")}>
                 <ListSearchInput value={search} onValueChange={setSearch} placeholder="搜索技能名称或用途" aria-label="搜索技能" />
             </CollectionToolbar>
-            {visibleSkills.length || "角色四视图 character sheet".includes(query) ? (
+            {visibleSkills.length ? (
                 <div className="skill-tile-grid">
-                    {"角色四视图 character sheet".includes(query) && <TurnaroundSkill />}
                     {visibleSkills.map((skill) => {
                         const cover = covers[skill.key];
                         return (
@@ -551,16 +551,13 @@ function AccountSkillsPage() {
         );
     };
 
-    const turnaroundCategory = platformCategory ? platformCategory === "root:drama" : tag === "all" || tag === "drama";
-    const showTurnaround = page === 1 && (scope === "public" ? turnaroundCategory : scope === "mine" && libraryCategoryId === "all") && "角色四视图 character sheet qwen image".includes(search.trim().toLowerCase());
     const skillContent =
         loading && !skills.length ? (
             <SkillSkeleton />
         ) : loadError ? (
             <WorkspaceErrorState compact description={loadError} onRetry={reload} />
-        ) : (skills.length || showTurnaround) ? (
+        ) : skills.length ? (
             <div className={cn("skill-tile-grid", loading && "is-refreshing")} aria-busy={loading}>
-                {showTurnaround && <TurnaroundSkill />}
                 {skills.map(renderSkillCard)}
             </div>
         ) : (

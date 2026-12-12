@@ -1,6 +1,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
 import type { Plugin } from "vite";
+import { splitSkillFrontmatter } from "../src/pages/skills/skill-frontmatter";
 
 export function builtinSkillEntries(webDir: string): Plugin {
     const moduleId = "virtual:builtin-skill-entries";
@@ -21,7 +22,17 @@ export function builtinSkillEntries(webDir: string): Plugin {
                     const markdown = readFileSync(file, "utf8");
                     return [entry.name, markdown.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, "").trim()];
                 });
-            return `export default ${JSON.stringify(Object.fromEntries(entries))};`;
+            // The offline gallery uses the same instruction and metadata as the installed skill.
+            const localSkills = ["ahab-character-four-view"].map((key) => {
+                const file = resolve(webDir, "../backend/builtin", key, "SKILL.md");
+                this.addWatchFile(file);
+                const { frontmatter, body } = splitSkillFrontmatter(readFileSync(file, "utf8"));
+                const { name, description } = Object.fromEntries((frontmatter?.entries ?? []).map(({ key, value }) => [key, value]));
+                if (!name || !description || !body.trim()) throw new Error(`Invalid built-in skill: ${key}`);
+                entries.push([key, body.trim()]);
+                return { key, name, description, category: "drama" };
+            });
+            return `export const localSkills = ${JSON.stringify(localSkills)}; export default ${JSON.stringify(Object.fromEntries(entries))};`;
         },
     };
 }

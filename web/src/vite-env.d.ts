@@ -2,6 +2,7 @@
 
 declare module "virtual:builtin-skill-entries" {
     const entries: Readonly<Record<string, string>>;
+    export const localSkills: ReadonlyArray<{ key: string; name: string; description: string; category: string }>;
     export default entries;
 }
 
