@@ -7,7 +7,7 @@ import { useSkillLibraryAccess } from "@/lib/skill-access";
 import type { CanvasTheme } from "@/lib/canvas-theme";
 import { useAppearanceStore } from "@/stores/use-appearance-store";
 import { useEffectiveCanvasAppearance, usePersonalAppearancePreferences } from "@/stores/use-appearance-preferences-store";
-import { agentAvatarClipForState, agentAvatarStateForRunStatus, agentCopy, isAgentAvatarBundleManifest, type AgentAvatarBundleManifest } from "@/lib/canvas/agent-appearance";
+import { agentAvatarClipForState, agentAvatarStateForRunStatus, agentCopy, builtinAvatarURL, isAgentAvatarBundleManifest, type AgentAvatarBundleManifest } from "@/lib/canvas/agent-appearance";
 import { type CSSProperties, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { usePopoverAnchorAlign } from "@/hooks/use-popover-anchor-align";
 import { useAgentLauncherPosition } from "./use-agent-launcher-position";
@@ -81,7 +81,7 @@ export const AgentLauncher = memo(function AgentLauncher({
     const live = appearance.avatarType === "live2d" && Boolean(appearance.live2dResourceId && appearance.live2dEntry);
     const avatarState = agentAvatarStateForRunStatus(status);
     const assetScope = appearance.avatarAssetScope ?? "public";
-    const bundleManifestURL = appearance.avatarBundleResourceId ? agentAvatarBundleFileURL(appearance.avatarBundleResourceId, "avatar.json", assetScope, appearanceRevision) : "/doll/avatar.json";
+    const bundleManifestURL = appearance.avatarBundleResourceId ? agentAvatarBundleFileURL(appearance.avatarBundleResourceId, "avatar.json", assetScope, appearanceRevision) : builtinAvatarURL("avatar.json");
     const [bundleManifestState, setBundleManifestState] = useState<{ url: string; manifest: AgentAvatarBundleManifest | null } | null>(null);
     useEffect(() => {
         if (compactLauncher || appearance.avatarType !== "bundle") {
@@ -111,7 +111,7 @@ export const AgentLauncher = memo(function AgentLauncher({
         !compactLauncher && appearance.avatarType === "bundle" && clipFile
             ? appearance.avatarBundleResourceId
                 ? agentAvatarBundleFileURL(appearance.avatarBundleResourceId, clipFile, assetScope, appearanceRevision)
-                : `/doll/${encodeURIComponent(clipFile)}`
+                : builtinAvatarURL(clipFile)
             : "";
     const [mediaError, setMediaError] = useState(false);
     const [readyBundleURL, setReadyBundleURL] = useState("");
@@ -192,7 +192,7 @@ export const AgentLauncher = memo(function AgentLauncher({
                 transition={{ duration: reducedMotion ? 0 : 0.18 }}
             >
                 {hitInset ? <span className="canvas-agent-launcher-hit" aria-hidden="true" style={{ inset: `${hitInset.top * 100}% ${hitInset.side * 100}% ${hitInset.bottom * 100}%` }} {...pointerHandlers} /> : null}
-                {showBuiltinPoster ? <img src="/doll/mascot-idle.webp" className="canvas-agent-launcher-poster" alt="" aria-hidden="true" draggable={false} width={320} height={288} /> : null}
+                {showBuiltinPoster ? <img src={builtinAvatarURL("mascot-idle.webp")} className="canvas-agent-launcher-poster" alt="" aria-hidden="true" draggable={false} width={320} height={288} /> : null}
                 {studioLauncher ? (
                     <>
                         <span className="studio-assistant-glyph" aria-hidden="true"><MessageCircleMore /></span>

@@ -8,6 +8,7 @@ import {
     AGENT_AVATAR_STATES,
     DEFAULT_AGENT_AVATAR_CLIP_STATES,
     agentAvatarClipForState,
+    builtinAvatarURL,
     agentCopy,
     isAgentAvatarBundleManifest,
     suggestedAgentAvatarClipStates,
@@ -33,10 +34,10 @@ export function CanvasAppearanceEditor({ value, onChange, disabled, onUploading 
     const [selectedAvatarState, setSelectedAvatarState] = useState<AgentAvatarState>("idle");
     const url = value.live2dResourceId ? live2DModelURL(value.live2dResourceId, value.live2dEntry, "admin") : "";
     const bundleID = value.avatarBundleResourceId;
-    const bundleManifestURL = bundleID ? agentAvatarBundleFileURL(bundleID, "avatar.json", "admin") : "/doll/avatar.json";
+    const bundleManifestURL = bundleID ? agentAvatarBundleFileURL(bundleID, "avatar.json", "admin") : builtinAvatarURL("avatar.json");
     const previewClip = bundleManifest ? agentAvatarClipForState(value, selectedAvatarState, bundleManifest) : "";
     const previewFile = bundleManifest?.clips[previewClip] || "";
-    const previewBundleURL = previewFile ? (bundleID ? agentAvatarBundleFileURL(bundleID, previewFile, "admin") : `/doll/${encodeURIComponent(previewFile)}`) : "";
+    const previewBundleURL = previewFile ? (bundleID ? agentAvatarBundleFileURL(bundleID, previewFile, "admin") : builtinAvatarURL(previewFile)) : "";
     const change = (patch: Partial<CanvasAppearance>) => onChange({ ...value, ...patch });
     useEffect(() => {
         if (value.avatarType !== "bundle") return;

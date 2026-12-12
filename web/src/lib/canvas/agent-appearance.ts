@@ -27,6 +27,10 @@ export const AGENT_AVATAR_STATES: { id: AgentAvatarState; label: string }[] = [
     { id: "rejected", label: "已拒绝" },
 ];
 
+export function builtinAvatarURL(file: string, base = import.meta.env?.BASE_URL || "/") {
+    return `${base.replace(/\/+$/, "")}/doll/${encodeURIComponent(file)}`;
+}
+
 export type AgentAvatarBundleManifest = {
     version: 1;
     width: number;

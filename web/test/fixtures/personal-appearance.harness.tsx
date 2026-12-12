@@ -4,7 +4,7 @@ import { Window } from "happy-dom";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { createJSONStorage } from "zustand/middleware";
-import { DEFAULT_CANVAS_APPEARANCE } from "../../src/lib/canvas/agent-appearance";
+import { builtinAvatarURL, DEFAULT_CANVAS_APPEARANCE } from "../../src/lib/canvas/agent-appearance";
 import { DEFAULT_CLASSIC_SKIN } from "../../src/lib/skin-themes";
 import { useAppearanceStore } from "../../src/stores/use-appearance-store";
 import { useUserStore } from "../../src/stores/use-user-store";
@@ -85,6 +85,8 @@ test("ordinary accounts switch real themes and avatars without changing site con
     expect(output.dataset.skin).toBe("classic");
     expect(output.dataset.type).toBe("bundle");
     expect(output.dataset.bundle).toBe("");
+    expect(builtinAvatarURL("avatar.json", "/")).toBe("/doll/avatar.json");
+    expect(builtinAvatarURL("mascot-idle.mp4", "/proxy/13030/")).toBe("/proxy/13030/doll/mascot-idle.mp4");
     expect(output.dataset.name).toBe("测试助手");
     expect(useAppearanceStore.getState().appearance).toBe(site);
     await act(async () => {
@@ -127,7 +129,7 @@ test("preferences survive reload, reset to the site default and reject invalid w
 });
 
 test("all supported interface languages include the personal appearance controls", () => {
-    expect(Object.keys(personalAppearanceMessages)).toHaveLength(SUPPORTED_LOCALES.length);
+    for (const { code } of SUPPORTED_LOCALES) expect(personalAppearanceMessages[code].whale.trim()).toBeTruthy();
     for (const messages of Object.values(personalAppearanceMessages)) {
         expect(Object.keys(messages).sort()).toEqual(Object.keys(personalAppearanceMessages["zh-CN"]).sort());
         expect(Object.values(messages).every((message) => message.trim().length > 0)).toBe(true);
