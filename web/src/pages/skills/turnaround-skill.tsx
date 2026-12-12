@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { modelOptionName, resolveModelChannel, selectableModelsByCapability, useEffectiveConfig } from "@/stores/use-config-store";
 import { runBackendGenerationTask } from "@/services/api/generation-task";
 import type { ReferenceImage } from "@/types/image";
+import { skillAccent, skillCategoryLabel } from "./skill-catalog";
 
 const layoutPrompt = "制作一张 9:16 竖版、两行等高、两列等宽的 2×2 角色设定图。分界线严格居中，不留边框或格间空隙。上排只供人脸身份参考。下排只供服装和体型参考。四格采用同一人物的发型、服装、鞋、配饰、身材比例和配色，统一纯灰色无纹理背景与柔和棚拍光。\n\n上排为胸部以上肖像。两格清楚展示双肩、衣领和上胸，完整保留头顶、头发外轮廓与发饰，头顶和发饰上方留出自然的背景空间。额头到下巴的面部区域约占每格高度的 45–55%。两格取景尺度一致，五官和轮廓都清晰、完整。\n左上：正脸肖像。人物正视镜头，保留完整头发与发饰，双眼、眉毛、鼻唇和面部纹理清楚，肩部和上胸入画。\n右上：朝画面左侧的 90° 侧脸肖像。与左上同尺度，眼睛和下巴基本等高，完整展示额头、鼻尖、嘴唇、下巴和下颌轮廓。从鼻尖到画格左边缘保留约格宽 8–12% 的背景空间，肩部和上胸入画。\n左下：正面全身服装图，身体正对镜头，从发顶到鞋底完整入画。保留头型、发型和颈部。把正脸区域做成平整、均匀、哑光的肤色空白，只保留脸部外轮廓，脸内不出现眼睛、眉毛、鼻子、嘴唇或眼镜。空白只覆盖脸部，不遮挡头发、颈部和服装。\n右下：180° 正背面全身服装图，背完全朝向镜头，后脑、后背和鞋跟清楚，头与身体一起正对后方，不回头、不露侧脸。完整呈现背面发型和服装背部。\n\n下排只出现正面、背面两个方向，不出现全身侧面或三分之四角度。人物站姿自然一致，双手和鞋完整可见，发顶和鞋底尽量对齐，人物占各自格高约 90–94%。上排脸部身份清晰，下排脸部都没有可参考的五官。成图干净，无标题、文字、水印、字幕和播放控件。";
 const sizes = { "1K": "576x1024", "1.5K": "864x1536", "2K": "1152x2048" };
@@ -53,11 +54,11 @@ export function TurnaroundSkill() {
         finally { setBusy(false); }
     };
     return <>
-        <button type="button" className="skill-tile text-left" onClick={() => setOpen(true)}>
+        <button type="button" className="skill-tile text-left" data-accent={skillAccent("drama")} onClick={() => setOpen(true)}>
             <div className="skill-tile-head">
                 <span className="skill-tile-glyph"><Grid2X2 size={19}/></span>
                 <div className="skill-tile-heading"><h3 className="skill-tile-name">{title}</h3>
-                    <span className="skill-tile-chip">{zh ? "内置技能" : "Built in"}</span></div>
+                    <span className="skill-tile-chip">{skillCategoryLabel("drama")}</span></div>
             </div>
             <p className="skill-tile-description">{zh ? "用角色描述或参考图生成正脸、侧脸、正面全身和背面全身的四格设定图。" : "Create front and profile portraits plus full-body front and rear views from text or images."}</p>
         </button>

@@ -551,7 +551,8 @@ function AccountSkillsPage() {
         );
     };
 
-    const showTurnaround = (scope === "public" || scope === "mine") && !platformCategory && libraryCategoryId === "all" && "角色四视图 character sheet Qwen Image".toLowerCase().includes(search.trim().toLowerCase());
+    const turnaroundCategory = platformCategory ? platformCategory === "root:drama" : tag === "all" || tag === "drama";
+    const showTurnaround = page === 1 && (scope === "public" ? turnaroundCategory : scope === "mine" && libraryCategoryId === "all") && "角色四视图 character sheet qwen image".includes(search.trim().toLowerCase());
     const skillContent =
         loading && !skills.length ? (
             <SkillSkeleton />
