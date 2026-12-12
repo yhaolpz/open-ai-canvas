@@ -22,11 +22,10 @@ export function StudioAuthor({ collapsed }: { collapsed: boolean }) {
         <div className="max-w-52 space-y-1.5 text-xs leading-5 text-foreground/80">
             <nav aria-label={title} className="space-y-1">
                 <div>
-                    {zh ? "欢迎加入" : "Join the "}
                     <SidebarLink href={douyinUrl} label={zh ? "抖音交流群" : "Douyin community"} />
                 </div>
                 <div>
-                    <SidebarLink href={guideUrl} label={zh ? "使用说明" : "User guide"} />
+                    <SidebarLink href={guideUrl} label={zh ? "创作台使用说明" : "Studio user guide"} />
                 </div>
             </nav>
             <div className="text-balance text-[11px] leading-4 text-red-500 dark:text-red-400">
