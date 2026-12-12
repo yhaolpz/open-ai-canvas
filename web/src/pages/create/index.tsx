@@ -1399,10 +1399,12 @@ export default function CreatePage() {
 
     const startNewConversation = () => {
         if (busy || openingCanvas || !conversationStorageReady) return activeId;
-        const next = newConversation();
+        const draft = conversationsRef.current.find((item) => !item.messages.length && !item.canvasId);
+        if (draft?.id === activeId) return activeId;
+        const next = draft || newConversation();
         setAgentMode(false);
         followLatestMessageRef.current = true;
-        setConversations((current) => [next, ...current]);
+        setConversations((current) => [next, ...current.filter((item) => item.id !== next.id)]);
         setActiveId(next.id);
         setPrompt("");
         setAttachments([]);

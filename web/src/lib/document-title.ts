@@ -14,7 +14,7 @@ export type DocumentTitleInput = {
  */
 export function composeDocumentTitle({ pageTitle, brandName, seoTitle, attentionCount = 0, attentionLabel = "" }: DocumentTitleInput) {
     const page = pageTitle?.trim();
-    const base = page ? `${page} - ${brandName}` : seoTitle || brandName;
+    const base = page === "Ahub创作台" ? page : page ? `${page} - ${brandName}` : seoTitle || brandName;
     if (attentionCount <= 0) return base;
     return `(${attentionCount > 99 ? "99+" : attentionCount}) ${attentionLabel ? `${attentionLabel} · ` : ""}${base}`;
 }

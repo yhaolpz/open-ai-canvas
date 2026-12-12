@@ -25,7 +25,7 @@ export function useWorkspaceDocumentTitle() {
     const pageLabel = titleKey ? t(titleKey) : "";
     const section = slug === "settings" ? new URLSearchParams(search).get("section") : null;
     const sectionLabel = section ? t(`settings.sections.${section}.label`, { defaultValue: "" }) : "";
-    const title = canvasId ? canvasTitle || pageLabel : dramaProjectId ? dramaName || pageLabel : sectionLabel ? `${sectionLabel} · ${pageLabel}` : pageLabel;
+    const title = titleKey === "nav.pageTitles.home" ? "Ahub创作台" : canvasId ? canvasTitle || pageLabel : dramaProjectId ? dramaName || pageLabel : sectionLabel ? `${sectionLabel} · ${pageLabel}` : pageLabel;
     const setPageTitle = useDocumentTitleStore((state) => state.setPageTitle);
 
     useLayoutEffect(() => setPageTitle(title), [setPageTitle, title]);

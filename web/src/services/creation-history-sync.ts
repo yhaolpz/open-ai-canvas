@@ -28,6 +28,28 @@ type Dependencies = {
     onStatus: (status: HistorySyncStatus) => void;
 };
 
+// Different tabs can observe different progress labels for the same completed task.
+// Compare the rest of the durable payload, including task IDs, result keys and content.
+export function sameCompletedReply(a: Record<string, unknown>, b: Record<string, unknown>) {
+    if (a.role !== "assistant" || b.role !== "assistant" || a.status !== "done" || b.status !== "done") return false;
+    return fingerprint({ ...a, generationStage: undefined }) === fingerprint({ ...b, generationStage: undefined });
+}
+
+function progressOnlyBackup(snapshot: CreationConversation, base?: HistoryDetail) {
+    if (!base || base.deleted || base.id !== snapshot.id || fingerprint(historyMetadata(base)) !== fingerprint(historyMetadata(snapshot))) return false;
+    const live = base.messages.filter((m) => !m.deleted);
+    if (live.length !== snapshot.messages.length) return false;
+    let stageChanged = false;
+    for (const [index, message] of snapshot.messages.entries()) {
+        const left = historyMessagePayload(message);
+        const right = live[index].data;
+        if (fingerprint(left) === fingerprint(right)) continue;
+        if (!sameCompletedReply(left, right)) return false;
+        stageChanged = true;
+    }
+    return stageChanged;
+}
+
 // One scoped session owns the cache and serializes durable writes. No global array replacement.
 export class CreationHistorySync {
     private cache: Cache = { version: 1, conversations: [], bases: Object.create(null), deleted: [], removedMessages: Object.create(null), conflicts: [] };
@@ -55,7 +77,7 @@ export class CreationHistorySync {
         return item.snapshotId || fingerprint({ id: item.id, at: item.at, local: item.local });
     }
     private publishStatus(status: HistorySyncStatus) {
-        const unresolvedCount = this.cache.conflicts.filter((item) => !item.resolvedAt).length;
+        const unresolvedCount = this.cache.conflicts.filter((item) => !item.resolvedAt && !progressOnlyBackup(item.local, this.cache.bases[item.id])).length;
         const phase = status.phase === "synced" || status.phase === "conflict" ? (unresolvedCount ? "conflict" : "synced") : status.phase;
         this.status = { ...status, phase, backupCount: this.cache.conflicts.length, unresolvedCount };
         this.deps.onStatus(this.status);
@@ -203,6 +225,11 @@ export class CreationHistorySync {
         } else if (!this.cache.deleted.includes(detail.id)) {
             const remote = conversationFromHistory(detail);
             if (local) {
+                for (const message of detail.messages) {
+                    if (!conflicts.has(message.id) || message.deleted || message.id in pending) continue;
+                    const ours = local.messages.find((item) => item.id === message.id);
+                    if (ours && sameCompletedReply(historyMessagePayload(ours), message.data)) conflicts.delete(message.id);
+                }
                 if (conflicts.size) this.backup(detail.id, local);
                 const acknowledged = sent || (base ? conversationFromHistory(base) : undefined);
                 const sameMetadata = acknowledged && fingerprint(historyMetadata(local)) === fingerprint(historyMetadata(acknowledged));
@@ -216,7 +243,7 @@ export class CreationHistorySync {
                 remote.messages = remote.messages.filter((m) => !(m.id in pending));
                 remote.messages = remote.messages.map((message) => {
                     const current = local.messages.find((m) => m.id === message.id);
-                    if (!current || conflicts.has(message.id)) return message;
+                    if (!current || conflicts.has(message.id) || sameCompletedReply(historyMessagePayload(current), historyMessagePayload(message))) return message;
                     const old = known.get(message.id);
                     return old && fingerprint(historyMessagePayload(old)) === fingerprint(historyMessagePayload(current)) ? message : current;
                 });
@@ -262,7 +289,12 @@ export class CreationHistorySync {
                         const base = this.cache.bases[source.id];
                         if (base?.deleted) continue;
                         const known = new Map(base?.messages.map((item) => [item.id, item]) || []);
-                        const dirty = source.messages.filter((message) => !known.get(message.id)?.deleted && fingerprint(historyMessagePayload(message)) !== fingerprint(known.get(message.id)?.data));
+                        const dirty = source.messages.filter((message) => {
+                            const last = known.get(message.id);
+                            if (!last) return true;
+                            const data = historyMessagePayload(message);
+                            return !last.deleted && !sameCompletedReply(data, last.data) && fingerprint(data) !== fingerprint(last.data);
+                        });
                         const removed = Object.entries(this.cache.removedMessages[source.id] || {}).map(([id, revision]) => ({ id, revision }));
                         const metadataDirty = !base || fingerprint(historyMetadata(source)) !== fingerprint(historyMetadata(base));
                         if (!dirty.length && !removed.length && !metadataDirty) continue;

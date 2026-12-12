@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { CreationHistorySync, type HistorySyncStatus } from "@/services/creation-history-sync";
+import { sameCompletedReply, CreationHistorySync, type HistorySyncStatus } from "@/services/creation-history-sync";
 import { historyMessagePayload } from "@/services/creation-history-payload";
 import type { CreationConversation, CreationMessage } from "@/pages/create/creation-types";
 import type { HistoryDetail, HistoryMutation } from "@/services/api/creation-history";
@@ -573,4 +573,13 @@ describe("创作历史离线队列与修订合并", () => {
         expect(JSON.parse(a.disk()).conversations[0].messages[0].resultUrls).toBeUndefined();
         expect(a.value()[0].messages[0].resultUrls).toHaveLength(1);
     });
+});
+
+test("completed replies ignore only transient progress, preserving genuine conflicts", () => {
+    const base = { id: "r1", role: "assistant", status: "done", content: "你好", generationStage: "任务完成", taskIds: ["t"] };
+    const local = { ...base, generationStage: "调用生成模型" };
+    expect(sameCompletedReply(local, base)).toBe(true);
+    for (const patch of [{ status: "pending" }, { content: "变动" }, { taskIds: ["t2"] }, { resultStorageKeys: ["new"] }, { role: "user" }]) {
+        expect(sameCompletedReply(local, { ...base, ...patch })).toBe(false);
+    }
 });

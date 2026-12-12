@@ -136,7 +136,6 @@ import { AgentContextChip } from "./canvas-cloud-agent-composer";
 import { CanvasAgentSkillLibraryModal } from "./canvas-agent-skill-library-modal";
 import { useSkillCuration, curationQuery } from "@/components/skills/skill-curation-browser";
 import { CanvasCloudAgentSettings, agentPermissionLabel, type AgentContextKey } from "./canvas-cloud-agent-settings";
-import { AgentConnectorsBar, type AgentMCPDestination } from "./canvas-cloud-agent-connectors";
 import { AgentOutboxTray, type AgentOutboxPrimaryAction } from "./canvas-cloud-agent-outbox";
 import { useAgentPanelLayout } from "./use-agent-panel-layout";
 import { useAgentPanelDock } from "./use-agent-panel-dock";
@@ -281,8 +280,6 @@ export const CanvasCloudAgentPanel = memo(function CanvasCloudAgentPanel() {
     const updateConfig = useConfigStore((state) => state.updateConfig);
     const reducedMotion = useReducedMotion();
     const [view, setView] = useState<AgentPanelView>("chat");
-    const [settingsSection, setSettingsSection] = useState<"mcp" | undefined>();
-    const [settingsMcpTab, setSettingsMcpTab] = useState<AgentMCPDestination>("connections");
     const [run, setRun] = useState<AgentRun | null>(null);
     const [contextUsage, setContextUsage] = useState<AgentContextUsage>(() => emptyAgentContextUsage(""));
     const [connectionStatus, setConnectionStatus] = useState<"connecting" | "connected" | "reconnecting" | "disconnected">("connecting");
@@ -344,7 +341,7 @@ export const CanvasCloudAgentPanel = memo(function CanvasCloudAgentPanel() {
     const approvalDetail = approval?.detail;
     // 选择器返回节点对象本身：没有审批或目标节点没变时引用不变，不会触发重渲染。
     const approvalTargetGenerating = useGlobalAgentStore((state) => (approvalDetail ? agentApprovalTargetGenerating(approvalDetail, state.canvas?.canvasNodes, state.canvas?.runningNodeId) : undefined));
-    const [permissionMode, setPermissionMode] = useState<AgentPermissionMode>("request_approval");
+    const [permissionMode, setPermissionMode] = useState<AgentPermissionMode>("auto");
     const [contextScope, setContextScope] = useState<AgentContextKey[]>(["canvas"]);
     const [maxCredits, setMaxCredits] = useState("200");
     const [maxGenerationTasks, setMaxGenerationTasks] = useState("0");
@@ -2202,6 +2199,7 @@ export const CanvasCloudAgentPanel = memo(function CanvasCloudAgentPanel() {
         setOutboxEdit(null);
         setForceDispatchId(null);
         setActiveConversationId(id);
+        setPermissionMode("auto");
         setRun(null);
         setUndoStates({});
         setMessages([]);
@@ -2225,7 +2223,7 @@ export const CanvasCloudAgentPanel = memo(function CanvasCloudAgentPanel() {
                 draft: "",
                 localNewCanvasId: canvasId || "global",
                 model: selectedModel || undefined,
-                permissionMode,
+                permissionMode: "auto",
                 skillIds: inheritedSkillIds,
                 createdAt: now,
                 updatedAt: now,
@@ -2863,8 +2861,6 @@ export const CanvasCloudAgentPanel = memo(function CanvasCloudAgentPanel() {
                             {view === "settings" ? (
                                 <motion.div key="settings" className="flex min-h-0 flex-1" initial={{ opacity: 0, x: 18 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 18 }} transition={{ duration: reducedMotion ? 0 : 0.18 }}>
                                     <CanvasCloudAgentSettings
-                                        initialSection={settingsSection}
-                                        initialMcpTab={settingsMcpTab}
                                         theme={theme}
                                         config={config}
                                         selectedModel={selectedModel}
@@ -2985,7 +2981,6 @@ export const CanvasCloudAgentPanel = memo(function CanvasCloudAgentPanel() {
                                                 .finally(() => setExporting(false));
                                         }}
                                         onSettings={() => {
-                                            setSettingsSection(undefined);
                                             setView("settings");
                                         }}
                                         onResetLayout={panelLayout.reset}
@@ -3128,15 +3123,6 @@ export const CanvasCloudAgentPanel = memo(function CanvasCloudAgentPanel() {
                                         onSubmit={handleComposerSubmit}
                                         onEscape={handleComposerEscape}
                                         tray={outboxTray}
-                                        footer={
-                                            <AgentConnectorsBar
-                                                onOpenMCP={(destination) => {
-                                                    setSettingsSection("mcp");
-                                                    setSettingsMcpTab(destination);
-                                                    setView("settings");
-                                                }}
-                                            />
-                                        }
                                         attachments={composerAttachments}
                                         onAddFiles={addComposerFiles}
                                         onRemoveAttachment={removeDraftAttachment}

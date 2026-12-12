@@ -45,11 +45,16 @@ export function useCreationConversationRoute({
     useEffect(() => () => clearCreationConversationNavigation(scope), [scope]);
 
     useEffect(() => {
-        if (!ready || !requested) return;
+        if (!ready) return;
         const identity = `${scope}:${key}:${requested}`;
         if (handled.current === identity) return;
         handled.current = identity;
         if (requested === activeId) return;
+        // An unqualified home visit starts at the composer. Explicit history links still restore a thread.
+        if (!requested) {
+            if (canSelect) latest.current.onNew();
+            return;
+        }
         // 忙碌时拒绝本次切换，不把它排队到生成结束后偷偷执行。
         if (!canSelect || (requested !== "new" && !latest.current.ids.includes(requested))) {
             selectRoute(activeId);
