@@ -104,13 +104,14 @@ for (const toolName of ["generate_media", "generate_media_batch"])
             expect(imageParameterRequest(profile, submitted!, true)).toEqual({ size, imageResolution: resolution, quality, seed: 42, count: 1, transparentBackground });
         };
         const imageDetail = { toolName, arguments: { ...initial, mode: "image", ...(toolName === "generate_media_batch" ? { items: [{ nodeId: "batch-row" }] } : {}) } };
-        const render = (submitting = false, detail: Record<string, unknown> = imageDetail) =>
+        const render = (submitting = false, detail: Record<string, unknown> = imageDetail, autoMode = false) =>
             root.render(
                 <ApprovalCard
                     key={String(detail.toolName)}
                     approval={{ approvalId: "image-approval", detail, reason: detail === imageDetail ? "之前的理由" : "" }}
                     theme={canvasThemes.dark}
                     submitting={submitting}
+                    autoMode={autoMode}
                     onReasonChange={() => {}}
                     onApprove={(settings) => {
                         submitted = settings;
@@ -119,7 +120,13 @@ for (const toolName of ["generate_media", "generate_media_batch"])
                 />,
             );
         try {
+            await act(async () => render(false, imageDetail, true));
+            expect(host.textContent).toContain("此前待确认");
+            expect(host.textContent).toContain("新消息按「自动执行」处理");
+            expect(submitted).toBeUndefined();
+            expect(rejected).toBe(0);
             await act(async () => render());
+            expect(host.textContent).not.toContain("此前待确认");
             expect(host.querySelectorAll(".canvas-agent-approval-reason-toggle, .canvas-agent-approval-reason").length).toBe(0);
             await press("暂不执行");
             expect(rejected).toBe(1);
@@ -177,6 +184,8 @@ for (const toolName of ["generate_media", "generate_media_batch"])
             selected("9:16");
             await press("正在提交");
             expect(submitted).toBeUndefined();
+            await act(async () => render(false, { call: { function: { name: "image_layer_split" } } }));
+            expect(host.querySelector(".canvas-agent-approval-reason-toggle, .canvas-agent-approval-reason")).toBeNull();
             await act(async () => render(false, { toolName: "canvas_apply_ops" }));
             await press("填写拒绝理由（可选）");
             expect(host.querySelector(".canvas-agent-approval-reason")).not.toBeNull();

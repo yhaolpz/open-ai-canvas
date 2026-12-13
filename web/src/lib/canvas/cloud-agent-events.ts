@@ -15,6 +15,13 @@ import { mergeAgentMediaBatchProgress } from "@/lib/canvas/cloud-agent-media-bat
 /** 待用户处理的 Agent 审批（面板状态与事件归约共用）。 */
 export type ApprovalState = { approvalId: string; detail: Record<string, unknown>; reason: string };
 
+/** 审批事件可在重连时重放。只有服务端当前仍在等待的手动审批才可以操作。 */
+export function approvalStateFromRun(run: Pick<AgentRun, "status" | "approval"> | null, previous?: ApprovalState | null): ApprovalState | null {
+    const approval = run?.approval;
+    if (run?.status !== "waiting_approval" || !approval?.approvalId || approval.decision || approval.automatic) return null;
+    return { approvalId: approval.approvalId, detail: approval, reason: previous?.approvalId === approval.approvalId ? previous.reason : approval.reason || "" };
+}
+
 const CANVAS_MUTATION_TOOLS = new Set([
     "canvas_apply_ops",
     "canvas_arrange_nodes",
@@ -87,21 +94,22 @@ export function applyAgentEvent(
         if (nextStatus === "failed") {
             setMessages((current) => upsertRunFailure(current, event, String(payload.failureMessage || "")));
         }
-        if (snapshotApproval && !snapshotApproval.decision && snapshotApproval.approvalId) {
-            setApproval((current) => ({ approvalId: snapshotApproval.approvalId, detail: snapshotApproval, reason: current?.approvalId === snapshotApproval.approvalId ? current.reason : snapshotApproval.reason || "" }));
-        } else {
-            setApproval(null);
-        }
+        setApproval((current) => approvalStateFromRun({ status: nextStatus, approval: snapshotApproval }, current));
         return;
     }
     if (event.type === "approval_decided") {
-        setApproval(null);
+        // 一端已处理的卡片立即从本地缓存移除，迟到的决定不能关闭下一张卡。
+        const id = payload.approvalId;
+        if (id) {
+            setApproval((current) => (current?.approvalId === id ? null : current));
+            setRun((current) => (current?.id === event.runId && current.approval?.approvalId === id ? { ...current, approval: undefined } : current));
+        }
         if (payload.decision === AGENT_APPROVAL_SUPERSEDED_BY_NODE) {
             setMessages((current) =>
                 appendUniqueMessage(current, {
                     id: event.eventId,
                     role: "system",
-                    text: text || "你已在画布节点上直接提交了生成，本次审批已自动关闭；Agent 不会重复提交或扣费。",
+                    text: text || "你已在画布节点上提交生成，本次审批已关闭，Agent 不会重复提交。",
                 }),
             );
             return;
@@ -336,11 +344,8 @@ export function applyAgentEvent(
         setMessages((current) => upsertTextMessage(current, String(payload.messageId || event.eventId), text, false));
         return;
     }
-    if (event.type === "approval_requested") {
-        const approvalId = String(payload.approvalId || "");
-        setApproval((current) => ({ approvalId, detail: payload, reason: current?.approvalId === approvalId ? current.reason : "" }));
-        return;
-    }
+    // 重放可能包含已结束的审批，等同一批事件后的 run_snapshot 确认当前状态再展示。
+    if (event.type === "approval_requested") return;
     if (event.type === "memory_updated") {
         const revisionId = String(payload.revisionId || "");
         const changes = Array.isArray(payload.changes)

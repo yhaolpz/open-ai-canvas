@@ -68,9 +68,9 @@ func (s *Service) cloudAgentExecutionOutput(task *model.Task, initial cloudAgent
 	if !view.FromStart && view.SinceSeq == 0 && len(out.Events) < out.EventCount {
 		out.EventsTruncated = true
 	}
-	out.Approval = state.Approval
-	if cloudAgentRunTerminal(run.Status) {
-		out.Approval = nil
+	// 自动执行也持久化媒体准备态供重试与恢复使用。运行详情和重连快照只返回待用户决定的卡片。
+	if run.Status == "waiting_approval" && state.Approval != nil && !state.Approval.Automatic && state.Approval.Decision == "" {
+		out.Approval = state.Approval
 	}
 	out.PendingPageObservation = cloudAgentPendingPageObservationView(&state)
 	out.Step = state.Step
@@ -294,6 +294,7 @@ func (s *Service) advanceCloudAgent(run *model.CloudAgentExecution) (err error) 
 			if violation := cloudAgentOutputViolation(result.Text, len(calls)); violation != "" {
 				return s.correctCloudAgentOutput(run, &state, violation)
 			}
+			result.Text, calls = cloudAgentChoiceStep(result.Text, calls)
 			if err := validateCloudAgentCalls(calls); err != nil {
 				return s.correctCloudAgentOutput(run, &state, "工具调用无效或重复（callId 不能重复、参数必须是 JSON 对象）")
 			}

@@ -118,6 +118,10 @@ mock.module("@/services/api/agent", () => ({
         generated++;
         throw new Error("测试禁止审批");
     },
+    sendAgentInterjection: async () => {
+        generated++;
+        throw new Error("测试禁止插话");
+    },
 }));
 mock.module("@/services/cloud-agent-conversations", () => ({
     ...history,
@@ -423,6 +427,96 @@ test("手机空缓存接续同画布桌面会话，审批被另一端处理后�
     }
 });
 
+test("恢复或重放自动生成记录不展示旧卡，只有在等人工决定时才显示当前卡", async () => {
+    const approval = { approvalId: "old", call: { id: "call", function: { name: "generate_media", arguments: "{}" } } };
+    const run = { ...makeRun("automatic", "running"), permissionMode: "auto" as const, approval };
+    const initial = { ...chat("local", run), permissionMode: run.permissionMode };
+    const mounted = await mount(initial, [initial]);
+    try {
+        const { event } = subscriptions.at(-1)!;
+        let seq = 4;
+        const push = async (type: string, payload: Record<string, unknown>) => act(async () => event({ eventId: `event-${++seq}`, runId: run.id, seq: type === "run_status" ? 0 : seq, type, payload, createdAt: run.updatedAt }));
+        expect(conversationUI.approval).toBeNull();
+        await push("approval_requested", approval);
+        expect(conversationUI.approval).toBeNull();
+        await push("run_status", { status: "running", revision: 2, approval });
+        expect(conversationUI.approval).toBeNull();
+        await push("run_status", { status: "waiting_approval", revision: 3, approval: { ...approval, automatic: true } });
+        expect(conversationUI.approval).toBeNull();
+        await push("run_status", { status: "waiting_approval", revision: 4, approval: { ...approval, approvalId: "manual" } });
+        expect(conversationUI.approval?.approvalId).toBe("manual");
+        await push("approval_decided", { approvalId: "old", automatic: true, decision: "approve" });
+        expect(conversationUI.approval?.approvalId).toBe("manual");
+        await push("approval_decided", { approvalId: "manual", decision: "reject" });
+        expect(conversationUI.approval).toBeNull();
+        await persist();
+        expect(local.find((chat) => chat.id === activeId)?.run?.approval).toBeUndefined();
+        await push("run_status", { status: "rejected", revision: 5 });
+        await push("run_status", { status: "waiting_approval", revision: 4, approval });
+        expect(conversationUI.approval).toBeNull();
+        expect(generated).toBe(0);
+        expect(sent).toHaveLength(0);
+    } finally {
+        await mounted.close();
+    }
+});
+
+test("切换为自动不替用户同意原审批，跨权限插话排队为新一轮并使用发送时的权限", async () => {
+    const waiting = makeRun("waiting", "waiting_approval");
+    waiting.approval = { approvalId: "manual", call: { id: "call", function: { name: "generate_media", arguments: "{}" } } };
+    const initial = chat("local", waiting);
+    const mounted = await mount(initial, [initial]);
+    try {
+        capabilitiesOverride = async () => ({ permissionModes: ["request_approval", "read_only", "auto"], skills: true });
+        await act(async () => controls.onPermissionChange("auto"));
+        expect(mounted.host.textContent).toContain("本轮使用「request_approval」，新消息使用「auto」");
+        expect(conversationUI.autoMode).toBe(true);
+        expect(composer.interjectable).toBe(false);
+        await act(async () => composer.onPromptChange("继续生成下一组关键帧"));
+        await act(async () => composer.onSubmit({ alternate: true }));
+        expect(composer.tray.props.outbox.items[0].settings.permissionMode).toBe("auto");
+        expect(conversationUI.approval?.approvalId).toBe("manual");
+        expect(sent).toHaveLength(0);
+        expect(generated).toBe(0);
+        await act(async () => controls.onPermissionChange("read_only"));
+        await persist();
+        expect(local.find((item) => item.id === activeId)?.permissionMode).toBe("read_only");
+        await act(async () => {
+            subscriptions.at(-1)!.event({ eventId: "completed", runId: waiting.id, seq: 0, type: "run_status", payload: { status: "completed", revision: 2 }, createdAt: waiting.updatedAt });
+            await settle();
+        });
+        expect(sendInputs).toHaveLength(1);
+        expect(sendInputs[0]).toMatchObject({ permissionMode: "auto", prompt: "继续生成下一组关键帧" });
+        expect(controls.permissionMode).toBe("read_only");
+        expect(generated).toBe(0);
+    } finally {
+        await mounted.close();
+    }
+});
+
+test("助手出现新问题时，之前排队的继续不会自动当作回答", async () => {
+    const run = makeRun("question-turn", "running");
+    const initial = chat("local", run);
+    const mounted = await mount(initial, [initial]);
+    try {
+        await act(async () => composer.onPromptChange("继续"));
+        await act(async () => composer.onSubmit());
+        expect(composer.tray.props.outbox.items[0].text).toBe("继续");
+        await act(async () => {
+            const { event } = subscriptions.at(-1)!;
+            event({ eventId: "question", runId: run.id, seq: 5, type: "user_question", payload: { question: "先生成哪组镜头？", options: [{ label: "第一幕" }, { label: "第二幕" }] }, createdAt: run.updatedAt });
+            event({ eventId: "finished", runId: run.id, seq: 0, type: "run_status", payload: { status: "completed", revision: 2 }, createdAt: run.updatedAt });
+            await settle();
+        });
+        expect(composer.tray.props.outbox.paused?.reason).toBe("question");
+        expect(composer.tray.props.outbox.items[0].text).toBe("继续");
+        expect(generated).toBe(0);
+        expect(sendInputs).toHaveLength(0);
+    } finally {
+        await mounted.close();
+    }
+});
+
 test("旧轮次结束后仍发现手机新轮次，电脑下一条消息使用最新 child 续接", async () => {
     const first = chat("desktop-local", makeRun("first"));
     const mounted = await mount(first, [chat("server", makeRun("first"))]);
@@ -654,6 +748,43 @@ test("开源镜像助手保留审批模式且不发送预算", async () => {
         expect(sendInputs[0]).not.toHaveProperty("budget");
     } finally {
         await mounted.close();
+        useUserStore.setState({ user, features });
+    }
+});
+
+test("云端旧轮次和刷新不覆盖手选权限，镜像自动及只读续发均不带预算", async () => {
+    const initial = { ...chat("local", { ...makeRun("previous"), model: "ahab-qwen38" }), model: "ahab-qwen38" };
+    const mounted = await mount(initial, [initial]);
+    const { features, user, setUser } = useUserStore.getState();
+    let restored: CloudAgentConversation;
+    try {
+        await act(async () => controls.onPermissionChange("auto"));
+        await focus();
+        await persist();
+        restored = local.find((item) => item.id === activeId)!;
+        expect(restored.permissionMode).toBe("auto");
+    } finally {
+        await mounted.close();
+    }
+    const reloaded = await mount(restored, [initial]);
+    try {
+        capabilitiesOverride = async () => ({ permissionModes: ["request_approval", "read_only", "auto"], skills: true });
+        await act(async () => setUser({ ...user!, studioOwner: true }));
+        expect(controls.permissionMode).toBe("auto");
+        for (const mode of ["auto", "read_only"] as const) {
+            await act(async () => controls.onPermissionChange(mode));
+            await act(async () => composer.onPromptChange(`使用 ${mode}`));
+            await act(async () => {
+                composer.onSubmit();
+                await settle();
+            });
+            expect(sendInputs.at(-1)).toMatchObject({ channelId: "ahab-comfy", permissionMode: mode });
+            expect(sendInputs.at(-1)).not.toHaveProperty("budget");
+        }
+        expect(sendInputs).toHaveLength(2);
+        expect(generated).toBe(0);
+    } finally {
+        await reloaded.close();
         useUserStore.setState({ user, features });
     }
 });

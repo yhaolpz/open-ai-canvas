@@ -15,7 +15,7 @@ const conversationProps = { theme: canvasThemes.light, references: [], approval:
 test("empty Agent conversation hides skill actions before the administrator session loads", () => {
     const html = renderToStaticMarkup(<AgentConversation {...conversationProps} messages={[]} busy={false} nodeCount={0} onChooseSkill={noop} onDraftPrompt={noop} />);
     expect(html).toContain("agent-welcome-orb");
-    expect(html).toContain("让灵感，慢慢成形");
+    expect(html).toContain("今天想创作什么？");
     expect(html.match(/type="button"/g)).toHaveLength(2);
     expect(html).not.toContain("选择技能，开始创作");
     expect(html.match(/disabled=""/g)).toHaveLength(1);

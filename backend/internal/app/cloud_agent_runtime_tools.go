@@ -736,16 +736,11 @@ func (s *Service) advanceCloudAgentTool(run *model.CloudAgentExecution, state *c
 		}
 		if call.Function.Name == agenttool.AskUser && toolErr == nil {
 			payload, _ := result.(map[string]any)
-			if payload["phase"] == "question" {
-				state.event(run.ID, "user_question", payload)
-				cloudAgentRecordToolResult(current, state, call, result, nil)
-				skipRemainingCloudAgentCalls(run.ID, state)
-				current.Status = "completed"
-				return cloudAgentSave(current, state)
-			}
-			// The server-side round limit turns further questions into a normal
-			// tool result so the model must continue with safe defaults.
+			cloudAgentDropInterjections(run.ID, "正在等你选择下一步，之前的消息不会当作回答", state)
+			state.event(run.ID, "user_question", payload)
 			cloudAgentRecordToolResult(current, state, call, result, nil)
+			skipRemainingCloudAgentCalls(run.ID, state)
+			current.Status = "completed"
 			return cloudAgentSave(current, state)
 		}
 		cloudAgentRecordToolResult(current, state, call, result, toolErr)

@@ -34,12 +34,12 @@ export function agentPlanVisible(items: readonly CloudAgentPlanItem[]): boolean 
     return items.length > 0 && items.some((entry) => entry.status !== "done");
 }
 
-type QuestionCarrier = { role: string; question?: CloudAgentUserQuestion };
+type QuestionCarrier = { role: string; interjection?: string; question?: CloudAgentUserQuestion };
 
 /**
  * 挑出**当前还没作答**的那道提问。
  *
- * 取最后一条带 question 的消息；如果它之后已经有用户消息，说明用户答过了，面板收起。
+ * 取最后一条带 question 的消息；如果它之后已经有用户的新一轮回复，说明用户答过了，面板收起。
  *
  * 为什么需要它：运行中输入框是禁用的，模型在正文里提问用户根本答不了
  * （生产实测它连问 4 轮、白烧十几步）。`ask_user` 让本轮干净收尾并把问题结构化，
@@ -54,9 +54,9 @@ export function pendingAgentQuestion(messages: readonly QuestionCarrier[]): Clou
         }
     }
     if (index < 0) return undefined;
-    // 之后只要出现过用户发言，就说明这道题已经答过了。
+    // 插话属于上一轮，回放或延迟到达都不能作为对新问题的回答。
     for (let cursor = index + 1; cursor < messages.length; cursor += 1) {
-        if (messages[cursor].role === "user") return undefined;
+        if (messages[cursor].role === "user" && !messages[cursor].interjection) return undefined;
     }
     return messages[index].question;
 }

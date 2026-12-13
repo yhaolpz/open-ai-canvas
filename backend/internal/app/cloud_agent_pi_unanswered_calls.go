@@ -32,7 +32,7 @@ import (
 // 重发指引必须按对象区分：分镜等工具的 snapshotHash 是节点级的，同批第一个调用只改变
 // 它自己目标对象的快照——修改同一对象的剩余调用要用回执里的最新快照更新参数；修改其他
 // 对象的调用原快照仍然有效，照原参数重发即可，把回执快照填进去反而必然撞锁。
-const cloudAgentPiUnansweredCallText = `{"error":"该工具调用未被执行：同一步里排在前面的操作进入了用户审批（或本轮被中断），它从未运行。如仍需要它的结果，请重新调用；若它携带 snapshotHash 且与恢复提示回执修改的是同一对象，用回执里的最新 snapshotHash 更新参数；目标对象不同或没有回执时，按原参数重发；重发仍被快照拒绝就先重新读取目标对象再改。","errorClass":"approval_deferred","errorClassLabel":"审批暂停未执行","requiredAction":"resend"}`
+const cloudAgentPiUnansweredCallText = `{"error":"本批提前暂停，该工具调用未被执行。如仍需要它的结果，请按本轮权限重新调用；若它携带 snapshotHash 且与恢复提示回执修改的是同一对象，用回执里的最新 snapshotHash 更新参数；目标对象不同或没有回执时，按原参数重发；重发仍被快照拒绝就先重新读取目标对象再改。","errorClass":"approval_deferred","errorClassLabel":"本批暂停未执行","requiredAction":"resend"}`
 
 // cloudAgentPiApprovalPauseText 是工具进入审批时交给运行时的占位结果。
 const cloudAgentPiApprovalPauseText = "操作正在等待用户审批。"

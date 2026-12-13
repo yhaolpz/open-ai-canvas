@@ -108,11 +108,7 @@ export const AgentLauncher = memo(function AgentLauncher({
     const clip = bundleManifest ? agentAvatarClipForState(appearance, avatarState, bundleManifest) : "";
     const clipFile = bundleManifest?.clips[clip] || "";
     const mediaURL =
-        !compactLauncher && appearance.avatarType === "bundle" && clipFile
-            ? appearance.avatarBundleResourceId
-                ? agentAvatarBundleFileURL(appearance.avatarBundleResourceId, clipFile, assetScope, appearanceRevision)
-                : builtinAvatarURL(clipFile)
-            : "";
+        !compactLauncher && appearance.avatarType === "bundle" && clipFile ? (appearance.avatarBundleResourceId ? agentAvatarBundleFileURL(appearance.avatarBundleResourceId, clipFile, assetScope, appearanceRevision) : builtinAvatarURL(clipFile)) : "";
     const [mediaError, setMediaError] = useState(false);
     const [readyBundleURL, setReadyBundleURL] = useState("");
     useEffect(() => setMediaError(false), [mediaURL]);
@@ -195,7 +191,9 @@ export const AgentLauncher = memo(function AgentLauncher({
                 {showBuiltinPoster ? <img src={builtinAvatarURL("mascot-idle.webp")} className="canvas-agent-launcher-poster" alt="" aria-hidden="true" draggable={false} width={320} height={288} /> : null}
                 {studioLauncher ? (
                     <>
-                        <span className="studio-assistant-glyph" aria-hidden="true"><MessageCircleMore /></span>
+                        <span className="studio-assistant-glyph" aria-hidden="true">
+                            <MessageCircleMore />
+                        </span>
                         {capsule ? <span className="studio-assistant-label">{capsuleText}</span> : null}
                     </>
                 ) : capsule ? (
@@ -493,9 +491,7 @@ export function AgentContextRing({ view, theme }: { view: AgentContextUsageView;
                         </ul>
                     ) : null}
                     <div className="agent-context-panel-foot">
-                        <span>
-                            {sourceLabel}
-                        </span>
+                        <span>{sourceLabel}</span>
                         {view.compactAtTokens ? <span>压缩线 {formatContextCount(view.compactAtTokens)}</span> : null}
                     </div>
                     {view.compactionError ? (
@@ -592,6 +588,7 @@ export function AgentConversation({
     onChooseSkill,
     onDraftPrompt,
     approval,
+    autoMode,
     approvalTargetGenerating,
     approvalSubmitting,
     approvalBlockedReason,
@@ -622,6 +619,7 @@ export function AgentConversation({
     /** 欢迎页的创作入口只填草稿；历史恢复完成前不提供。 */
     onDraftPrompt?: (prompt: string) => void;
     approval: ApprovalState | null;
+    autoMode?: boolean;
     approvalTargetGenerating?: CanvasNodeData;
     approvalSubmitting: boolean;
     /** 审批卡暂时不能提交的原因；见 ApprovalCard.blockedReason。 */
@@ -774,6 +772,7 @@ export function AgentConversation({
                         <ApprovalCard
                             key={approval.approvalId}
                             approval={approval}
+                            autoMode={autoMode}
                             theme={theme}
                             submitting={approvalSubmitting}
                             blockedReason={approvalBlockedReason}
@@ -899,6 +898,7 @@ export function ComposerControls({
 
 export function ApprovalCard({
     approval,
+    autoMode,
     theme,
     submitting,
     blockedReason,
@@ -909,6 +909,7 @@ export function ApprovalCard({
     onReject,
 }: {
     approval: ApprovalState;
+    autoMode?: boolean;
     theme: CanvasTheme;
     /** 本机的审批请求正在提交。 */
     submitting: boolean;
@@ -953,7 +954,8 @@ export function ApprovalCard({
             : "";
     const action = agentApprovalPresentation(approval.detail);
     const toolName = (approval.detail.call as AgentApproval["call"] | undefined)?.function?.name || approval.detail.toolName;
-    const isMediaGeneration = action.kind === "media_generation" || action.kind === "media_batch" || toolName === "generate_media" || toolName === "generate_media_batch";
+    const isMediaGeneration = action.kind === "media_generation" || action.kind === "media_batch" || toolName === "generate_media" || toolName === "generate_media_batch" || toolName === "image_layer_split";
+    const previousRequest = isMediaGeneration && autoMode && !targetGenerating;
     return (
         <section className="canvas-agent-approval-card" aria-label={action.title}>
             <div className="canvas-agent-approval-header">
@@ -961,11 +963,16 @@ export function ApprovalCard({
                     <ShieldCheck className="size-4" />
                 </span>
                 <h3>{action.title}</h3>
-                <span className="canvas-agent-approval-badge">{targetGenerating ? "已在节点中生成" : "等待你的确认"}</span>
+                <span className="canvas-agent-approval-badge">{targetGenerating ? "已在节点中生成" : previousRequest ? "此前待确认" : "等待你的确认"}</span>
             </div>
             <p className="canvas-agent-approval-description" style={{ color: theme.node.muted }}>
                 {action.description}
             </p>
+            {previousRequest ? (
+                <p className="canvas-agent-approval-description" role="status" style={{ color: theme.node.muted }}>
+                    这条请求已暂停，需单独处理。新消息按「自动执行」处理。
+                </p>
+            ) : null}
             {action.items.length ? (
                 <div className="canvas-agent-approval-items" aria-label="涉及节点">
                     {action.items.map((item, index) => (

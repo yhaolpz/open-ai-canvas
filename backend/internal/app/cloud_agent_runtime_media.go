@@ -417,20 +417,18 @@ func recordCloudAgentDecision(state *cloudAgentRuntime, decision, reason string)
 	}
 }
 
-// Only a direct user decision may carry a v25 local draft across this
-// deployment. Keep its original manual media boundary for this run. Normal
-// reads, worker retries, and new requests do not enter this migration.
-func (s *Service) cloudAgentForDecision(run *model.CloudAgentExecution, approvalID string) (cloudAgentRuntime, error) {
+// Only a direct user decision may carry a legacy local draft across this
+// deployment. The pending card stays manual, but later calls retain the
+// permission mode chosen for this run. Reads and retries do not migrate it.
+func (s *Service) cloudAgentForDecision(run *model.CloudAgentExecution, approvalID string, initial cloudAgentState) (cloudAgentRuntime, error) {
 	state, err := s.cloudAgentDecodeForExecution(run)
-	if err == nil || run.Status != "waiting_approval" || !state.Request.localStudio() ||
+	if run.Status != "waiting_approval" || !state.Request.localStudio() ||
 		state.Request.PermissionMode == "read_only" || state.Approval == nil || state.Approval.ID != approvalID ||
 		state.Approval.Decision != "" || state.Approval.Automatic || !cloudAgentMediaTool(state.Approval.Call.Function.Name) {
 		return state, err
 	}
 	old := state.Policy
-	if old.SystemPolicyVersion != 25 || old.MediaPolicyVersion != 25 ||
-		old.SystemPolicyHash != "0e34bb3d9839b23ffa4bd11c618d47b818815149840aa55a6556e520f5555ee7" ||
-		old.MediaPolicyHash != "0a9405edcc1c278cabadc116017ef1aea166cb123c21caf1817804813535a1b2" {
+	if !old.studioV25() && !old.studioV26() {
 		return state, err
 	}
 	var args cloudAgentMediaArgs
@@ -450,7 +448,12 @@ func (s *Service) cloudAgentForDecision(run *model.CloudAgentExecution, approval
 	if err := s.refreshCloudAgentRoleAuthorization(run.UserID, &checked); err != nil {
 		return state, err
 	}
-	checked.Request.PermissionMode = "request_approval"
+	// v25 旧卡在 v26 被人工处理时曾误把整轮改为请求审批。只依同一根任务冻结的原始授权恢复后续步骤。
+	if old.studioV26() && checked.Request.PermissionMode == "request_approval" &&
+		initial.Policy.studioV25() && initial.Request.localStudio() && initial.Request.PermissionMode == "auto" &&
+		initial.Fingerprint != "" && initial.Fingerprint == checked.Fingerprint {
+		checked.Request.PermissionMode = "auto"
+	}
 	_, appearance, readErr := s.readAppearance()
 	if readErr != nil {
 		return state, readErr
@@ -461,7 +464,7 @@ func (s *Service) cloudAgentForDecision(run *model.CloudAgentExecution, approval
 	}
 	old.SystemPolicyVersion, old.MediaPolicyVersion = next.SystemPolicyVersion, next.MediaPolicyVersion
 	old.SystemPolicyHash, old.MediaPolicyHash = next.SystemPolicyHash, next.MediaPolicyHash
-	if next.SystemPolicyVersion != 26 || old != next {
+	if next.SystemPolicyVersion != 27 || old != next {
 		return state, err
 	}
 	checked.Policy, checked.Canonical.SystemPrompt = next, system
@@ -492,14 +495,15 @@ func (s *Service) DecideCloudAgentApproval(userID, id, approvalID, decision, rea
 	if len(reason) > 2000 {
 		return BadAuthRequest("审批理由过长")
 	}
-	if _, _, err := s.cloudAgentTask(userID, id); err != nil {
+	_, initial, err := s.cloudAgentTask(userID, id)
+	if err != nil {
 		return err
 	}
 	run, err := s.repo.CloudAgent(userID, id)
 	if err != nil {
 		return err
 	}
-	state, err := s.cloudAgentForDecision(run, approvalID)
+	state, err := s.cloudAgentForDecision(run, approvalID, initial)
 	if err != nil {
 		return err
 	}
@@ -536,7 +540,7 @@ func (s *Service) DecideCloudAgentApproval(userID, id, approvalID, decision, rea
 			if err != nil {
 				return err
 			}
-			state, err = s.cloudAgentForDecision(run, approvalID)
+			state, err = s.cloudAgentForDecision(run, approvalID, initial)
 			if err != nil {
 				return err
 			}
@@ -663,7 +667,7 @@ func (s *Service) finishApprovedCloudAgentMedia(ctx context.Context, userID, id,
 func cloudAgentApprovalResumePrompt(state *cloudAgentRuntime) string {
 	if reason, ok := cloudAgentLastAdmissionFailure(state); ok {
 		prompt := "生成提交前校验未通过：" + reason +
-			"\n这次没有提交任务。需要继续时按原因修正参数或重新读取后再调用一次，新的调用仍按权限审批；不再需要就向用户说明原因。"
+			"\n这次没有提交任务。需要继续时按原因修正参数或重新读取后按本轮权限再调用一次；不再需要就向用户说明原因。"
 		if state.CallIndex < len(state.Calls) {
 			prompt += " 你上一步同批发出的其余调用未被执行，仍需要请重发。"
 		}
@@ -673,7 +677,7 @@ func cloudAgentApprovalResumePrompt(state *cloudAgentRuntime) string {
 		prompt := "当前操作已执行完成，结果如下：\n" + receipt +
 			"\n该操作不要重复调用。结果里是目标对象的最新状态（含 snapshotHash）；继续写同一对象必须基于它，否则会因快照过期被拒绝。"
 		if state.CallIndex < len(state.Calls) {
-			prompt += " 你上一步同批发出的其余调用未被执行（每个审批周期只放行一个操作），仍需要请重发。"
+			prompt += " 你上一步同批发出的其余调用未被执行，如仍需要，请按本轮权限继续。"
 		}
 		return prompt
 	}

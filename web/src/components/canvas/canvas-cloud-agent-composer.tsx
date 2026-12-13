@@ -224,6 +224,7 @@ export function AgentChatComposer({
     onSubmit,
     onEscape,
     primaryDisabled,
+    interjectable = true,
     onAddFiles,
     onRemoveAttachment,
     onRetryAttachment,
@@ -261,6 +262,8 @@ export function AgentChatComposer({
     onEscape?: () => void;
     /** 只禁用主按钮和普通 Enter（例如队列已满）；⌘/Ctrl+Enter 仍交给 onSubmit，由调用方决定能否插话。 */
     primaryDisabled?: boolean;
+    /** 正在运行的轮次必须与新消息权限一致，才提示用户快捷插话。 */
+    interjectable?: boolean;
     /** 输入卡片上方、同一张外壳里的内容（排队消息条）。 */
     tray?: ReactNode;
     onStop?: () => void | Promise<void>;
@@ -335,8 +338,8 @@ export function AgentChatComposer({
             ? "保存修改 · Enter（Esc 取消）"
             : submitMode === "queue"
               ? primaryDisabled
-                  ? `排队已满，先移出一条；${modifierEnter} 仍可直接插话`
-                  : `排队：本轮结束后依次发送 · Enter；${modifierEnter} 直接插话`
+                  ? `排队已满，先移出一条${interjectable ? `，或用 ${modifierEnter} 直接插话` : ""}`
+                  : `排队 · Enter${interjectable ? ` · ${modifierEnter} 直接插话` : ""}`
               : "发送：Enter 或 ⌘/Ctrl+Enter 发送，Shift+Enter 换行");
     const activeSlashIndex = Math.min(Math.max(slashIndex, 0), Math.max(slashCandidates.length - 1, 0));
 

@@ -86,6 +86,22 @@ for (const kind of ["choice", "form"] as const) {
     });
 }
 
+test("四个推进方向渲染为按钮，重新渲染不会代选，只有点击才回答", async () => {
+    const labels = ["把 7 张关键帧绑定到分镜脚本对应行", "继续生成第二幕（镜头 8–13）的关键帧", "调整某个镜头的提示词后重新生成", "搭分镜看板，按幕归组方便整体管理"];
+    const question = { questionId: "next-act", kind: "choice" as const, question: "接下来你想怎么推进？", options: labels.map((label) => ({ label })) };
+    const fixture = await questionFixture(question);
+    try {
+        await fixture.render({ ...question });
+        const cards = fixture.host.querySelectorAll<HTMLButtonElement>("button.agent-reply-option");
+        expect([...cards].map((card) => card.title)).toEqual(labels);
+        expect(fixture.answers).toEqual([]);
+        await act(async () => cards[2].click());
+        expect(fixture.answers).toEqual([labels[2]]);
+    } finally {
+        await fixture.dispose();
+    }
+});
+
 test("选择题正常提交选项和默认方案", async () => {
     const fixture = await questionFixture({ question: "创作方向", options: [{ label: "制作短片" }] });
     try {

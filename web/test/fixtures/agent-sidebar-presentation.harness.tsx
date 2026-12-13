@@ -294,7 +294,7 @@ function SidebarFixture() {
 test("管理员空会话恢复原光球、居中欢迎文案和三个入口，输入仍可操作", async () => {
     await render(<SidebarFixture />);
     expect(host.querySelector(".agent-welcome-orb")).not.toBeNull();
-    expect(host.querySelector(".agent-welcome-intro h2")?.textContent).toContain("让灵感，慢慢成形");
+    expect(host.querySelector(".agent-welcome-intro h2")?.textContent).toBe("今天想创作什么？");
     expect(host.querySelectorAll(".agent-welcome-actions button")).toHaveLength(3);
     expect(host.querySelector(".agent-welcome-footnote")?.textContent).toBe("先聊想法，再决定下一步");
     expect(host.querySelector(".agent-conversation-starter")).toBeNull();
@@ -420,7 +420,7 @@ test("显式浮窗偏好保留，改视口或开关面板不会重置偏好", as
     await viewport(700);
     await viewport(1440);
     expect(layout()).toBe("floating");
-    await click("收起 Agent");
+    await click("收起助手");
     await click("重新打开 Agent");
     expect(layout()).toBe("floating");
     expect(useGlobalAgentStore.getState().dock.width).toBe(468);
@@ -429,7 +429,7 @@ test("显式浮窗偏好保留，改视口或开关面板不会重置偏好", as
 test("标题历史、新建、更多停靠与关闭均可点击，切换和开关保留输入", async () => {
     await render(<SidebarFixture />);
     expect(host.querySelector(".agent-panel-context")).toBeNull();
-    await click("历史对话，当前：短片创作");
+    await click("切换历史对话 · 短片创作");
     await click("新建对话");
     expect(historyClicks).toBe(1);
     expect(newClicks).toBe(1);
@@ -439,7 +439,7 @@ test("标题历史、新建、更多停靠与关闭均可点击，切换和开�
     expect(editorText()).toBe("第二行镜头还没发送");
     await menu("停靠到画布右侧");
     expect(host.querySelector('[data-testid="sidebar"]')?.getAttribute("data-layout")).toBe("docked");
-    await click("收起 Agent");
+    await click("收起助手");
     expect(host.querySelector('[aria-label="Agent 输入"]')).toBeNull();
     await click("重新打开 Agent");
     expect(editorText()).toBe("第二行镜头还没发送");

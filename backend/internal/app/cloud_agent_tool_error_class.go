@@ -124,7 +124,7 @@ func cloudAgentToolErrorLabel(class string) string {
 	case cloudAgentToolErrorAdmission:
 		return "媒体生成准入失败"
 	case cloudAgentToolErrorApprovalDeferred:
-		return "审批暂停未执行"
+		return "本批暂停未执行"
 	case cloudAgentToolErrorExternalUncertain:
 		return "外部操作结果待核对"
 	default:

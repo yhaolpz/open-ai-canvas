@@ -148,7 +148,7 @@
   },
   {
     "function": {
-      "description": "创作目标仍有未解决且会实质改变结果的选择时才调用。本轮只问一次：单项用 options，多项相关偏好用 fields 合并为可编辑紧凑表单（最多16项，可用 section 分组，一次问完），并给出推荐值；长流程开工前的问卷设 recordDecision=true，用户提交后画布会生成「决策确认单」；模型等低频项可选并默认自动推荐。用户已明确方向、授权自主决定或说“按推荐/直接开始”时不问；不要把无依据的猜测当作安全默认。本轮就此收尾，用户提交后自动续轮；服务端最多允许 2 轮确认。",
+      "description": "请用户选择下一步或决定创作方向时必须调用，单项用 options，多项相关偏好用 fields 合并为可编辑紧凑表单（最多16项，可用 section 分组），给出推荐值。长流程开工前的问卷设 recordDecision=true，用户提交后画布会生成「决策确认单」。用户已明确方向或委托你决定时不重复询问。提问后立即停止，等待用户作答，即使自动执行也不能代选、猜测答案或继续操作。",
       "name": "ask_user",
       "parameters": {
         "additionalProperties": false,
@@ -250,12 +250,6 @@
             "minItems": 1,
             "type": "array"
           },
-          "maxRounds": {
-            "description": "可选确认上限；服务端以固定上限为准",
-            "maximum": 2,
-            "minimum": 1,
-            "type": "integer"
-          },
           "options": {
             "items": {
               "additionalProperties": false,
@@ -289,12 +283,6 @@
           "recordDecision": {
             "description": "true=用户提交后在画布生成「决策确认单」Markdown 节点，后续步骤以它为准",
             "type": "boolean"
-          },
-          "round": {
-            "description": "可选确认轮次；服务端以持久化轮次为准",
-            "maximum": 2,
-            "minimum": 1,
-            "type": "integer"
           }
         },
         "required": [

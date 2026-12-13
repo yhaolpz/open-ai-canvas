@@ -2,6 +2,7 @@ package app
 
 import (
 	"encoding/json"
+	"strconv"
 	"strings"
 
 	"yingce/backend/internal/model"
@@ -112,6 +113,15 @@ func cloudAgentContinuationReply(task *model.Task, run *CloudAgentRun) (string, 
 	for _, event := range run.Events {
 		if event.Type == "assistant_message" {
 			text = stringValue(event.Payload["text"])
+		}
+		if event.Type == "user_question" && event.Payload["kind"] == "choice" {
+			// 旧调度器的文本历史不带工具回执。保留选项顺序，便于用户回复“第二个”。
+			text = strings.TrimSpace(text + "\n" + stringValue(event.Payload["question"]))
+			options, _ := event.Payload["options"].([]any)
+			for index, option := range options[:min(len(options), 6)] {
+				item, _ := option.(map[string]any)
+				text += "\n" + strconv.Itoa(index+1) + ". " + stringValue(item["label"])
+			}
 		}
 		if event.Type == "generation_task_created" {
 			addSubmitted(stringValue(event.Payload["taskId"]))

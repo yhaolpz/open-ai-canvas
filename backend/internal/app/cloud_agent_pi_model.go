@@ -410,6 +410,7 @@ func (s *Service) runCloudAgentModelStep(ctx context.Context, userID, runID stri
 			}
 			return nil, true, &cloudAgentPiOutputLimitError{Detail: violation}
 		}
+		result.Text, result.ToolCalls = cloudAgentChoiceStep(result.Text, result.ToolCalls)
 	}
 	finishText := result.Text
 	finishReasoning := cloudAgentStepReasoning{Text: result.Reasoning, Wire: result.ReasoningWire, Blocks: result.ReasoningBlocks}

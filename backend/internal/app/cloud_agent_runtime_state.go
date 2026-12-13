@@ -106,7 +106,7 @@ func cloudAgentDecodeForExecution(run *model.CloudAgentExecution) (cloudAgentRun
 	if err != nil {
 		return state, WrapAppError(409, "Agent 运行记录无法安全恢复；请新建一轮消息", err)
 	}
-	if err := validateCloudAgentPolicySnapshot(state.Policy); err != nil {
+	if err := validateCloudAgentRunPolicy(state.Policy, state.Request.localStudio()); err != nil {
 		return state, WrapAppError(409, "Agent 运行使用旧版执行合同，无法继续原运行；请新建一轮消息", err)
 	}
 	return state, nil
@@ -314,6 +314,22 @@ func validateCloudAgentRuntime(run *model.CloudAgentExecution, state *cloudAgent
 }
 
 func validateCloudAgentPolicySnapshot(snapshot cloudAgentPolicySnapshot) error {
+	return validateCloudAgentRunPolicy(snapshot, false)
+}
+
+func (p cloudAgentPolicySnapshot) studioV25() bool {
+	return p.SystemPolicyVersion == 25 && p.MediaPolicyVersion == 25 &&
+		p.SystemPolicyHash == "0e34bb3d9839b23ffa4bd11c618d47b818815149840aa55a6556e520f5555ee7" &&
+		p.MediaPolicyHash == "0a9405edcc1c278cabadc116017ef1aea166cb123c21caf1817804813535a1b2"
+}
+
+func (p cloudAgentPolicySnapshot) studioV26() bool {
+	return p.SystemPolicyVersion == 26 && p.MediaPolicyVersion == 26 &&
+		p.SystemPolicyHash == "91ace060de9eb7050a1d336823baf56b699651b55cf69397412c4b51b4eaf78c" &&
+		p.MediaPolicyHash == "a212a7672e47513fd71d8a0c2baa93d4bf01afcd462aa7049a4f538f137c7216"
+}
+
+func validateCloudAgentRunPolicy(snapshot cloudAgentPolicySnapshot, localStudio bool) error {
 	if err := validateCloudAgentPolicySnapshotStructure(snapshot); err != nil {
 		return err
 	}
@@ -329,6 +345,12 @@ func validateCloudAgentPolicySnapshot(snapshot cloudAgentPolicySnapshot) error {
 	system, media, err := prompts.LoadAgentPolicies()
 	if err != nil {
 		return fmt.Errorf("load Agent runtime policies: %w", err)
+	}
+	// v27 调整了提问方式。在途本机任务可沿用其冻结的 v26 提示词和权限，能力合同仍需完全一致。
+	if localStudio && system.Version == 27 && snapshot.studioV26() &&
+		snapshot.SystemPolicyID == system.ID && snapshot.MediaPolicyID == media.ID &&
+		snapshot.CapabilitySetHash == cloudAgentCapabilitySetHash() {
+		return nil
 	}
 	if snapshot.SystemPolicyID != system.ID || snapshot.SystemPolicyVersion != system.Version || snapshot.MediaPolicyID != media.ID || snapshot.MediaPolicyVersion != media.Version {
 		return errors.New("Agent runtime policy version is unsupported")

@@ -141,7 +141,7 @@ import { useAgentPanelLayout } from "./use-agent-panel-layout";
 import { useAgentPanelDock } from "./use-agent-panel-dock";
 import { useAgentReasoningPreference } from "./use-agent-reasoning-preference";
 import "./canvas-cloud-agent.css";
-import { appendAgentError, appendUniqueMessage, applyAgentEvent, positiveNumber, type ApprovalState } from "./canvas-cloud-agent-events";
+import { appendAgentError, appendUniqueMessage, applyAgentEvent, approvalStateFromRun, positiveNumber, type ApprovalState } from "./canvas-cloud-agent-events";
 import { AgentContextRing, AgentConversation, AgentHeader, AgentHistory, AgentLauncher, ComposerControls } from "./canvas-cloud-agent-panel-parts";
 import { ModelPicker } from "@/components/model-picker";
 import { useAppearanceStore } from "@/stores/use-appearance-store";
@@ -222,12 +222,6 @@ function invalidateDramaQueriesAfterAgentMutation(projectId: string, episodeId?:
     void appQueryClient.invalidateQueries({ queryKey: ["drama", projectId, "takes"] });
     void appQueryClient.invalidateQueries({ queryKey: dramaKeys.cast(projectId) });
     if (episodeId) void appQueryClient.invalidateQueries({ queryKey: dramaKeys.episode(projectId, episodeId) });
-}
-
-function approvalStateFromRun(nextRun: AgentRun | null): ApprovalState | null {
-    const approval = nextRun?.approval;
-    if (!approval?.approvalId || approval.decision) return null;
-    return { approvalId: approval.approvalId, detail: approval, reason: approval.reason || "" };
 }
 
 const EMPTY_IDS: string[] = [];
@@ -1076,8 +1070,7 @@ export const CanvasCloudAgentPanel = memo(function CanvasCloudAgentPanel() {
                 setRun(candidate.run);
                 setMessages(candidate.messages);
                 setUndoStates({});
-                const nextApproval = approvalStateFromRun(candidate.run);
-                setApproval((previous) => (previous?.approvalId && previous.approvalId === nextApproval?.approvalId ? { ...nextApproval, reason: previous.reason } : nextApproval));
+                setApproval((previous) => approvalStateFromRun(candidate.run, previous));
                 if (!sameRun) {
                     setContextUsage(emptyAgentContextUsage(candidate.run.id));
                     setConnectionStatus("connecting");
@@ -1242,6 +1235,8 @@ export const CanvasCloudAgentPanel = memo(function CanvasCloudAgentPanel() {
             run.id,
             (event) => {
                 if (!accountIsCurrent() || currentScope.current !== conversationScope || cloudRunTransitionRef.current !== run.id) return;
+                const latest = cloudLiveState.current.run;
+                if (event.type === "run_status" && latest?.id === run.id && Number(event.payload.revision) < (latest.revision || 0)) return;
                 // Only persisted agent events participate in the replay cursor.
                 // Snapshot-derived UI events intentionally use seq=0.
                 if (event.seq > 0) {
@@ -1847,6 +1842,7 @@ export const CanvasCloudAgentPanel = memo(function CanvasCloudAgentPanel() {
                 replayCursorRef.current = { runId: result.run.id, seq: 0 };
                 cloudRunTransitionRef.current = result.run.id;
                 setRun(result.run);
+                setApproval(approvalStateFromRun(result.run));
                 setMessages((current) => reconcileAgentSubmissionErrors(current, activeConversationId, [result.run], pendingRequest?.key));
                 setConversations((current) => current.map((item) => (item.id === activeConversationId ? { ...item, serverConversationId: result.run.conversationId, run: result.run, lastEventSeq: 0 } : item)));
                 // 回答了 Agent 的提问：因提问暂停的队列自动恢复，在这一轮结束后继续发送。
@@ -2376,7 +2372,9 @@ export const CanvasCloudAgentPanel = memo(function CanvasCloudAgentPanel() {
               Boolean(modelRestoreError && !pendingNow?.request)
             : !historyHydrated || !pendingHydrated || !outboxReady || Boolean(cloudOpeningId) || (composerSubmitMode === "queue" && Boolean(modelRestoreError));
     const outboxIsFull = agentOutboxFull(outbox);
-    const interjectable = agentRunAcceptsInterjection(run) && connectionStatus === "connected" && !otherAgentRunning && !stopping;
+    const interjectable = agentRunAcceptsInterjection(run) && run?.permissionMode === permissionMode && connectionStatus === "connected" && !otherAgentRunning && !stopping;
+    const retryMode = !busy ? pendingNow?.request?.permissionMode : undefined;
+    const previousMode = retryMode ?? (running ? run?.permissionMode : undefined);
 
     // ---- 输入框附件：图片、素材、长文本都先放到画布上，再以节点引用随消息发出 ----
     const composerAttachments: CloudAgentChatAttachment[] = draftAttachments.map((item) => {
@@ -3032,6 +3030,7 @@ export const CanvasCloudAgentPanel = memo(function CanvasCloudAgentPanel() {
                                         busy={busy || running}
                                         activity={stopping ? "stopping" : busy ? "submitting" : status === "queued" ? "queued" : "running"}
                                         approval={approval}
+                                        autoMode={permissionMode === "auto"}
                                         approvalTargetGenerating={approvalTargetGenerating}
                                         approvalSubmitting={approvalSubmitting}
                                         approvalBlockedReason={approvalBlockedReason}
@@ -3109,11 +3108,17 @@ export const CanvasCloudAgentPanel = memo(function CanvasCloudAgentPanel() {
                                             {modelRestoreError}
                                         </div>
                                     ) : null}
+                                    {previousMode && previousMode !== permissionMode ? (
+                                        <div className="px-5 py-1 text-xs" role="status" style={{ color: theme.node.muted }}>
+                                            {retryMode ? "重试沿用" : "本轮使用"}「{agentPermissionLabel(previousMode)}」，新消息使用「{agentPermissionLabel(permissionMode)}」。
+                                        </div>
+                                    ) : null}
                                     <AgentChatComposer
                                         prompt={prompt}
                                         submitDisabled={composerSubmitDisabled}
                                         submitMode={composerSubmitMode}
                                         primaryDisabled={composerSubmitMode === "queue" && outboxIsFull}
+                                        interjectable={interjectable}
                                         sending={busy}
                                         running={running}
                                         placeholder={

@@ -53,6 +53,17 @@ describe("pendingAgentQuestion", () => {
         expect(pendingAgentQuestion(messages)).toBeUndefined();
     });
 
+    test("上一轮的插话即使延迟回显或重放也不会顶掉选择卡", () => {
+        for (const interjection of ["sending", "sent", "delivered", "undelivered", "withdrawn", "requeued"]) {
+            const messages = [
+                { role: "assistant", question },
+                { role: "user", text: "继续", interjection },
+            ];
+            expect(pendingAgentQuestion(messages)).toBe(question);
+            expect(pendingAgentQuestion([...messages, { role: "user" }])).toBeUndefined();
+        }
+    });
+
     test("多轮提问取最新那道；旧的那道不算数", () => {
         const later = { question: "确认开始吗？", options: [{ label: "开始" }, { label: "再改改" }] };
         const messages = [{ role: "assistant", question }, { role: "user" }, { role: "assistant", question }, { role: "assistant", question: later }];

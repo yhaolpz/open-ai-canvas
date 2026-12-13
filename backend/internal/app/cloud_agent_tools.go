@@ -156,7 +156,7 @@ func cloudAgentAllToolSchemas() []map[string]any {
 		map[string]any{"items": map[string]any{"type": "array", "maxItems": 20, "items": map[string]any{"type": "object", "properties": map[string]any{"id": str("短标识，如 1"), "title": str("这一项要做什么"), "status": map[string]any{"type": "string", "enum": []string{"pending", "doing", "done"}}}, "required": []string{"id", "title", "status"}, "additionalProperties": false}}},
 		"items")
 	add("ask_user",
-		"创作目标仍有未解决且会实质改变结果的选择时才调用。本轮只问一次：单项用 options，多项相关偏好用 fields 合并为可编辑紧凑表单（最多16项，可用 section 分组，一次问完），并给出推荐值；长流程开工前的问卷设 recordDecision=true，用户提交后画布会生成「决策确认单」；模型等低频项可选并默认自动推荐。用户已明确方向、授权自主决定或说“按推荐/直接开始”时不问；不要把无依据的猜测当作安全默认。本轮就此收尾，用户提交后自动续轮；服务端最多允许 2 轮确认。",
+		"请用户选择下一步或决定创作方向时必须调用，单项用 options，多项相关偏好用 fields 合并为可编辑紧凑表单（最多16项，可用 section 分组），给出推荐值。长流程开工前的问卷设 recordDecision=true，用户提交后画布会生成「决策确认单」。用户已明确方向或委托你决定时不重复询问。提问后立即停止，等待用户作答，即使自动执行也不能代选、猜测答案或继续操作。",
 		map[string]any{
 			"question":   str("要用户确认的主题，一句话说清"),
 			"questionId": str("可选的稳定问题标识"),
@@ -177,8 +177,6 @@ func cloudAgentAllToolSchemas() []map[string]any {
 			}},
 			"allowFreeform":  map[string]any{"type": "boolean", "description": "是否允许在表单外补充说明（默认允许）"},
 			"recordDecision": map[string]any{"type": "boolean", "description": "true=用户提交后在画布生成「决策确认单」Markdown 节点，后续步骤以它为准"},
-			"round":          map[string]any{"type": "integer", "minimum": 1, "maximum": cloudAgentMaxConfirmationRounds, "description": "可选确认轮次；服务端以持久化轮次为准"},
-			"maxRounds":      map[string]any{"type": "integer", "minimum": 1, "maximum": cloudAgentMaxConfirmationRounds, "description": "可选确认上限；服务端以固定上限为准"},
 		},
 		"question")
 	add("previs_scene_read", "读取世界引擎场景摘要；无 sceneId 返回目录和 canvasSnapshotHash，有则返回场景与 snapshotHash。includeTransforms=true 返回坐标；不返回 URL/storage key。", map[string]any{

@@ -32,8 +32,9 @@ func TestCloudAgentApprovalResumePromptCarriesReceipt(t *testing.T) {
 	// 同批还有未执行的调用：CallIndex < len(Calls)。
 	state.Calls = []cloudAgentCall{{ID: "call_00"}, {ID: "call_01"}}
 	state.CallIndex = 0
+	state.Request.PermissionMode = "auto"
 	prompt = cloudAgentApprovalResumePrompt(state)
-	if !strings.Contains(prompt, "其余调用未被执行") {
+	if !strings.Contains(prompt, "其余调用未被执行") || strings.Contains(prompt, "审批") {
 		t.Fatalf("同批剩余调用应在恢复提示中说明：\n%s", prompt)
 	}
 }
@@ -178,7 +179,7 @@ func TestUnansweredCallPlaceholderIsStructuredError(t *testing.T) {
 	if decoded["error"] == nil {
 		t.Fatal("占位结果应保留人可读的 error 说明")
 	}
-	if cloudAgentToolErrorLabel(cloudAgentToolErrorApprovalDeferred) != "审批暂停未执行" {
-		t.Fatal("错误码标签缺失")
+	if decoded["errorClassLabel"] != cloudAgentToolErrorLabel(cloudAgentToolErrorApprovalDeferred) || strings.Contains(text, "审批") {
+		t.Fatal("同批暂停不一定需要用户审批")
 	}
 }

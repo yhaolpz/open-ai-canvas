@@ -163,7 +163,7 @@ func TestCloudAgentAskUserAcceptsMultiSelectField(t *testing.T) {
 	}
 }
 
-func TestCloudAgentAskUserTracksConfirmationRoundsAndDefaults(t *testing.T) {
+func TestCloudAgentAskUserNeverDefaultsWithRepeatedOrNewChoices(t *testing.T) {
 	call := cloudAgentCall{ID: "ask-1"}
 	call.Function.Name = "ask_user"
 	call.Function.Arguments = `{"question":"选哪个方向？","options":[{"label":"A"},{"label":"B"}]}`
@@ -182,7 +182,7 @@ func TestCloudAgentAskUserTracksConfirmationRoundsAndDefaults(t *testing.T) {
 		t.Fatal(err)
 	}
 	body = result.(map[string]any)
-	if body["phase"] != "defaulted" || body["defaulted"] != true || body["reason"] != "repeated_confirmation_point" || state.ConfirmationRounds != 1 {
+	if body["phase"] != "question" || body["defaulted"] != nil || len(state.ConfirmationFingerprints) != 1 || state.ConfirmationRounds != 1 {
 		t.Fatalf("repeated ask_user payload/state = %+v / %+v", body, state)
 	}
 	call.Function.Arguments = `{"question":"换一个说法","options":[{"label":"A"},{"label":"C"}]}`
@@ -200,7 +200,7 @@ func TestCloudAgentAskUserTracksConfirmationRoundsAndDefaults(t *testing.T) {
 		t.Fatal(err)
 	}
 	body = result.(map[string]any)
-	if body["phase"] != "defaulted" || body["defaulted"] != true || body["reason"] != "confirmation_round_limit" || state.ConfirmationRounds != cloudAgentMaxConfirmationRounds {
+	if body["phase"] != "question" || body["defaulted"] != nil || !cloudAgentHasConfirmationFingerprint(state, state.PendingConfirmationFingerprint) || len(state.ConfirmationFingerprints) != cloudAgentMaxConfirmationRounds || state.ConfirmationRounds != cloudAgentMaxConfirmationRounds {
 		t.Fatalf("exhausted ask_user payload/state = %+v / %+v", body, state)
 	}
 }

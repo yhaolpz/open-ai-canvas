@@ -87,6 +87,7 @@ export type AgentApproval = {
     callHash?: string;
     preview?: AgentApprovalPreview;
     decision?: "approve" | "reject";
+    automatic?: boolean;
     reason?: string;
 };
 

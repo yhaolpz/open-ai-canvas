@@ -317,8 +317,11 @@ func cloudAgentAskUser(call cloudAgentCall, states ...*cloudAgentRuntime) (any, 
 	fingerprint := cloudAgentConfirmationPointFingerprint(question, options, fields)
 	duplicate := false
 	if state != nil {
-		currentRound = state.ConfirmationRounds + 1
+		currentRound = min(state.ConfirmationRounds+1, maxRounds)
 		duplicate = cloudAgentHasConfirmationFingerprint(state, fingerprint)
+		if duplicate {
+			currentRound = max(1, state.ConfirmationRounds)
+		}
 	}
 	payload := map[string]any{
 		"phase":         "question",
@@ -329,7 +332,6 @@ func cloudAgentAskUser(call cloudAgentCall, states ...*cloudAgentRuntime) (any, 
 		"questionId":    truncateRunes(strings.TrimSpace(args.QuestionID), 100),
 		"allowFreeform": allowFreeform,
 		"round":         currentRound,
-		"maxRounds":     maxRounds,
 	}
 	if len(fields) == 0 {
 		payload["kind"] = "choice"
@@ -338,22 +340,13 @@ func cloudAgentAskUser(call cloudAgentCall, states ...*cloudAgentRuntime) (any, 
 	if args.RecordDecision && len(fields) > 0 {
 		payload["recordDecision"] = true
 	}
-	if duplicate || currentRound > maxRounds {
-		payload["phase"] = "defaulted"
-		payload["defaulted"] = true
-		payload["reason"] = "repeated_confirmation_point"
-		if currentRound > maxRounds {
-			payload["reason"] = "confirmation_round_limit"
-		}
-		payload["text"] = "确认次数已达到上限或确认点已重复。请使用安全默认方案继续，不要再次询问；最终回复中列出采用的默认假设。"
-		if state != nil {
-			state.PendingConfirmationFingerprint = ""
-		}
-		return payload, nil
-	}
 	if state != nil {
+		// 指纹只用于控制历史大小，重复提问或超出记录窗口都不代表用户同意。
 		state.ConfirmationRounds = currentRound
-		state.ConfirmationFingerprints = append(state.ConfirmationFingerprints, fingerprint)
+		if !duplicate {
+			history := append(state.ConfirmationFingerprints, fingerprint)
+			state.ConfirmationFingerprints = history[max(0, len(history)-maxRounds):]
+		}
 		state.PendingConfirmationFingerprint = fingerprint
 	}
 	return payload, nil
@@ -364,8 +357,9 @@ func cloudAgentAskUser(call cloudAgentCall, states ...*cloudAgentRuntime) (any, 
 // 完整（每个声明的 tool_call_id 都有回执），但本轮就此结束、不会再走 advanceCloudAgent
 // 的兜底 flush，少了这一步缓冲的图片会被丢掉。
 func skipRemainingCloudAgentCalls(runID string, state *cloudAgentRuntime) {
-	for index := state.CallIndex + 1; index < len(state.Calls); index++ {
-		cloudAgentToolResult(runID, state, state.Calls[index], map[string]any{"skipped": true}, BadAuthRequest("本轮已结束（等待用户决定），该调用未执行"))
+	// ask_user 的回执已把 CallIndex 推到下一个调用。
+	for state.CallIndex < len(state.Calls) {
+		cloudAgentToolResult(runID, state, state.Calls[state.CallIndex], map[string]any{"skipped": true}, BadAuthRequest("本轮已结束（等待用户决定），该调用未执行"))
 	}
 	cloudAgentFlushPendingImages(state)
 }

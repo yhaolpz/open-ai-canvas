@@ -97,9 +97,22 @@ describe("当前短剧页面目标", () => {
     });
 
     test("当前页消息不能插入另一个分镜或全局对话的运行", () => {
-        const context = { run: { status: "running" as const, canvasId: "", pageContext: page }, connected: true, stopping: false, canvasBusy: false, requestPending: false };
+        const context = { run: { status: "running" as const, canvasId: "", pageContext: page, permissionMode: "request_approval" as const }, connected: true, stopping: false, canvasBusy: false, requestPending: false };
         expect(agentOutboxInterjectBlocker(queued.items[0], context)).toBeNull();
         expect(agentOutboxInterjectBlocker(queued.items[0], { ...context, run: { ...context.run, pageContext: { ...page, shotId: "other" } } })).toContain("分镜已变化");
         expect(agentOutboxInterjectBlocker(queued.items[0], { ...context, run: { ...context.run, pageContext: undefined } })).toContain("分镜已变化");
+    });
+
+    test("插话不能借用正在运行的其他权限，重载队列后仍保留发送时的权限", () => {
+        const [item] = parseAgentOutbox(JSON.parse(JSON.stringify(queued)))!.items;
+        expect(item.settings.permissionMode).toBe("request_approval");
+        for (const mode of ["read_only", "auto", "request_approval"] as const) {
+            const run = { status: "running" as const, canvasId: "", pageContext: page, permissionMode: mode };
+            for (const selected of ["read_only", "auto", "request_approval"] as const) {
+                const issue = agentOutboxInterjectBlocker({ ...item, settings: { ...item.settings, permissionMode: selected } }, { run, connected: true, stopping: false, canvasBusy: false, requestPending: false });
+                if (mode === selected) expect(issue).toBeNull();
+                else expect(issue).toContain("执行权限与本轮不同");
+            }
+        }
     });
 });
