@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { groupModelsForPicker, modelChannelLabel } from "../src/lib/model-picker-groups";
+import { groupModelsForPicker, modelChannelLabel, modelPickerGroupSubtitle } from "../src/lib/model-picker-groups";
 import { groupModelsByDisplayName, modelCompatibilityError, modelGroupReferenceLimits, resolveCompatibleModel } from "../src/lib/model-selection";
 import { modelQuoteRequest, priceTiersForCurrentSelection, priceTierSummaryLabel } from "../src/lib/model-pricing";
 import { systemChannelModelChannels } from "../src/lib/user-session";
@@ -35,6 +35,24 @@ function fixture() {
     ];
     return normalizeConfigSnapshot({ config: { ...defaultConfig, channels: systemChannelModelChannels(channels), model: "b::seedance-2.0", videoModel: "b::seedance-2.0" } }).config;
 }
+
+test("内置渠道所有工作流使用同一说明，其他渠道和混合分组保留实际数量", () => {
+    const keys = ["ahab-video-1", "ahab-image-1", "ahab-audio-1", "ahab-qwen38"];
+    const channels = systemChannelModelChannels([
+        { id: "ahab-comfy", name: "studio", displayName: "studio", models: keys.map((key) => model("镜像工作流", 0, key)) },
+        { id: "other", name: "other", displayName: "other", models: [model("外部", 0, keys[0])] },
+    ]);
+    const config = normalizeConfigSnapshot({ config: { ...defaultConfig, channels } }).config;
+    const groups = groupModelsForPicker(
+        config,
+        keys.map((key) => `ahab-comfy::${key}`),
+    );
+    expect(groups).toHaveLength(keys.length);
+    for (const group of groups) expect(modelPickerGroupSubtitle(group)).toBe("内置渠道 · 工作流");
+    const external = `other::${keys[0]}`;
+    expect(modelPickerGroupSubtitle(groupModelsForPicker(config, [external])[0])).toBe("1 个渠道 · 平台服务");
+    expect(modelPickerGroupSubtitle(groupModelsForPicker(config, [`ahab-comfy::${keys[0]}`, external])[0])).toBe("2 个渠道 · 平台服务");
+});
 
 test("same model display name groups all channels and preserves their prices", () => {
     const config = fixture();

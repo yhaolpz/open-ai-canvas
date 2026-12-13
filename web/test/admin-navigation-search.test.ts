@@ -29,11 +29,12 @@ test("搜索和侧栏共用菜单，每个搜索入口都对应已注册后台�
     const router = readFileSync(new URL("../src/router.tsx", import.meta.url), "utf8");
     const pages = workspaceAdminGroups.flatMap((group) => group.pages);
     const paths = pages.map((page) => page.path);
-    expect(pages.find((page) => page.path === "/admin/plugins")?.adminOnly).toBe(true);
+    expect(paths).not.toContain("/admin/plugins");
     expect(new Set(paths).size).toBe(paths.length);
     expect(paths).not.toContain("/admin");
     expect(paths).not.toContain("/admin/logs");
-    expect(pages.map((page) => page.title)).toEqual(["系统性能", "系统渠道", "提示词模板", "工作台工具", "插件管理"]);
+    expect(pages.map((page) => page.title)).toEqual(["系统性能", "内置渠道", "工作台工具", "创作历史", "数据迁移"]);
+    expect(workspaceAdminGroups.find((group) => group.label === "模型与资源")?.pages.find((page) => page.path === "/admin/channels")?.title).toBe("内置渠道");
     for (const path of paths) {
         if (path !== "/admin") expect(router).toContain(`path: "${path.slice("/admin/".length)}"`);
     }

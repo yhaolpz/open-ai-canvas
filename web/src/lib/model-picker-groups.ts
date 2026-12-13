@@ -1,3 +1,4 @@
+import { translate } from "@/i18n";
 import { groupModelsByDisplayName, isDirectSystemModel, type DisplayModelGroup } from "@/lib/model-selection";
 import { compareDisplayMembers, displayGroupComparator } from "./model-display-order";
 import { modelIcon, modelOptionName, PUBLIC_MODEL_CATALOG_ID, resolveModelChannel, type AiConfig } from "@/stores/use-config-store";
@@ -12,6 +13,14 @@ export type ModelPickerGroup = {
 };
 
 export { isDirectSystemModel } from "@/lib/model-selection";
+
+export function modelPickerGroupSubtitle(group: ModelPickerGroup) {
+    if (group.kind === "product" && group.models.length > 0 && group.models.every((option) => option.models[0]?.startsWith("ahab-comfy::"))) {
+        return translate("studio.channels.workflowLabel");
+    }
+    const unit = group.kind === "product" ? "渠道" : "模型";
+    return `${group.models.length} 个${unit}${group.scope ? ` · ${group.scope}` : ""}`;
+}
 
 export function modelChannelLabel(config: AiConfig, value: string) {
     const channel = resolveModelChannel(config, value);
@@ -82,5 +91,5 @@ export function groupModelsForPicker(config: AiConfig, options: string[]): Model
     const rank = (group: ModelPickerGroup) => Number(/^ahab-comfy::ahab-video-([1-4])$/.exec(group.models[0]?.models[0] || "")?.[1] || 0);
     const studio = result.filter(rank).sort((a, b) => rank(a) - rank(b));
     let next = 0;
-    return result.map((group) => rank(group) ? studio[next++] : group);
+    return result.map((group) => (rank(group) ? studio[next++] : group));
 }

@@ -11,7 +11,7 @@ import { canvasThemes, type CanvasTheme } from "@/lib/canvas-theme";
 import { modelCapabilityConfigFor, videoDraftCapabilityFor, videoDurationOptions } from "@/lib/model-capabilities";
 import { formatPriceRange, modelQuoteDescription, modelQuoteRequest, normalizeTierResolution, priceTierSummaryLabel, priceTiersForCurrentSelection, tokenPriceRuleDescription } from "@/lib/model-pricing";
 import { compatibleModelInGroup, configuredModelDisplayName, modelCompatibilityError, resolveCompatibleModel, type ModelRequirements } from "@/lib/model-selection";
-import { groupModelsForPicker, isDirectSystemModel, modelChannelLabel, type ModelPickerGroup } from "@/lib/model-picker-groups";
+import { groupModelsForPicker, isDirectSystemModel, modelChannelLabel, modelPickerGroupSubtitle, type ModelPickerGroup } from "@/lib/model-picker-groups";
 import { cn } from "@/lib/utils";
 import { modelDisplayName, modelIcon, modelOptionName, resolveModelChannel, selectableModelsByCapability, type AiConfig, type ModelCapability } from "@/stores/use-config-store";
 import { useActiveTheme } from "@/stores/canvas/use-canvas-theme-store";
@@ -289,10 +289,7 @@ export function ModelPicker({
                                             ) : null}
                                         </span>
                                         <small className="canvas-model-picker-brand-meta">
-                                            <span className="canvas-model-picker-brand-subtext">
-                                                {group.models.length} 个{group.kind === "product" ? "渠道" : "模型"}
-                                                {group.scope ? ` · ${group.scope}` : ""}
-                                            </span>
+                                            <span className="canvas-model-picker-brand-subtext">{modelPickerGroupSubtitle(group)}</span>
                                             <ModelRecentHealthTrack availability={groupAvailability(config, group)} />
                                         </small>
                                     </span>
@@ -318,10 +315,7 @@ export function ModelPicker({
                                                 ) : null}
                                             </span>
                                             <small className="canvas-model-picker-brand-meta">
-                                                <span className="canvas-model-picker-brand-subtext">
-                                                    {group.models.length} 个{group.kind === "product" ? "渠道" : "模型"}
-                                                    {group.scope ? ` · ${group.scope}` : ""}
-                                                </span>
+                                                <span className="canvas-model-picker-brand-subtext">{modelPickerGroupSubtitle(group)}</span>
                                                 <ModelRecentHealthTrack availability={groupAvailability(config, group)} />
                                             </small>
                                         </span>
@@ -554,7 +548,7 @@ function studioWorkflowDetails(config: AiConfig, model: string) {
     if (model.includes("::ahab-image-") && image) {
         const max = image.references.maxImages;
         return [
-            max ? (zh ? `添加 1 至 ${max} 张参考图，描述想修改的内容` : `Add 1–${max} reference images and describe the edits`) : (zh ? "输入画面描述即可生成图片，无需参考图" : "Generate an image from a text description"),
+            max ? (zh ? `添加 1 至 ${max} 张参考图，描述想修改的内容` : `Add 1–${max} reference images and describe the edits`) : zh ? "输入画面描述即可生成图片，无需参考图" : "Generate an image from a text description",
             `${zh ? "清晰度" : "Resolution"}  ${image.resolution.values.map((v) => v.toUpperCase()).join(" / ")}`,
             `${zh ? "画幅" : "Ratios"}  ${image.size.values.join(" / ")}`,
         ];
@@ -605,10 +599,19 @@ export function ModelLabel({
         const details = studioWorkflowDetails(config, model);
         return (
             <span className="flex w-full min-w-0 items-start gap-2 py-1 text-left" style={{ whiteSpace: "normal", lineHeight: 1.5 }}>
-                <span className="mt-0.5 grid size-5 shrink-0 place-items-center"><ModelIcon config={config} model={model} /></span>
+                <span className="mt-0.5 grid size-5 shrink-0 place-items-center">
+                    <ModelIcon config={config} model={model} />
+                </span>
                 <span className="min-w-0 flex-1" style={{ overflowWrap: "anywhere" }}>
                     <strong className="mb-1 block text-sm font-semibold">{title}</strong>
-                    {details.map((text) => text && <span key={text} className="mt-1 block text-xs leading-relaxed" style={{ color: theme.node.muted }}>{text}</span>)}
+                    {details.map(
+                        (text) =>
+                            text && (
+                                <span key={text} className="mt-1 block text-xs leading-relaxed" style={{ color: theme.node.muted }}>
+                                    {text}
+                                </span>
+                            ),
+                    )}
                     {disabledReason && <span className="mt-1 block text-xs">{disabledReason}</span>}
                 </span>
             </span>
