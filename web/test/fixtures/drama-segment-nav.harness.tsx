@@ -40,6 +40,7 @@ const { SegmentDialog, ShotEditor } = await import("../../src/pages/projects/stu
 const { StudioSegmentFocus } = await import("../../src/pages/projects/studio/segment-focus");
 const { Storyboard } = await import("../../src/pages/projects/studio/storyboard");
 const { PipelineBoard } = await import("../../src/pages/projects/studio/pipeline-board");
+const { ReferencePool } = await import("../../src/pages/projects/studio/pipeline-references");
 const { StudioInspector } = await import("../../src/pages/projects/studio/studio-inspector");
 const { FinalView } = await import("../../src/pages/projects/studio/final-view");
 const cutMedia = await import("../../src/services/drama-cut-media");
@@ -199,6 +200,42 @@ function toolbars() {
     return [...document.querySelectorAll('[aria-label="生成设置"]')];
 }
 
+test("尾帧续接不显示附图 0/0，只有实际随请求发送的参考图才提示引用", async () => {
+    const base = detail.segments[0];
+    const render = (sent: boolean) => {
+        const current: DramaSegment = {
+            ...base,
+            request: {
+                ...base.request,
+                operation: sent ? "reference_to_video" : "image_to_video",
+                firstFramePending: true,
+                referenceCapacity: sent ? 2 : 0,
+                references: [
+                    { castId: "cast-1", label: "参考图1", name: "林夏", kind: "character", sent: false },
+                    { castId: "cast-2", label: "参考图2", name: "雨衣造型", kind: "character", sent },
+                ],
+            },
+        };
+        root.render(
+            <QueryClientProvider client={client}>
+                <App>
+                    <ReferencePool segment={current} onOpenModal={() => {}} />
+                    <Host episodeDetail={{ ...detail, segments: [current] }} />
+                </App>
+            </QueryClientProvider>,
+        );
+    };
+    await act(async () => render(false));
+    const quota = () => host.querySelector(".drama-sheet-quota")?.textContent;
+    const notice = () => document.querySelector('section[aria-label="完整视频提示词"] .drama-sg-note')?.textContent;
+    expect(quota()).toBe("尾帧续接");
+    expect(notice()).toBeUndefined();
+    await act(async () => render(true));
+    expect(quota()).toContain("附图 1/2");
+    expect(notice()).toContain("本段会附上参考图2（雨衣造型）");
+    expect(notice()).not.toContain("林夏");
+});
+
 test("普通附图用资产名显示，编辑器只对正文里实际出现的编号提示改写", async () => {
     const base = detail.segments[0];
     const render = (videoPrompt: string) => {
@@ -219,7 +256,7 @@ test("普通附图用资产名显示，编辑器只对正文里实际出现的�
     const editor = document.querySelector('section[aria-label="完整视频提示词"]')!;
     expect(editor.textContent).toContain("雨衣造型");
     expect(editor.textContent).not.toContain("参考图1");
-    expect(editor.textContent).not.toContain("正文还没有引用");
+    expect(editor.textContent).not.toContain("本段会附上");
     expect(editor.querySelector('[role="alert"]')).toBeNull();
     await act(async () => render("@参考图 1抬起手电。"));
     expect(editor.querySelector('[role="alert"]')?.textContent).toContain("参考图1 改为对应的人物、造型或素材名称");

@@ -461,7 +461,7 @@ function SegmentReceipt({ segment }: { segment: DramaSegment }) {
           ]
         : [];
     const rows: ReceiptRow[] = [
-        { tone: sent === references ? "ok" : "warn", label: "参考图实发", value: `${sent}/${references} 张${references > sent ? "（未附图的按文字设定生成）" : ""}` },
+        { tone: sent === references ? "ok" : "info", label: "预计附图", value: `${sent}/${references} 张${references > sent ? "（未附图的按文字设定生成）" : ""}` },
         {
             tone: request.firstFramePending ? "warn" : "ok",
             label: request.tailFrameAsReference ? "开场参考" : "首帧",
@@ -683,7 +683,7 @@ export function SegmentPrompt({
     // 与服务端一致按字符（码点）计入请求头、分隔空行和正文。
     const sentChars = Array.from([request.header, draft.trim()].filter(Boolean).join("\n\n")).length;
     const overLimit = Boolean(request.promptMaxChars && sentChars > request.promptMaxChars);
-    const unmentioned = request.references.filter((_, index) => !usage.used.has(index + 1));
+    const unmentioned = request.references.filter((ref, index) => ref.sent && !usage.used.has(index + 1));
     const saveOverride = async (override: string) => {
         setSaving(true);
         setSaveError("");
@@ -870,7 +870,7 @@ export function SegmentPrompt({
                         : `正文里的 ${usage.unknown.join("、")} 不是本段的参考图（本段共 ${request.references.length} 张），生成视频前请改成正确的编号或用 @ 重新插入。`}
                 </p>
             ) : !attachmentsOnly && draft && unmentioned.length ? (
-                <p className="drama-sg-note">正文还没有引用 {unmentioned.map((ref) => `${ref.label}（${ref.name}）`).join("、")}；参考图仍会随请求发送，在正文里写明谁是谁，视频模型才不会认错。</p>
+                <p className="drama-sg-note">本段会附上{unmentioned.map((ref) => `${ref.label}（${ref.name}）`).join("、")}。可在正文中标明对应关系。</p>
             ) : null}
             {overLimit ? (
                 <p className="drama-sg-note is-error" role="alert">

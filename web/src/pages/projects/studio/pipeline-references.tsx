@@ -34,9 +34,14 @@ function AssetThumb({ resource, name }: { resource?: string; name: string }) {
     );
 }
 
+function attachmentSummary(request: DramaSegment["request"]) {
+    if (request.referenceCapacity > 0) return `附图 ${request.references.filter((ref) => ref.sent).length}/${request.referenceCapacity}`;
+    if (request.firstFramePending || request.firstFrameResourceId) return "尾帧续接";
+    return request.operation ? "仅文字设定" : "待确定";
+}
+
 export function ReferencePool({ segment, onOpenModal }: { segment: DramaSegment; onOpenModal: () => void }) {
-    const { references, referenceCapacity } = segment.request;
-    const sent = references.filter((ref) => ref.sent);
+    const { references } = segment.request;
     return (
         <div className="drama-sheet-pool">
             {references.length ? (
@@ -49,7 +54,7 @@ export function ReferencePool({ segment, onOpenModal }: { segment: DramaSegment;
                     </span>
                     <span className="drama-sheet-quota">
                         {references.length > 3 && <span className="drama-sheet-quota-count">{references.length} 关联 ·</span>}
-                        附图 {sent.length}/{referenceCapacity}
+                        {attachmentSummary(segment.request)}
                         <ChevronRight size={11} />
                     </span>
                 </button>
@@ -177,11 +182,7 @@ export function PipelineReferenceModal({
             title={
                 <div className="drama-ref-modal-head">
                     <span>参考资产 · {shotLabel}</span>
-                    {segment && (
-                        <span className="drama-ref-modal-quota">
-                            随图发送 {sent.length} / {referenceCapacity}
-                        </span>
-                    )}
+                    {segment && <span className="drama-ref-modal-quota">{attachmentSummary(segment.request)}</span>}
                 </div>
             }
             rootClassName="drama-root drama-ref-modal"
