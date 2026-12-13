@@ -26,11 +26,12 @@ const dramaTailReferenceHeader = "以上一段尾帧作为本段的开场参考�
 const dramaTailReferenceLabel = "参考图0"
 
 type dramaRevisionPayload struct {
-	Revision          int64  `json:"revision"`
-	NovelDialogueMode string `json:"novelDialogueMode,omitempty"`
-	TimingFailed      bool   `json:"timingFailed,omitempty"`
-	Seconds           int    `json:"seconds,omitempty"`
-	ContentDurationMs int64  `json:"contentDurationMs,omitempty"`
+	ScriptBatch       *dramaScriptBatchProgress `json:"scriptBatch,omitempty"`
+	Revision          int64                     `json:"revision"`
+	NovelDialogueMode string                    `json:"novelDialogueMode,omitempty"`
+	TimingFailed      bool                      `json:"timingFailed,omitempty"`
+	Seconds           int                       `json:"seconds,omitempty"`
+	ContentDurationMs int64                     `json:"contentDurationMs,omitempty"`
 	// MaxChars 是本次撰稿的实际正文上限，已扣除请求头并受制作台字数上限约束。
 	MaxChars int `json:"maxChars,omitempty"`
 	// Condensed 是本次撰写已做的自动精简次数。

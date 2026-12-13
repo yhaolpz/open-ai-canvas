@@ -125,21 +125,13 @@ func (s *Service) prepareDramaCreation(userID string, projectID string, req Crea
 	for index, input := range req.Chapters {
 		text := strings.TrimSpace(strings.ReplaceAll(input.Text, "\r\n", "\n"))
 		runes := utf8.RuneCountInString(text)
-		if runes > dramaMaxChapterRunes {
-			return nil, BadAuthRequest("单章不能超过 6 万字，请检查章节拆分")
+		if format == production.SourceStoryboard && runes > dramaMaxChapterRunes {
+			return nil, BadAuthRequest("单集分镜表不能超过 6 万字")
 		}
-		// 剧本提示词每章最多读取这么多字，超出会被截断而丢台词，所以无论哪种分集方式都直接拒绝。
-		// 预留章节暂不改编，加入制作时再检查。
 		if passthrough {
 			if _, err := production.ParsePassthroughStoryboard(text); err != nil {
 				return nil, BadAuthRequest(fmt.Sprintf("第 %d 集：%s", index+1, err))
 			}
-		} else if selected[index] && runes > production.ScriptSourceChapterRunes {
-			label := "章"
-			if perChapter && settings.ChaptersPerEpisode == 1 {
-				label = "集"
-			}
-			return nil, BadAuthRequest(fmt.Sprintf("第 %d %s原文 %d 字，单章不超过 %d 字，请在章节标题处拆开", index+1, label, runes, production.ScriptSourceChapterRunes))
 		}
 		totalRunes += runes
 		if totalRunes > dramaMaxNovelRunes {
@@ -153,11 +145,18 @@ func (s *Service) prepareDramaCreation(userID string, projectID string, req Crea
 		if selected[index] {
 			status = model.ProjectUnitStatusReady
 		}
-		chapter := model.ProjectUnit{ID: newID(), ProjectID: project.ID, Kind: model.ProjectUnitKindChapter, Title: truncateRunes(title, 200), SourceText: text, WordCount: runes, Status: status, Position: index, CreatedAt: now, UpdatedAt: now}
-		chapters = append(chapters, chapter)
-		if selected[index] {
-			produced = append(produced, chapter)
-			producedRunes += runes
+		parts := dramaEpisodeSourceParts(text, format)
+		for i, part := range parts {
+			partTitle := truncateRunes(title, 200)
+			if len(parts) > 1 {
+				partTitle = fmt.Sprintf("%s（%d/%d）", truncateRunes(title, 48), i+1, len(parts))
+			}
+			chapter := model.ProjectUnit{ID: newID(), ProjectID: project.ID, Kind: model.ProjectUnitKindChapter, Title: partTitle, SourceText: part, WordCount: utf8.RuneCountInString(part), Status: status, Position: len(chapters), CreatedAt: now, UpdatedAt: now}
+			chapters = append(chapters, chapter)
+			if selected[index] {
+				produced = append(produced, chapter)
+				producedRunes += chapter.WordCount
+			}
 		}
 	}
 	if totalRunes == 0 || producedRunes == 0 {
@@ -307,7 +306,7 @@ func dramaSelectedChapters(indexes []int, total int) (map[int]bool, error) {
 }
 
 // groupDramaChapterEpisodes 按章节顺序每 perEpisode 章合成一集，编号从 startNumber 起；不相邻的章节（中间有未加入制作的章）
-// 不合进同一集。合并后单集原文超过上限时拒绝，提示减少每集章数。章节只需 ID、标题、位置与字数。
+// 不合进同一集。合并后的长集在生成分镜时按需分批读取。
 func groupDramaChapterEpisodes(projectID string, startNumber int, chapters []model.ProjectUnit, perEpisode int, format string, now time.Time) ([]model.DramaEpisode, error) {
 	perEpisode = max(1, min(dramaMaxChaptersPerEpisode, perEpisode))
 	episodes := make([]model.DramaEpisode, 0, (len(chapters)+perEpisode-1)/perEpisode)
@@ -322,14 +321,9 @@ func groupDramaChapterEpisodes(projectID string, startNumber int, chapters []mod
 			episodes = append(episodes, newDramaChapterEpisode(projectID, startNumber+len(episodes), group[0], format, now))
 			continue
 		}
-		ids, runes := make([]string, 0, len(group)), 0
+		ids := make([]string, 0, len(group))
 		for _, chapter := range group {
 			ids = append(ids, chapter.ID)
-			runes += chapter.WordCount
-		}
-		first, last := group[0].Position+1, group[len(group)-1].Position+1
-		if runes > dramaEpisodeSourceRunes {
-			return nil, BadAuthRequest(fmt.Sprintf("第 %d–%d 章合计 %d 字，每集原文不超过 %d 字，请减少每集章数", first, last, runes, dramaEpisodeSourceRunes))
 		}
 		title := truncateRunes(group[0].Title, 40) + fmt.Sprintf(" 等 %d 章", len(group))
 		episodes = append(episodes, model.DramaEpisode{ID: newID(), ProjectID: projectID, Number: startNumber + len(episodes), Title: truncateRunes(title, 60), ChapterIDsJSON: encodeStringList(ids), SourceFormat: format, Stage: model.DramaEpisodeQueued, Revision: 1, CreatedAt: now, UpdatedAt: now})

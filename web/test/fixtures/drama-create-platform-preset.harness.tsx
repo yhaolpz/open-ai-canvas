@@ -196,40 +196,53 @@ async function fill(label: string, text: string) {
     });
 }
 
-test("空作品库直接显示想法和七项短大纲参数，剧本和小说可分别上传或输入", async () => {
+const sampleStory = "一家只在雨夜营业的照相馆，能拍到顾客十年后的模样。";
+test("空作品库预填示例，剧本和小说使用同一上传和输入区", async () => {
     await openPage(false, false, "/projects");
-    expect([...host.querySelectorAll('[aria-label="素材类型"] strong')].map((node) => node.textContent)).toEqual(["想法或故事梗概", "剧本", "小说原文"]);
-    expect(textArea("想法或故事梗概")).toBeTruthy();
+    const source = "剧本或小说原文";
+    expect([...host.querySelectorAll('[aria-label="素材类型"] strong')].map((node) => node.textContent)).toEqual(["想法或故事梗概", source]);
+    expect(textArea("想法或故事梗概").value).toBe(sampleStory);
     expect(host.querySelectorAll('[role="combobox"]')).toHaveLength(7);
     expect(host.textContent).toContain("共 1 集，约 300 字");
     expectProductionSteps("扩写分集故事", "改编剧本与分镜");
-    await fill("想法或故事梗概", "一盏灯");
-    for (const mode of ["剧本", "小说原文"]) {
-        await click(mode);
-        expect(host.querySelector('input[type="file"]')).toBeTruthy();
-        expect(host.textContent).toContain("每个项目最多导入 10 万字");
-        expect(host.textContent).toContain("按所选章节分批处理");
-        expect(host.textContent).toContain(mode === "剧本" ? "每集最多 1.2 万字" : "每章最多 1.2 万字");
-        expectProductionSteps("解析分集", mode === "剧本" ? "拆镜与段提示词" : "改编剧本与段提示词");
-        expect(textArea(mode).value).toBe("");
-        await fill(mode, sourceText + mode);
-    }
+    await fill("想法或故事梗概", "");
+    await click(source);
+    expect(host.querySelectorAll('input[type="file"]')).toHaveLength(1);
+    expect(host.textContent).toContain("单个文件最大 40 MB，每个项目最多导入 10 万字");
+    expect(host.textContent).toContain("或者直接输入剧本或小说原文");
+    expect(host.textContent).not.toMatch(/GBK|UTF-8|1\.2 万字|校对/);
+    expectProductionSteps("解析分集", "改编剧本与分镜");
+    expect(textArea(source).value).toBe("");
+    const script = "第一集 归家\n小周：妈，我回来了。";
+    await fill(source, script);
     await click("想法或故事梗概");
-    expectProductionSteps("扩写分集故事", "改编剧本与分镜");
-    expect(textArea("想法或故事梗概").value).toBe("一盏灯");
-    await click("剧本");
-    expect(textArea("剧本").value).toBe(sourceText + "剧本");
+    expect(textArea("想法或故事梗概").value).toBe("");
+    await click(source);
+    expect(textArea(source).value).toBe(script);
     await click("解析正文");
     expect(host.textContent).toContain("制作路线");
-    expect([...host.querySelectorAll('[aria-label="素材类型"] strong')].map((node) => node.textContent)).toEqual(["剧本", "小说原文"]);
+    expect(host.querySelector('[aria-label="素材类型"]')).toBeNull();
     expect(tasks).toHaveLength(0);
-    expect(submitted).toHaveLength(0);
+    await click("保存为草稿");
+    expect(submitted[0]).toMatchObject({ sourceFormat: "script", draft: { sourceText: script } });
+});
+
+test("默认示例无需编辑即可扩写为一集", async () => {
+    const channel = createModelChannel({ id: "story", scope: "system", models: ["writer"], modelCosts: [{ model: "writer", capability: "text", logicalModelId: "account-text", billingMode: "fixed_request", unitPriceMicrocredits: 0 }] });
+    useConfigStore.setState({ config: normalizeConfigSnapshot({ config: { ...defaultConfig, channels: [channel] } }).config });
+    await openPage(false, false);
+    outline = JSON.stringify({ title: "雨夜", synopsis: "照相馆", chapters: [{ title: "夜访", content: "雨夜，一个人敲响了门。" }] });
+    expect(tasks).toHaveLength(0);
+    await click("扩写为 1 集");
+    expect(tasks).toHaveLength(1);
+    expect(tasks[0]).toMatchObject({ input: { metadata: { promptTemplateVariables: { 用户故事: sampleStory, 章节数量: "1" } } } });
+    expect(textArea("分集正文").value).toContain("雨夜，一个人敲响了门。");
 });
 
 test("10 万字无标题小说自动拆分，所有章节原文完整保留", async () => {
     await openPage(false, false, "/projects/new?source=novel");
     const text = "晨羽".repeat(50_000);
-    await fill("小说原文", text);
+    await fill("剧本或小说原文", text);
     await click("解析正文");
     await click("保存为草稿");
     const input = submitted[0];
@@ -242,7 +255,7 @@ test("10 万字无标题小说自动拆分，所有章节原文完整保留", as
 
 test("第 100001 字在未选中的剧本分集里也会阻止保存", async () => {
     await openPage(false, false, "/projects/new?source=script");
-    await fill("剧本", Array.from({ length: 11 }, (_, i) => `第${i + 1}集\n${i === 10 ? "乙" : "甲".repeat(10_000)}`).join("\n"));
+    await fill("剧本或小说原文", Array.from({ length: 11 }, (_, i) => `第${i + 1}集\n${i === 10 ? "乙" : "甲".repeat(10_000)}`).join("\n"));
     await click("解析正文");
     expect(host.textContent).toContain("原文合计超过 10 万字");
     const save = Array.from(host.querySelectorAll("button")).find((item) => item.textContent?.trim().startsWith("保存为草稿"));
@@ -263,7 +276,7 @@ test("已有作品优先显示列表，可从新建短剧进入想法", async ()
 
 test("小说入口直接接受文件并按小说解析", async () => {
     await openPage(false, false, "/projects/new?source=novel");
-    expect(textArea("小说原文")).toBeTruthy();
+    expect(textArea("剧本或小说原文")).toBeTruthy();
     const fileInput = host.querySelector("input[type=file]")!;
     await act(async () => {
         Object.defineProperty(fileInput, "files", { value: [new File([sourceText], "雨夜.txt")] });

@@ -4,9 +4,8 @@ import { App, Button, InputNumber } from "antd";
 import { AlertTriangle, X } from "lucide-react";
 
 import { AppModal } from "@/components/ui/product/app-modal";
-import { DEFAULT_SELECTED_CHAPTERS, groupChapterEpisodes } from "@/lib/drama/chapter-selection";
+import { DEFAULT_SELECTED_CHAPTERS } from "@/lib/drama/chapter-selection";
 import { dramaKeys } from "@/lib/drama/drama-query-keys";
-import { EPISODE_GROUP_CHARS, EPISODE_SOURCE_CHARS } from "@/lib/drama/novel-parse";
 import { getDramaChapter, listDramaChapters, produceDramaChapters } from "@/services/api/drama";
 
 import { ChapterPickList, type ChapterPickItem } from "../chapter-pick-list";
@@ -58,31 +57,13 @@ export function ChapterPickerModal({
                 key: chapter.id,
                 title: chapter.title,
                 words: chapter.wordCount,
-                warn: chapter.reserved && chapter.wordCount > EPISODE_SOURCE_CHARS,
                 disabled: !chapter.reserved,
                 note: chapter.reserved ? undefined : chapter.episodeNumber ? `第 ${chapter.episodeNumber} 集` : "已加入",
             })),
         [chapters],
     );
     const chosen = useMemo(() => [...selection].filter((index) => chapters[index]?.reserved).sort((left, right) => left - right), [chapters, selection]);
-    const groups = useMemo(
-        () =>
-            groupChapterEpisodes(
-                chosen.map((index) => ({ position: chapters[index].position, chars: chapters[index].wordCount })),
-                size,
-            ),
-        [chapters, chosen, size],
-    );
-    const longChapters = chosen.filter((index) => chapters[index].wordCount > EPISODE_SOURCE_CHARS).length;
-    const oversized = groups.find((group) => group.chars > EPISODE_GROUP_CHARS);
     const reservedCount = items.filter((item) => !item.disabled).length;
-    const problem = blockedReason
-        ? blockedReason
-        : longChapters
-          ? `选中的 ${longChapters} 章原文超过 ${EPISODE_SOURCE_CHARS / 10_000} 万字，请先在该集的原文里拆开或取消选中`
-          : oversized
-            ? `${oversized.label}合计 ${formatCount(oversized.chars)} 字，每集原文不超过 ${formatCount(EPISODE_GROUP_CHARS)} 字，请减少每集章数`
-            : "";
 
     const produce = useMutation({
         mutationFn: () => produceDramaChapters(projectId, { chapterIds: chosen.map((index) => chapters[index].id), chaptersPerEpisode: size }),
@@ -100,7 +81,7 @@ export function ChapterPickerModal({
                 <header className="drama-composer-head">
                     <div className="min-w-0">
                         <strong>原著章节</strong>
-                        <span>勾选导入时未加入制作的章节，按章节顺序建成新的集追加在末尾；已做好的集不受影响</span>
+                        <span>选择要继续制作的原文，系统会按顺序分集。</span>
                     </div>
                     <Button type="text" icon={<X className="size-4" />} aria-label="关闭" onClick={onClose} />
                 </header>
@@ -120,10 +101,10 @@ export function ChapterPickerModal({
                         )}
                     </aside>
                     <section className="drama-composer-editor">
-                        {problem ? (
+                        {blockedReason ? (
                             <div className="drama-composer-notice" role="alert">
                                 <AlertTriangle className="size-4 shrink-0" />
-                                {problem}
+                                {blockedReason}
                             </div>
                         ) : null}
                         <div className="drama-chapter-picker-preview thin-scrollbar" aria-label="原文预览">
@@ -136,7 +117,7 @@ export function ChapterPickerModal({
                                             {formatCount(preview.wordCount)} 字{preview.reserved ? " · 未加入制作" : preview.episodeNumber ? ` · 第 ${preview.episodeNumber} 集` : ""}
                                         </small>
                                     </h3>
-                                    <p>{previewQuery.isLoading ? "正在读取原文…" : previewQuery.isError ? "原文读取失败" : (previewQuery.data?.chapter.sourceText || "").slice(0, 8000)}</p>
+                                    <p>{previewQuery.isLoading ? "正在读取原文…" : previewQuery.isError ? "原文读取失败" : previewQuery.data?.chapter.sourceText}</p>
                                 </>
                             ) : (
                                 <p>没有原著章节</p>
@@ -149,10 +130,10 @@ export function ChapterPickerModal({
                         每集
                         <InputNumber size="small" min={1} max={MAX_CHAPTERS_PER_EPISODE} precision={0} value={size} onChange={(value) => setPerEpisode(value || 1)} aria-label="每集章数" />章
                     </span>
-                    <span className="drama-composer-count">{reservedCount ? `未加入制作 ${formatCount(reservedCount)} 章 · 选中 ${formatCount(chosen.length)} 章将建成 ${formatCount(groups.length)} 集` : "原著章节已全部加入制作"}</span>
+                    <span className="drama-composer-count">{reservedCount ? `未加入制作 ${formatCount(reservedCount)} 章 · 已选 ${formatCount(chosen.length)} 章` : "原著章节已全部加入制作"}</span>
                     <span className="flex-1" />
                     <Button onClick={onClose}>取消</Button>
-                    <Button type="primary" disabled={!chosen.length || Boolean(problem)} loading={produce.isPending} onClick={() => produce.mutate()}>
+                    <Button type="primary" disabled={!chosen.length || Boolean(blockedReason)} loading={produce.isPending} onClick={() => produce.mutate()}>
                         加入制作
                     </Button>
                 </footer>

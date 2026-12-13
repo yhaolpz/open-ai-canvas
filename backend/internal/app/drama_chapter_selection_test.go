@@ -169,7 +169,7 @@ func TestDramaSelectedChaptersValidation(t *testing.T) {
 	if _, err := svc.CreateDrama("usr-drama", CreateDramaRequest{Name: "越界", Settings: settings, Chapters: chapters, SelectedChapters: []int{2}}); err == nil {
 		t.Fatal("out-of-range selection must be rejected")
 	}
-	// 超长章节没选中时只保存原文；加入制作时才按单章上限拦下。
+	// 拆分出的片段沿用原章的预留状态，之后可一起加入制作。
 	summary, err := svc.CreateDrama("usr-drama", CreateDramaRequest{Name: "预留超长", Settings: settings, Chapters: chapters, SelectedChapters: []int{0}})
 	if err != nil {
 		t.Fatal(err)
@@ -178,7 +178,33 @@ func TestDramaSelectedChaptersValidation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := svc.ProduceDramaChapters("usr-drama", summary.Project.ID, ProduceDramaChaptersRequest{ChapterIDs: []string{outline[1].ID}}); err == nil || !strings.Contains(err.Error(), "单章不超过") {
-		t.Fatalf("oversized reserved chapter must be rejected when produced: %v", err)
+	if len(outline) != 3 || !outline[1].Reserved || !outline[2].Reserved || summary.Production.ReservedWordCount != 13000 {
+		t.Fatalf("unexpected reserved chapters: %+v", outline)
+	}
+	if _, err := svc.ProduceDramaChapters("usr-drama", summary.Project.ID, ProduceDramaChaptersRequest{ChapterIDs: []string{outline[1].ID, outline[2].ID}}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestDramaLongSingleSource(t *testing.T) {
+	svc, fake := newDramaTestService(t)
+	for _, format := range []string{"script", "novel"} {
+		original := strings.Repeat("𠮷甲", 50000)
+		req := CreateDramaRequest{Name: format, SourceFormat: format, Chapters: []DramaChapterInput{{Title: "归家", Text: original}},
+			Settings: DramaSettings{Models: fakeDramaModels, EpisodeMode: DramaEpisodeModeChapter, ChaptersPerEpisode: 1, MediaMode: DramaMediaManual}}
+		result, err := svc.CreateDrama("usr-drama", req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(result.Episodes) < 2 || result.Production.WordCount != 100000 {
+			t.Fatalf("lost source or skipped split: %+v", result.Production)
+		}
+		req.Chapters[0].Text += "一"
+		if _, err = svc.CreateDrama("usr-drama", req); err == nil || !strings.Contains(err.Error(), "10 万字") {
+			t.Fatalf("invalid limit error: %v", err)
+		}
+	}
+	if len(fake.requests) != 0 {
+		t.Fatal("import triggered generation")
 	}
 }

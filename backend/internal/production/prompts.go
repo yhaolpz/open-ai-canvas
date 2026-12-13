@@ -286,7 +286,7 @@ func NormalizeSourceFormat(value string) string {
 	return SourceNovel
 }
 
-// ScriptSourceChapterRunes 是剧本提示词里每章原文的上限；逐集追加的原文不允许超过它，避免被静默截断而丢台词。
+// ScriptSourceChapterRunes 是分批分析的目标窗口，不能用作用户的单集字数限制。
 const ScriptSourceChapterRunes = 12000
 
 func ScriptSystemPrompt(sourceFormat, novelDialogueMode string) string {

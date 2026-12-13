@@ -232,12 +232,8 @@ func (s DramaSettings) generateAudio(supported bool) bool {
 	return supported && s.SoundMode != production.SoundSilent
 }
 
-// dramaMaxChaptersPerEpisode 是按章分集时每集最多合并的章数；dramaEpisodeSourceRunes 是合并后单集原文上限，
-// 超过会让剧本提示词过长、改编时丢情节。
-const (
-	dramaMaxChaptersPerEpisode = 12
-	dramaEpisodeSourceRunes    = 40000
-)
+// 按章分集时可指定每集组合的章节数，模型按上下文容量分批读取。
+const dramaMaxChaptersPerEpisode = 12
 
 // dramaMaxReferenceLimit 是每段参考图张数设置的上限。
 const dramaMaxReferenceLimit = 20

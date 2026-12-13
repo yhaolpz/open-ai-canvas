@@ -20,7 +20,7 @@ import (
 
 // 追加和修改共用建档的总字数限制。只读目录并在同一事务中写入，预留章节也计入。
 func (s *Service) writeDramaSource(project *model.Project, replaceID string, words int, write func(*repository.Repository) error) error {
-	if project.Type != "short-drama" || words == 0 {
+	if (project.Type != "short-drama" && project.Type != "drama") || words == 0 {
 		return write(s.repo)
 	}
 	return s.repo.Transaction(func(repo *repository.Repository) error {
@@ -49,7 +49,7 @@ func (s *Service) writeDramaSource(project *model.Project, replaceID string, wor
 	})
 }
 
-// AddDramaEpisode 新增一集：这段原文直接成为新的一集，调度循环为它写剧本，已有各集的内容不受影响。
+// AddDramaEpisode 新增原文。超长剧本和小说自动拆成连续的多集，返回第一集供页面定位。
 // 不指定锚点时追加到末尾；指定时插到那一集之前或之后，后续集号顺延。
 func (s *Service) AddDramaEpisode(userID, projectID string, req AddDramaEpisodeRequest) (DramaEpisodeDetail, error) {
 	project, productionRow, err := s.dramaForUser(userID, projectID)
@@ -73,8 +73,8 @@ func (s *Service) AddDramaEpisode(userID, projectID string, req AddDramaEpisodeR
 		if _, err := production.ParsePassthroughStoryboard(text); err != nil {
 			return DramaEpisodeDetail{}, BadAuthRequest(err.Error())
 		}
-	} else if runes > production.ScriptSourceChapterRunes {
-		return DramaEpisodeDetail{}, BadAuthRequest(fmt.Sprintf("本集原文 %d 字，单集不超过 %d 字，请拆成多集分别添加", runes, production.ScriptSourceChapterRunes))
+	} else if runes > dramaMaxNovelRunes {
+		return DramaEpisodeDetail{}, BadAuthRequest(dramaSourceLimitError)
 	}
 	title := strings.TrimSpace(req.Title)
 	if utf8.RuneCountInString(title) > 60 {
@@ -87,12 +87,8 @@ func (s *Service) AddDramaEpisode(userID, projectID string, req AddDramaEpisodeR
 		}
 		placement = &repository.DramaEpisodePlacement{AnchorEpisodeID: anchorID, Before: req.Position == "before"}
 	}
-	// 标题留空时由事务按最终集号取默认标题。
-	now := time.Now()
-	chapter := model.ProjectUnit{ID: newID(), ProjectID: project.ID, Kind: model.ProjectUnitKindChapter, Title: title, SourceText: text, WordCount: runes, Status: model.ProjectUnitStatusReady, CreatedAt: now, UpdatedAt: now}
-	episode := newDramaChapterEpisode(project.ID, 0, chapter, production.NormalizeSourceFormat(req.SourceFormat), now)
-	episode.Passthrough = passthrough
-	if err := s.addDramaEpisodeSource(project, &chapter, &episode, placement); err != nil {
+	firstID, err := s.addDramaEpisodeSource(project, text, title, production.NormalizeSourceFormat(req.SourceFormat), passthrough, placement)
+	if err != nil {
 		switch {
 		case errors.Is(err, repository.ErrDramaPlanPending):
 			if placement != nil {
@@ -108,21 +104,50 @@ func (s *Service) AddDramaEpisode(userID, projectID string, req AddDramaEpisodeR
 	if err := s.reopenDrama(productionRow); err != nil {
 		return DramaEpisodeDetail{}, err
 	}
-	return s.DramaEpisodeDetail(userID, projectID, episode.ID)
+	return s.DramaEpisodeDetail(userID, projectID, firstID)
 }
 
-// addDramaEpisodeSource 写入新集；插入会给后续集改号，期间持有调度租约，不让一轮调度拿着旧集号派发作业或写标签。
-func (s *Service) addDramaEpisodeSource(project *model.Project, chapter *model.ProjectUnit, episode *model.DramaEpisode, placement *repository.DramaEpisodePlacement) error {
+func dramaEpisodeSourceParts(text, format string) []string {
+	if format == production.SourceStoryboard {
+		return []string{text}
+	}
+	return splitDramaSourceText(text)
+}
+
+// 同一事务写入所有分段，插入时只获取一次调度租约，后续各段紧随上一段。
+func (s *Service) addDramaEpisodeSource(project *model.Project, text, title, format string, passthrough bool, placement *repository.DramaEpisodePlacement) (string, error) {
+	parts := dramaEpisodeSourceParts(text, format)
 	if placement != nil {
 		release, err := s.lockDramaSchedule(project.ID)
 		if err != nil {
-			return err
+			return "", err
 		}
 		defer release()
 	}
-	return s.writeDramaSource(project, "", chapter.WordCount, func(repo *repository.Repository) error {
-		return repo.AddDramaEpisodeSource(project.ID, chapter, episode, placement)
+	now := time.Now()
+	var firstID string
+	err := s.writeDramaSource(project, "", utf8.RuneCountInString(text), func(repo *repository.Repository) error {
+		for i, part := range parts {
+			name := title
+			if title != "" && len(parts) > 1 {
+				name = fmt.Sprintf("%s（%d/%d）", truncateRunes(title, 48), i+1, len(parts))
+			}
+			chapter := model.ProjectUnit{ID: newID(), ProjectID: project.ID, Kind: model.ProjectUnitKindChapter, Title: name, SourceText: part, WordCount: utf8.RuneCountInString(part), Status: model.ProjectUnitStatusReady, CreatedAt: now, UpdatedAt: now}
+			episode := newDramaChapterEpisode(project.ID, 0, chapter, format, now)
+			episode.Passthrough = passthrough
+			if err := repo.AddDramaEpisodeSource(project.ID, &chapter, &episode, placement); err != nil {
+				return err
+			}
+			if i == 0 {
+				firstID = episode.ID
+			}
+			if placement != nil {
+				placement = &repository.DramaEpisodePlacement{AnchorEpisodeID: episode.ID}
+			}
+		}
+		return nil
 	})
+	return firstID, err
 }
 
 // DeleteDramaEpisode 删除一集：剧本、分镜、剧情段、段视频与成片的版本和调度作业一并删除，后续集号前移一位；
@@ -287,7 +312,6 @@ func (s *Service) ProduceDramaChapters(userID, projectID string, req ProduceDram
 		if unit.Status != model.ProjectUnitStatusReserved {
 			return ProduceDramaChaptersResult{}, BadAuthRequest(fmt.Sprintf("“%s”已在制作中", unit.Title))
 		}
-		// 与导入时同一上限：剧本提示词每章最多读取这么多字，超出会丢台词。
 		if passthrough {
 			full, err := s.repo.ProjectUnit(project.ID, unit.ID)
 			if err != nil {
@@ -296,8 +320,6 @@ func (s *Service) ProduceDramaChapters(userID, projectID string, req ProduceDram
 			if _, err := production.ParsePassthroughStoryboard(full.SourceText); err != nil {
 				return ProduceDramaChaptersResult{}, BadAuthRequest(unit.Title + "：" + err.Error())
 			}
-		} else if unit.WordCount > production.ScriptSourceChapterRunes {
-			return ProduceDramaChaptersResult{}, BadAuthRequest(fmt.Sprintf("第 %d 章原文 %d 字，单章不超过 %d 字，请先修改原文拆开", unit.Position+1, unit.WordCount, production.ScriptSourceChapterRunes))
 		}
 		chosen = append(chosen, unit)
 	}
@@ -369,22 +391,20 @@ func (s *Service) UpdateDramaChapter(userID, projectID, chapterID string, req Up
 		if runes == 0 {
 			return model.ProjectUnit{}, BadAuthRequest("原文不能为空")
 		}
-		limit := max(production.ScriptSourceChapterRunes, unit.WordCount)
 		episodes, err := s.repo.DramaEpisodes(project.ID)
 		if err != nil {
 			return model.ProjectUnit{}, err
 		}
 		for _, ep := range episodes {
 			if ep.Passthrough && containsString(decodeStringList(ep.ChapterIDsJSON), chapterID) {
-				limit = dramaMaxChapterRunes
+				if runes > dramaMaxChapterRunes {
+					return model.ProjectUnit{}, BadAuthRequest("单集分镜表不能超过 6 万字")
+				}
 				if _, err := production.ParsePassthroughStoryboard(text); err != nil {
 					return model.ProjectUnit{}, BadAuthRequest(err.Error())
 				}
 				break
 			}
-		}
-		if runes > limit {
-			return model.ProjectUnit{}, BadAuthRequest(fmt.Sprintf("原文 %d 字，超过单集上限 %d 字，请拆成多集", runes, limit))
 		}
 		fields["source_text"], fields["word_count"] = text, runes
 		unit.SourceText, unit.WordCount = text, runes

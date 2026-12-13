@@ -6,32 +6,15 @@ import { defaultStorySettings, expandDramaStory, type StorySettings } from "@/li
 import { MAX_PROJECT_CHARS } from "@/lib/drama/novel-parse";
 import { modelCapabilityConfigFor } from "@/lib/model-capabilities";
 import { useEffectiveConfig } from "@/stores/use-config-store";
-import { SOURCE_FORMAT_LABEL } from "./drama-shared";
 
-const modes = {
-    idea: { title: "想法或故事梗概", detail: "写下一句话，自动扩写成分集故事" },
-    script: SOURCE_FORMAT_LABEL.script,
-    novel: SOURCE_FORMAT_LABEL.novel,
-};
+const modes = { idea: { title: "想法或故事梗概", detail: "写下一句话，自动扩写成分集故事" }, source: { title: "剧本或小说原文", detail: "上传文件或直接输入，自动识别并分集" } };
 type EntryMode = keyof typeof modes;
-const scriptStep: Record<EntryMode, string> = {
-    idea: "改编剧本与分镜",
-    script: "拆镜与段提示词",
-    novel: "改编剧本与段提示词",
-};
-type StoryEntry = {
-    mode: EntryMode;
-    idea: string;
-    script: string;
-    novel: string;
-    settings: StorySettings;
-    result?: Awaited<ReturnType<typeof expandDramaStory>>;
-};
+type StoryEntry = { mode: EntryMode; idea: string; source: string; settings: StorySettings; result?: Awaited<ReturnType<typeof expandDramaStory>> };
 
 export function initialStoryEntry(search: URLSearchParams): StoryEntry {
     const source = search.get("source");
-    const mode = source === "novel" || source === "script" ? source : search.get("paste") === "1" ? "script" : "idea";
-    return { mode, idea: "", script: "", novel: "", settings: defaultStorySettings };
+    const mode = source === "novel" || source === "script" || source === "source" || search.get("paste") === "1" ? "source" : "idea";
+    return { mode, idea: "一家只在雨夜营业的照相馆，能拍到顾客十年后的模样。", source: "", settings: defaultStorySettings };
 }
 
 const fields: { key: keyof StorySettings; label: string; values: string[]; unit?: string }[] = [
@@ -53,8 +36,8 @@ export function DramaStoryEntry({
 }: {
     entry: StoryEntry;
     onChange: (entry: StoryEntry) => void;
-    onContinue: (text: string, format: "novel" | "script", storyTitle?: string) => void;
-    onFile: (file: File, format: "novel" | "script") => void;
+    onContinue: (text: string, format?: "novel" | "script", storyTitle?: string) => void;
+    onFile: (file: File) => void;
     preview: boolean;
 }) {
     const { mode, settings, result } = entry;
@@ -80,11 +63,10 @@ export function DramaStoryEntry({
         },
     });
     const pending = expand.isPending;
-    const source = modes[mode];
 
     return (
         <div className="drama-compose-formats grid gap-5">
-            <div className="drama-media-modes is-row" role="radiogroup" aria-label="素材类型">
+            <div className="drama-media-modes is-row is-two" role="radiogroup" aria-label="素材类型">
                 {(Object.keys(modes) as EntryMode[]).map((key) => (
                     <button key={key} type="button" className="drama-media-mode" role="radio" aria-checked={mode === key} disabled={pending} onClick={() => onChange({ ...entry, mode: key })}>
                         <span className="drama-radio" />
@@ -117,14 +99,7 @@ export function DramaStoryEntry({
                 ) : (
                     <section className="grid gap-4" aria-label="故事扩写">
                         <h2 className="text-lg font-semibold">从一个想法或故事梗概开始</h2>
-                        <Input.TextArea
-                            aria-label="想法或故事梗概"
-                            placeholder="写下一句话，或粘贴已有的故事梗概。比如，一家只在雨夜营业的照相馆，能拍到顾客十年后的模样。"
-                            value={entry.idea}
-                            rows={5}
-                            disabled={pending}
-                            onChange={(event) => onChange({ ...entry, idea: event.target.value })}
-                        />
+                        <Input.TextArea aria-label="想法或故事梗概" placeholder="写下一句话，或粘贴已有的故事梗概。" value={entry.idea} rows={5} disabled={pending} onChange={(event) => onChange({ ...entry, idea: event.target.value })} />
                         <div className="grid gap-3 rounded-xl border border-foreground/10 bg-foreground/[0.02] p-4">
                             <div className="flex flex-wrap items-center justify-between gap-2">
                                 <h3 className="font-medium">短剧大纲</h3>
@@ -186,15 +161,14 @@ export function DramaStoryEntry({
                         event.preventDefault();
                         setDragOver(false);
                         const file = event.dataTransfer.files?.[0];
-                        if (file) onFile(file, mode);
+                        if (file) onFile(file);
                     }}
                 >
                     <div className={`drama-drop !min-h-0 !gap-2 !py-5 ${dragOver ? "is-over" : ""}`}>
-                        <h2>拖入{source.title}文件，剩下的交给流水线</h2>
-                        <p>支持 TXT 或 Markdown，GBK / UTF-8 编码，单个文件最大 40 MB。每个项目最多导入 {MAX_PROJECT_CHARS / 10_000} 万字，含预留章节。模型按所选章节分批处理。</p>
-                        <p>{mode === "novel" ? "用“第 N 章”标记章节。每章最多 1.2 万字，超长章节会自动拆分。对白可摘取原文或口语化改编。" : "用“第 N 集”标记分集，每集最多 1.2 万字。超长请拆成多集，原文台词会用于校对。"}</p>
+                        <h2>拖入剧本或小说原文文件</h2>
+                        <p>支持 TXT 或 Markdown，单个文件最大 40 MB，每个项目最多导入 {MAX_PROJECT_CHARS / 10_000} 万字。</p>
                         <Button icon={<FileUp className="size-4" />} onClick={() => fileInput.current?.click()}>
-                            选择{source.title}文件
+                            选择文件
                         </Button>
                         <input
                             type="file"
@@ -203,18 +177,17 @@ export function DramaStoryEntry({
                             accept=".txt,.md,.markdown,text/plain,text/markdown"
                             onChange={(event) => {
                                 const file = event.target.files?.[0];
-                                if (file) onFile(file, mode);
+                                if (file) onFile(file);
                                 event.target.value = "";
                             }}
                         />
                     </div>
                     <label className="grid gap-2">
-                        <strong>直接输入或粘贴{source.title}</strong>
-                        <Input.TextArea aria-label={source.title} value={entry[mode]} rows={7} onChange={(event) => onChange({ ...entry, [mode]: event.target.value })} placeholder={SOURCE_FORMAT_LABEL[mode].placeholder} />
+                        <strong>或者直接输入剧本或小说原文</strong>
+                        <Input.TextArea aria-label="剧本或小说原文" value={entry.source} rows={7} onChange={(event) => onChange({ ...entry, source: event.target.value })} placeholder="在这里输入或粘贴正文…" />
                     </label>
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="text-sm text-foreground/60">可以只放第 1 集，之后在制作台逐集追加。</span>
-                        <Button type="primary" size="large" disabled={!entry[mode].trim()} onClick={() => onContinue(entry[mode], mode)}>
+                    <div className="flex justify-end">
+                        <Button type="primary" size="large" disabled={!entry.source.trim()} onClick={() => onContinue(entry.source)}>
                             解析正文
                             <ArrowRight className="size-4" />
                         </Button>
@@ -222,7 +195,7 @@ export function DramaStoryEntry({
                 </section>
             )}
             <div className="drama-drop-steps !mt-0" role="group" aria-label="短剧制作流程">
-                {[mode === "idea" ? "扩写分集故事" : "解析分集", "建立角色、道具与场景", scriptStep[mode], "按剧情段生成视频", "合成成片"].map((step, index) => (
+                {[mode === "idea" ? "扩写分集故事" : "解析分集", "建立角色、道具与场景", "改编剧本与分镜", "按剧情段生成视频", "合成成片"].map((step, index) => (
                     <span key={step}>
                         <b>{index + 1}</b>
                         {step}

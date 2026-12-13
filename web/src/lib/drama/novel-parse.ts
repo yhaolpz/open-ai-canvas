@@ -5,14 +5,9 @@ import { splitTextIntoChapters } from "@/lib/canvas/canvas-document";
 
 export type ParsedChapter = { title: string; text: string; words: number };
 
-export type NovelIssue = { kind: "no_heading" | "split_long" | "empty" | "duplicate" | "noise" | "short" | "too_long"; message: string };
+export type NovelIssue = { kind: "no_heading" | "split_long" | "empty" | "duplicate" | "noise" | "short"; message: string };
 
-export type NovelAnalysis = {
-    chapters: ParsedChapter[];
-    issues: NovelIssue[];
-    words: number;
-    removedNoiseLines: number;
-};
+export type NovelAnalysis = { chapters: ParsedChapter[]; issues: NovelIssue[]; sourceLength?: number; words: number; removedNoiseLines: number };
 
 export const MAX_CHAPTER_WORDS = 60_000;
 export const MAX_PROJECT_CHARS = 100_000;
@@ -64,7 +59,7 @@ function chunkByParagraph(text: string, target: number) {
             if (char === "\n") paragraph = end;
             if (quotedEnd || "。！？!?…".includes(char) || (char === "." && /\s/.test(text[end]))) sentence = end;
         }
-        const cut = end === text.length ? end : paragraph || sentence || end;
+        const cut = end === text.length ? end : paragraph - start >= target / 2 ? paragraph : sentence - start >= target / 2 ? sentence : end;
         const chunk = text.slice(start, cut);
         if (chunk.trim()) {
             const previous = chunks.at(-1);
@@ -76,10 +71,8 @@ function chunkByParagraph(text: string, target: number) {
     return chunks;
 }
 
-/** 单章原文上限（与服务端剧本提示词每章读取上限一致），超出部分的台词会丢失，所以直接拦下。 */
+/** 模型的单次读取窗口。长正文会自动分段。 */
 export const EPISODE_SOURCE_CHARS = 12_000;
-/** 按章合并成集时每集原文上限，与服务端 dramaEpisodeSourceRunes 一致。 */
-export const EPISODE_GROUP_CHARS = 40_000;
 // 自动拆分按含空白的字符数计算，给短章并入留出余量。
 const AUTO_SPLIT_WORDS = 9_000;
 
@@ -92,15 +85,22 @@ export function sourceChars(text: string) {
     return count;
 }
 
-/**
- * perEpisode：每个标题段落就是一集（剧本、分镜或逐集制作的小说）。
- * 此时不按段落自动切块、不合并短章，超过单集上限的段落标出来让用户拆分。
- */
+/** 文件、粘贴和追加共用一套识别规则，优先采用正文里的集、章标记。 */
+export function detectDramaSource(raw: string): "script" | "novel" {
+    let cues = 0;
+    for (const line of raw.slice(0, 16_384).normalize("NFKC").split(/\r?\n/)) {
+        const text = line.trim().replace(/^#+\s*/, "");
+        const heading = /^第\s*[零〇一二三四五六七八九十百千万两\d]+\s*([集章回场])/.exec(text);
+        if (heading) return "章回".includes(heading[1]) ? "novel" : "script";
+        if (/^(?:INT\.|EXT\.|内景|外景|场景\s*\d+|[△▲]|旁白:|画外音:)/i.test(text)) return "script";
+        if (/^[\p{L}\d·]{1,10}(?:\([^)]{1,20}\))?\s*:\s*\S/u.test(text)) cues++;
+    }
+    return cues >= 2 ? "script" : "novel";
+}
+
+/** 按集导入保留标题、短章和台词，长正文自动切分。 */
 export function analyzeNovel(raw: string, options: { perEpisode?: boolean } = {}): NovelAnalysis {
-    const normalized = raw
-        .replace(/\r\n?/g, "\n")
-        .replace(/\u3000/g, "  ")
-        .trim();
+    const normalized = raw.replace(/\r\n?/g, "\n").trim();
     const issues: NovelIssue[] = [];
     // 剧本或按章制作时，人物说出的“求订阅”等也属于原文。
     const cleaned = options.perEpisode ? { text: normalized, removed: 0 } : stripNoise(normalized);
@@ -110,7 +110,13 @@ export function analyzeNovel(raw: string, options: { perEpisode?: boolean } = {}
     const singleParagraph = cleaned.text.length > FALLBACK_CHUNK_WORDS && !cleaned.text.includes("\n");
     let sections = singleParagraph ? [{ title: "第 1 章", text: cleaned.text }] : splitTextIntoChapters(cleaned.text).map((section) => ({ title: section.title, text: section.plainText }));
     const detectedHeading = sections.length > 1 || sections[0]?.text !== cleaned.text;
-    if (!options.perEpisode && !detectedHeading && wordCount(cleaned.text) > FALLBACK_CHUNK_WORDS * 1.5) {
+    // 保留切分前的正文字数，避免在新片段首尾被 trim 的空白绕过项目上限。
+    const sourceLength = sections.reduce((sum, section) => sum + sourceChars(section.text), 0);
+    if (sections.length > MAX_CHAPTERS) {
+        // 大量微型分集按原顺序打包，标题也保留在正文中。
+        sections = chunkByParagraph(cleaned.text, AUTO_SPLIT_WORDS).map((text, index) => ({ title: `第 ${index + 1} 段`, text }));
+        issues.push({ kind: "split_long", message: "已按原文顺序整理短段落" });
+    } else if (!options.perEpisode && !detectedHeading && wordCount(cleaned.text) > FALLBACK_CHUNK_WORDS * 1.5) {
         let chunks = chunkByParagraph(cleaned.text, FALLBACK_CHUNK_WORDS);
         if (chunks.length > MAX_CHAPTERS) chunks = chunkByParagraph(cleaned.text, AUTO_SPLIT_WORDS);
         sections = chunks.map((text, index) => ({ title: `第 ${index + 1} 段`, text }));
@@ -120,7 +126,7 @@ export function analyzeNovel(raw: string, options: { perEpisode?: boolean } = {}
     const chapters: ParsedChapter[] = [];
     let splitCount = 0;
     for (const section of sections) {
-        if (!options.perEpisode && sourceChars(section.text) > EPISODE_SOURCE_CHARS) {
+        if (sourceChars(section.text) > EPISODE_SOURCE_CHARS) {
             const parts = chunkByParagraph(section.text, AUTO_SPLIT_WORDS);
             parts.forEach((text, index) => chapters.push({ title: `${section.title}（${index + 1}/${parts.length}）`, text, words: wordCount(text) }));
             splitCount++;
@@ -128,7 +134,7 @@ export function analyzeNovel(raw: string, options: { perEpisode?: boolean } = {}
         }
         chapters.push({ title: section.title, text: section.text, words: wordCount(section.text) });
     }
-    if (splitCount) issues.push({ kind: "split_long", message: `${splitCount} 个超长章节已自动拆开` });
+    if (splitCount) issues.push({ kind: "split_long", message: `${splitCount} 段长正文已自动拆分` });
 
     const empty = chapters.filter((chapter) => chapter.words === 0).length;
     if (empty) issues.push({ kind: "empty", message: `${empty} 个章节没有正文，已跳过` });
@@ -140,16 +146,14 @@ export function analyzeNovel(raw: string, options: { perEpisode?: boolean } = {}
     if (duplicated) issues.push({ kind: "duplicate", message: `${duplicated} 个章节标题重复，可能是重复粘贴，请确认` });
 
     if (options.perEpisode) {
-        const tooLong = nonEmpty.filter((chapter) => sourceChars(chapter.text) > EPISODE_SOURCE_CHARS).length;
-        if (tooLong) issues.push({ kind: "too_long", message: `${tooLong} 集原文超过 ${EPISODE_SOURCE_CHARS / 10_000} 万字，请用“第 N 集”标题拆成多集，或只先放第 1 集` });
-        return { chapters: nonEmpty, issues, words: nonEmpty.reduce((sum, chapter) => sum + chapter.words, 0), removedNoiseLines: cleaned.removed };
+        return { chapters: nonEmpty, issues, sourceLength, words: nonEmpty.reduce((sum, chapter) => sum + chapter.words, 0), removedNoiseLines: cleaned.removed };
     }
 
     // 自动拆出的片段来自连续原文，避免短尾段合并时插入额外换行。
     const merged = !detectedHeading || splitCount ? { chapters: nonEmpty, count: 0 } : mergeShortChapters(nonEmpty);
     if (merged.count) issues.push({ kind: "short", message: `${merged.count} 个不足 ${SHORT_CHAPTER_WORDS} 字的短章（如序章、楔子）已并入相邻章节` });
 
-    return { chapters: merged.chapters, issues, words: merged.chapters.reduce((sum, chapter) => sum + chapter.words, 0), removedNoiseLines: cleaned.removed };
+    return { chapters: merged.chapters, issues, sourceLength, words: merged.chapters.reduce((sum, chapter) => sum + chapter.words, 0), removedNoiseLines: cleaned.removed };
 }
 
 /**

@@ -27,7 +27,7 @@ const (
 	dramaLeaseTTL               = 2 * time.Minute
 	dramaProjectsPerTick        = 20
 	dramaEpisodeWindow          = 12
-	dramaPlanBatchRunes         = 30000
+	dramaPlanBatchRunes         = production.ScriptSourceChapterRunes
 	dramaPlanBatchChapters      = 12
 	dramaBibleSampleRunes       = 40000
 	dramaBudgetPauseReason      = "已达到预算上限，提高预算后可继续"
@@ -334,6 +334,9 @@ func (r *dramaRun) syncRunningJob(job *model.DramaJob) error {
 			}
 			return r.failJob(job, "结果处理失败（保留原任务，重试不重复生成）："+applyErr.Error())
 		}
+		if job.Status == model.DramaJobQueued {
+			return nil // 分段剧本已写入进度，等待调度下一段。
+		}
 		now := time.Now()
 		job.Status, job.FinishedAt, job.Error = model.DramaJobSucceeded, &now, ""
 		return r.s.repo.SaveDramaJob(job)
@@ -611,17 +614,24 @@ func (r *dramaRun) plan() error {
 			p.PlanDone = true
 		} else if r.settings.EpisodeMode == DramaEpisodeModeChapter {
 			// 规划中途改成按章分集：剩余章节直接分组建集，在途的规划结果因游标前移作废。
-			if err := r.groupRemainingChapters(chapters); err != nil {
+			if err := r.groupChaptersThrough(chapters, len(chapters)); err != nil {
 				return err
 			}
 		} else if !r.active[dramaJobKey(model.DramaJobPlan, "", "", "")] {
 			end, runes := p.PlanCursor, 0
 			limit := dramaSourceWindow(r.settings.Models.textFor(DramaStepPlan), dramaPlanBatchRunes)
-			for end < len(chapters) && end-p.PlanCursor < dramaPlanBatchChapters && (runes == 0 || runes+chapters[end].WordCount <= limit) {
+			for end < len(chapters) && end-p.PlanCursor < dramaPlanBatchChapters && runes+chapters[end].WordCount <= limit {
 				runes += chapters[end].WordCount
 				end++
 			}
-			r.enqueue(model.DramaJobPlan, "", "", "", dramaPriorityPlan, fmt.Sprintf("分集规划：第 %d-%d 章", p.PlanCursor+1, end), dramaPlanPayload{Start: p.PlanCursor, End: end})
+			if end == p.PlanCursor {
+				// 旧项目或编辑后的长章保留章节关联，在分镜阶段逐段读取。
+				if err := r.groupChaptersThrough(chapters, end+1); err != nil {
+					return err
+				}
+			} else {
+				r.enqueue(model.DramaJobPlan, "", "", "", dramaPriorityPlan, fmt.Sprintf("分集规划：第 %d-%d 章", p.PlanCursor+1, end), dramaPlanPayload{Start: p.PlanCursor, End: end})
+			}
 		}
 	}
 	for i := range r.casts {
@@ -1250,6 +1260,9 @@ func (r *dramaRun) applyPlan(job *model.DramaJob, task *model.Task) error {
 	if payload.End > len(chapters) {
 		payload.End = len(chapters)
 	}
+	if payload.Start >= payload.End {
+		return nil
+	}
 	batchIDs := make([]string, 0, payload.End-payload.Start)
 	for _, chapter := range chapters[payload.Start:payload.End] {
 		batchIDs = append(batchIDs, chapter.ID)
@@ -1257,6 +1270,9 @@ func (r *dramaRun) applyPlan(job *model.DramaJob, task *model.Task) error {
 	batch, err := r.loadChapters(batchIDs)
 	if err != nil {
 		return err
+	}
+	if !dramaPlanBatchFits(batch) {
+		return nil // 等待结果时原文增长，保留原游标并按最新字数重新规划。
 	}
 	chapterIDs := make(map[int]string, len(batch))
 	for _, chapter := range batch {
@@ -1304,19 +1320,19 @@ func (r *dramaRun) applyPlan(job *model.DramaJob, task *model.Task) error {
 	return r.s.repo.AppendDramaEpisodes(r.production, episodes, expected)
 }
 
-// groupRemainingChapters 把尚未分集的章节按“每 N 章一集”直接建集，写入与模型规划同一游标 CAS。
-func (r *dramaRun) groupRemainingChapters(chapters []model.ProjectUnit) error {
+// groupChaptersThrough 按章处理游标至 end（不含）的原文，与模型规划共用游标 CAS。
+func (r *dramaRun) groupChaptersThrough(chapters []model.ProjectUnit, end int) error {
 	next, err := r.s.repo.MaxDramaEpisodeNumber(r.project.ID)
 	if err != nil {
 		return err
 	}
-	episodes, err := groupDramaChapterEpisodes(r.project.ID, next+1, chapters[r.production.PlanCursor:], r.settings.ChaptersPerEpisode, model.DramaSourceNovel, time.Now())
+	episodes, err := groupDramaChapterEpisodes(r.project.ID, next+1, chapters[r.production.PlanCursor:end], r.settings.ChaptersPerEpisode, model.DramaSourceNovel, time.Now())
 	if err != nil {
 		r.production.Status, r.production.PauseReason = model.DramaStatusPaused, "分集失败："+err.Error()
 		return nil
 	}
 	expected := r.production.PlanCursor
-	r.production.PlanCursor, r.production.PlanDone = len(chapters), true
+	r.production.PlanCursor, r.production.PlanDone = end, end >= len(chapters)
 	return r.s.repo.AppendDramaEpisodes(r.production, episodes, expected)
 }
 
@@ -1351,23 +1367,42 @@ func (r *dramaRun) applyScript(job *model.DramaJob, task *model.Task) error {
 		}
 	}
 	episode.NovelDialogueMode = payload.NovelDialogueMode
-	if episode.NovelDialogueMode == production.NovelDialogueAdapted {
+	if payload.ScriptBatch != nil || episode.NovelDialogueMode == production.NovelDialogueAdapted {
 		chapters, err := r.loadEpisodeSources(episode)
 		if err != nil {
 			return err
 		}
-		texts := make([]string, len(chapters))
-		for index, chapter := range chapters {
-			texts[index] = chapter.Text
+		if state := payload.ScriptBatch; state != nil {
+			batches := dramaScriptBatches(chapters)
+			if state.Source != dramaScriptSourceHash(chapters) || state.Count != len(batches) || len(state.Tasks) >= len(batches) {
+				return &dramaResultIssue{message: "分段制作时原文已修改，请按最新原文重新改编本集"}
+			}
+			chapters = batches[len(state.Tasks)]
 		}
-		if _, missing := production.CheckAdaptedDialogueSources(texts, scripted); len(missing) > 0 {
-			return &dramaTextOutputIssue{message: "改编台词需要本集原文中连续、可定位的 sourceQuote（1 至 300 字）：" + strings.Join(missing[:min(3, len(missing))], "、")}
+		if episode.NovelDialogueMode == production.NovelDialogueAdapted {
+			texts := make([]string, len(chapters))
+			for index, chapter := range chapters {
+				texts[index] = chapter.Text
+			}
+			if _, missing := production.CheckAdaptedDialogueSources(texts, scripted); len(missing) > 0 {
+				return &dramaTextOutputIssue{message: "改编台词需要本集原文中连续、可定位的 sourceQuote（1 至 300 字）：" + strings.Join(missing[:min(3, len(missing))], "、")}
+			}
+		}
+	}
+	cast, info := production.ParseScriptCast(text), production.ParseScriptEpisode(text)
+	if state := payload.ScriptBatch; state != nil {
+		if len(state.Tasks)+1 < state.Count {
+			return r.queueNextScriptBatch(job, task.ID, payload)
+		}
+		scripted, cast, info, err = r.joinScriptBatches(state.Tasks, scripted, cast, info)
+		if err != nil {
+			return err
 		}
 	}
 	if payload.Rewrite != nil {
 		payload.Rewrite.runWhilePaused = job.RunWhilePaused
 	}
-	return r.applyScriptShots(episode, scripted, production.ParseScriptCast(text), production.ParseScriptEpisode(text), false, payload.Rewrite)
+	return r.applyScriptShots(episode, scripted, cast, info, false, payload.Rewrite)
 }
 
 // applyDirectStoryboard 用户上传的分镜能直接解析时跳过文本模型，镜头与台词原样入库。返回是否已处理。
@@ -2225,6 +2260,9 @@ func (r *dramaRun) submitPlan(job *model.DramaJob, reading *dramaSkillReading) (
 	if payload.End > len(chapters) {
 		payload.End = len(chapters)
 	}
+	if payload.Start >= payload.End || !dramaPlanBatchFits(chapters[payload.Start:payload.End]) {
+		return nil, true, nil
+	}
 	next, err := r.s.repo.MaxDramaEpisodeNumber(r.project.ID)
 	if err != nil {
 		return nil, false, err
@@ -2286,15 +2324,25 @@ func (r *dramaRun) submitScript(job *model.DramaJob, reading *dramaSkillReading)
 	} else {
 		payload.NovelDialogueMode = ""
 	}
+	chapters, err := r.loadEpisodeSources(episode)
+	if err != nil {
+		return nil, false, err
+	}
+	batches := dramaScriptBatches(chapters)
+	if len(batches) > 1 {
+		hash := dramaScriptSourceHash(chapters)
+		if state := payload.ScriptBatch; state == nil || state.Source != hash || state.Count != len(batches) || len(state.Tasks) >= state.Count {
+			payload.ScriptBatch = &dramaScriptBatchProgress{Source: hash, Count: len(batches)}
+		}
+		chapters = batches[len(payload.ScriptBatch.Tasks)]
+	} else {
+		payload.ScriptBatch = nil
+	}
 	encodedPayload, err := json.Marshal(payload)
 	if err != nil {
 		return nil, false, err
 	}
 	job.PayloadJSON = string(encodedPayload)
-	chapters, err := r.loadEpisodeSources(episode)
-	if err != nil {
-		return nil, false, err
-	}
 	profile, err := r.s.dramaVideoProfile(r.settings.Models.Video)
 	if err != nil {
 		return nil, false, err
@@ -2315,6 +2363,9 @@ func (r *dramaRun) submitScript(job *model.DramaJob, reading *dramaSkillReading)
 		CastSummary: r.castSummary("character", 30, chapterNumbers), PropSummary: r.castSummary("prop", 20, nil), SceneSummary: r.castSummary("scene", 20, nil), SourceChapters: chapters,
 		SourceFormat: episode.SourceFormat, Skill: method.promptSkill(),
 	})
+	if state := payload.ScriptBatch; state != nil {
+		prompt += fmt.Sprintf("\n【分段改编】当前是同一集的第 %d/%d 段。只处理本段原文，保持情节顺序，不重复前段，不提前演绎后段。整集时长和镜头数由各段共用，本段按约 1/%d 分配。\n", len(state.Tasks)+1, state.Count, state.Count)
+	}
 	if job.Attempt > 0 {
 		var attempts []DramaJobAttempt
 		if err := json.Unmarshal([]byte(job.AttemptsJSON), &attempts); err != nil {

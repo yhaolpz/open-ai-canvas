@@ -27,8 +27,8 @@ func parseCloudAgentDramaEpisodeCreate(call cloudAgentCall) (cloudAgentDramaEpis
 	if args.Text == "" {
 		return args, cloudAgentFieldError("text", "required", "新集正文不能为空")
 	}
-	if utf8.RuneCountInString(args.Text) > production.ScriptSourceChapterRunes {
-		return args, cloudAgentFieldError("text", "too_long", fmt.Sprintf("新集正文不能超过 %d 字，请拆成多集", production.ScriptSourceChapterRunes))
+	if utf8.RuneCountInString(args.Text) > dramaMaxNovelRunes {
+		return args, cloudAgentFieldError("text", "too_long", dramaSourceLimitError)
 	}
 	if args.Title != "" && utf8.RuneCountInString(args.Title) > 60 {
 		return args, cloudAgentFieldError("title", "too_long", "集标题不能超过 60 字")
@@ -59,7 +59,11 @@ func dramaEpisodeCreatePreview(repo *repository.Repository, userID string, page 
 		title = model.DramaEpisodeDefaultTitle(nextNumber)
 	}
 	format := map[string]string{production.SourceNovel: "小说原文", production.SourceScript: "剧本正文", production.SourceStoryboard: "分镜正文"}[args.SourceFormat]
-	summary := fmt.Sprintf("在《%s》中追加第 %d 集《%s》，写入 %d 字%s", target.Project.Name, nextNumber, title, utf8.RuneCountInString(args.Text), format)
+	rangeLabel := fmt.Sprintf("第 %d 集", nextNumber)
+	if count := len(dramaEpisodeSourceParts(args.Text, args.SourceFormat)); count > 1 {
+		rangeLabel = fmt.Sprintf("第 %d 至 %d 集（自动拆分为 %d 集）", nextNumber, nextNumber+count-1, count)
+	}
+	summary := fmt.Sprintf("在《%s》中追加%s《%s》，写入 %d 字%s", target.Project.Name, rangeLabel, title, utf8.RuneCountInString(args.Text), format)
 	return cloudAgentApprovalPreview{
 		Kind:        "drama_episode_create",
 		Title:       "新增短剧集",
@@ -69,7 +73,7 @@ func dramaEpisodeCreatePreview(repo *repository.Repository, userID string, page 
 			NodeTitle:     title,
 			NodeTypeLabel: "短剧集",
 			Fields:        []string{"集标题", "正文", "素材类型"},
-			Details:       []string{fmt.Sprintf("第 %d 集", nextNumber), fmt.Sprintf("%d 字", utf8.RuneCountInString(args.Text)), format},
+			Details:       []string{rangeLabel, fmt.Sprintf("%d 字", utf8.RuneCountInString(args.Text)), format},
 			Summary:       summary,
 		}},
 	}, nil
@@ -266,9 +270,8 @@ func prepareCloudAgentDramaChapterUpdate(repo *repository.Repository, userID str
 	}
 	if args.Text != nil {
 		afterText = *args.Text
-		limit := max(production.ScriptSourceChapterRunes, chapter.WordCount)
-		if utf8.RuneCountInString(afterText) > limit {
-			return nil, cloudAgentFieldError("text", "too_long", fmt.Sprintf("正文不能超过 %d 字，请拆成多集", limit))
+		if utf8.RuneCountInString(afterText) > max(dramaMaxNovelRunes, chapter.WordCount) {
+			return nil, cloudAgentFieldError("text", "too_long", dramaSourceLimitError)
 		}
 	}
 	if beforeTitle == afterTitle && beforeText == afterText {

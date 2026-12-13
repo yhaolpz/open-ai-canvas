@@ -7,9 +7,9 @@ import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
 import { WorkspacePage } from "@/components/layout/workspace-page";
 import { WorkspaceErrorState, WorkspaceLoadingState } from "@/components/layout/workspace-state";
 import { DEFAULT_DRAMA_STYLE_ID, findDramaStyle } from "@/lib/drama/drama-styles";
-import { analyzeNovel, EPISODE_GROUP_CHARS, EPISODE_SOURCE_CHARS, MAX_CHAPTER_WORDS, MAX_PROJECT_CHARS, sourceChars, titleFromFileName, type NovelAnalysis } from "@/lib/drama/novel-parse";
+import { analyzeNovel, detectDramaSource, MAX_CHAPTER_WORDS, MAX_PROJECT_CHARS, sourceChars, titleFromFileName, type NovelAnalysis } from "@/lib/drama/novel-parse";
 import { analyzeStoryboardImport, readDramaSourceFile } from "@/lib/drama/storyboard-file";
-import { defaultChapterSelection, groupChapterEpisodes } from "@/lib/drama/chapter-selection";
+import { defaultChapterSelection } from "@/lib/drama/chapter-selection";
 import { useRecommendedDramaSettingsPreset } from "@/lib/drama/platform-preset";
 import { normalizeStoryboard } from "@/lib/drama/storyboard";
 import { useSkillLibraryAccess } from "@/lib/skill-access";
@@ -40,7 +40,7 @@ import {
     type DramaSoundMode,
 } from "@/services/api/drama";
 
-import { EpisodeGroupField, formatCount, MEDIA_MODE_LABEL, NovelDialogueField, SourceFormatPicker, VIDEO_CONTINUITY_LABEL } from "./drama-shared";
+import { EpisodeGroupField, formatCount, MEDIA_MODE_LABEL, NovelDialogueField, VIDEO_CONTINUITY_LABEL } from "./drama-shared";
 import { AssetSchemePicker, defaultAssetSettings, useAssetSchemes } from "./asset-scheme";
 import { DramaModelPicker, useDramaModelCatalog } from "./drama-model-picker";
 import { DramaAssetImageModels, DramaTextSteps, VideoResolutionField } from "./step-settings";
@@ -80,8 +80,8 @@ const PRODUCTION_ROUTES: { media: DramaMediaMode; review: DramaReviewMode; title
 const REVIEW_LABELS: Record<DramaReviewMode, string> = { every: "逐集审阅", sample: "确认首集样片", auto: "自动通过" };
 const CAPABILITY_LABEL: Record<DramaCapability, string> = { text: "默认文本", image: "默认图片", video: "剧情段视频" };
 const EPISODE_MODES: Array<{ value: DramaEpisodeMode; title: string; detail: string }> = [
-    { value: "chapter", title: "按章分集", detail: "按章节顺序固定分集，默认每章一集，也可以每 2–12 章合成一集；可以只放第 1 集，之后在制作台追加。单章不超过 1.2 万字。" },
-    { value: "auto", title: "整本导入，自动分集", detail: "由模型按剧情把章节规划成集（可合并或拆分章节），适合一次导入整本小说；章节多时耗时更长。" },
+    { value: "chapter", title: "按章分集", detail: "按章节顺序分集，也可将相邻章节合成一集。" },
+    { value: "auto", title: "整本导入，自动分集", detail: "按剧情自动合并或拆分章节。" },
 ];
 
 export default function DramaCreatePage() {
@@ -121,7 +121,6 @@ function DramaCreateForm({ draft, recommendation }: { draft: DramaDraft; recomme
     const [sourceFormat, setSourceFormat] = useState<DramaSourceFormat>(draft?.sourceFormat ?? "novel");
     const [passthrough, setPassthrough] = useState(draft ? Boolean(draft.settings.passthrough) : true);
     const strictImport = sourceFormat === "storyboard" && passthrough;
-    const chapterLimit = strictImport ? MAX_CHAPTER_WORDS : EPISODE_SOURCE_CHARS;
     const [chapterMode, setChapterMode] = useState<DramaEpisodeMode>(initial.episodeMode ?? "chapter");
     const [novelDialogueMode, setNovelDialogueMode] = useState<DramaNovelDialogueMode>(initial.novelDialogueMode ?? "verbatim");
     const [groupSize, setGroupSize] = useState(initial.chaptersPerEpisode ?? 1);
@@ -138,24 +137,10 @@ function DramaCreateForm({ draft, recommendation }: { draft: DramaDraft; recomme
     const allSelected = Boolean(analysis) && selectedIndexes.length === analysis?.chapters.length;
     const importIssue = useMemo(() => {
         if (!analysis) return "";
-        if (analysis.chapters.length > 3000) return "每个项目最多导入 3,000 章，请将原文分成多个项目。";
+        if (strictImport && analysis.chapters.some((chapter) => sourceChars(chapter.text) > MAX_CHAPTER_WORDS)) return "分镜文件内容过长，请分批导入。";
         const total = analysis.chapters.reduce((count, chapter) => count + sourceChars(chapter.text), 0);
-        return total > MAX_PROJECT_CHARS ? `原文合计超过 ${MAX_PROJECT_CHARS / 10_000} 万字，请分成多个项目导入。预留章节也计入总字数。` : "";
-    }, [analysis]);
-    const episodeGroups = useMemo(
-        () =>
-            analysis && perEpisode
-                ? groupChapterEpisodes(
-                      selectedIndexes.map((index) => ({ position: index, chars: sourceChars(analysis.chapters[index].text) })),
-                      chaptersPerEpisode,
-                  )
-                : [],
-        [analysis, chaptersPerEpisode, perEpisode, selectedIndexes],
-    );
-    const oversizedGroup = !strictImport && episodeGroups.find((group) => group.chars > EPISODE_GROUP_CHARS);
-    // 单章原文上限只约束选中的章节；预留章节加入制作时再检查。
-    const longChapters = useMemo(() => (analysis && perEpisode ? analysis.chapters.flatMap((chapter, index) => (sourceChars(chapter.text) > chapterLimit ? [index] : [])) : []), [analysis, perEpisode, chapterLimit]);
-    const longSelected = longChapters.filter((index) => selection.has(index)).length;
+        return Math.max(analysis.sourceLength ?? 0, total) > MAX_PROJECT_CHARS ? `原文合计超过 ${MAX_PROJECT_CHARS / 10_000} 万字，请分成多个项目导入。预留章节也计入总字数。` : "";
+    }, [analysis, strictImport]);
     const [name, setName] = useState(draft?.name ?? "");
     const [aspectRatio, setAspectRatio] = useState(draft?.settings.aspectRatio ?? "9:16");
     const [episodeSeconds, setEpisodeSeconds] = useState(initial.episodeSeconds);
@@ -260,7 +245,7 @@ function DramaCreateForm({ draft, recommendation }: { draft: DramaDraft; recomme
     });
     const estimate = estimateQuery.data;
 
-    const loadText = (text: string, format: DramaSourceFormat, storyTitle?: string, fileName?: string) => {
+    const loadText = (text: string, format: DramaSourceFormat = detectDramaSource(text), storyTitle?: string, fileName?: string) => {
         const result = format === "storyboard" && passthrough ? analyzeStoryboardImport(text) : analyzeNovel(text, { perEpisode: Boolean(storyTitle) || format !== "novel" || chapterMode === "chapter" });
         if (!result.chapters.length) {
             message.error("没有读取到正文，请检查文件内容");
@@ -272,14 +257,14 @@ function DramaCreateForm({ draft, recommendation }: { draft: DramaDraft; recomme
             setGroupSize(1);
             setNovelDialogueMode("adapted");
         } else if (format !== "storyboard") {
-            if (format === "novel" && result.issues.some((issue) => issue.kind === "too_long")) setChapterMode("auto");
-            setEntry((current) => ({ ...current, mode: format, [format]: text }));
+            if (format === "novel" && result.issues.some((issue) => issue.kind === "split_long")) setChapterMode("auto");
+            setEntry((current) => ({ ...current, mode: "source", source: text }));
         }
         setSourceFormat(format);
         setSourceText(text);
         if (!name) setName(storyTitle || (fileName ? titleFromFileName(fileName) : result.chapters[0]?.title.slice(0, 20)) || "未命名短剧");
     };
-    const loadFile = async (file: File, format: "novel" | "script" = "novel") => {
+    const loadFile = async (file: File) => {
         if (!/\.(txt|md|markdown)$/i.test(file.name)) {
             message.warning("请选择 TXT 或 Markdown 文件");
             return;
@@ -290,7 +275,7 @@ function DramaCreateForm({ draft, recommendation }: { draft: DramaDraft; recomme
         }
         try {
             const text = await readDramaSourceFile(file);
-            loadText(text, format, undefined, file.name);
+            loadText(text, undefined, undefined, file.name);
         } catch (error) {
             message.error(error instanceof Error ? error.message : "文件读取失败");
         }
@@ -306,7 +291,7 @@ function DramaCreateForm({ draft, recommendation }: { draft: DramaDraft; recomme
         handedRef.current = true;
         if (handedFile) void loadFile(handedFile);
         else if (prefill) {
-            loadText(prefill.text, prefill.sourceFormat ?? "novel");
+            loadText(prefill.text, prefill.sourceFormat);
             // loadText 在没有名称时会取首章标题，这里在它之后设置，以画布带来的名称为准。
             if (prefill.name?.trim()) setName(prefill.name.trim().slice(0, 80));
             linkCanvasRef.current = prefill.canvasId;
@@ -352,36 +337,18 @@ function DramaCreateForm({ draft, recommendation }: { draft: DramaDraft; recomme
         },
         onError: (error) => message.error(error instanceof ApiError || error instanceof Error ? error.message : "创建失败"),
     });
-    const tooLong = Boolean(importIssue) || longSelected > 0 || Boolean(oversizedGroup);
     // 草稿不要求模型齐全（服务端只在开工时检查），但画幅与续接方式仍会被服务端校验；分辨率给不出时按模型默认。
-    const canSaveDraft = !preview && Boolean(analysis && selectedIndexes.length && name.trim() && resolvedModels && !videoRatioProblem && !tailFrameProblem && !tooLong && !create.isPending);
+    const canSaveDraft = !preview && Boolean(analysis && selectedIndexes.length && name.trim() && resolvedModels && !videoRatioProblem && !tailFrameProblem && !importIssue && !create.isPending);
     const canStart = canSaveDraft && missingCapabilities.length === 0;
     const productionRoute = PRODUCTION_ROUTES.find((route) => route.media === mediaMode && route.review === reviewMode);
     const reservedCount = analysis ? analysis.chapters.length - selectedIndexes.length : 0;
-    // 超长章节的提示按选择拆开：选中的必须拆开才能开工，没选中的只提醒加入制作前要拆。
     const issues = useMemo(() => {
         if (!analysis) return [];
-        const list: Array<{ key: string; message: string; blocking: boolean }> = analysis.issues.filter((issue) => issue.kind !== "too_long").map((issue) => ({ key: issue.kind, message: issue.message, blocking: false }));
-        const limit = `${chapterLimit / 10_000} 万字`;
+        const list = analysis.issues.map((issue) => ({ key: String(issue.kind), message: issue.message, blocking: false }));
         if (importIssue) list.unshift({ key: "import_limit", message: importIssue, blocking: true });
-        if (longSelected) {
-            const action = sourceFormat === "novel" ? "可切换到「整本导入，自动分集」拆分，或先取消选中" : "请用“第 N 集”标题拆开，或先取消选中";
-            list.push({ key: "too_long_selected", message: `选中的 ${longSelected} ${sourceFormat === "novel" ? "章" : "集"}原文超过 ${limit}，${action}`, blocking: true });
-        }
-        const longReserved = longChapters.length - longSelected;
-        if (longReserved) list.push({ key: "too_long_reserved", message: `另有 ${longReserved} 章原文超过 ${limit}，暂未选中；加入制作前需要拆开`, blocking: false });
         return list;
-    }, [analysis, importIssue, sourceFormat, longChapters.length, longSelected, chapterLimit]);
-    const chapterItems = useMemo(
-        () =>
-            (analysis?.chapters || []).map((chapter, index) => ({
-                key: `${index}-${chapter.title}`,
-                title: chapter.title,
-                words: chapter.words,
-                warn: perEpisode ? sourceChars(chapter.text) > EPISODE_SOURCE_CHARS : chapter.words < 200,
-            })),
-        [analysis, perEpisode],
-    );
+    }, [analysis, importIssue]);
+    const chapterItems = useMemo(() => (analysis?.chapters || []).map((chapter, index) => ({ key: `${index}-${chapter.title}`, title: chapter.title, words: chapter.words, warn: !perEpisode && chapter.words < 200 })), [analysis, perEpisode]);
 
     const previewChapter = analysis?.chapters[previewIndex];
     const reset = () => {
@@ -511,10 +478,9 @@ function DramaCreateForm({ draft, recommendation }: { draft: DramaDraft; recomme
                     <section>
                         <div className="drama-section-title">
                             <h2>素材与分集</h2>
-                            <span>{sourceFormat === "novel" ? "选择章节组织和对白处理方式" : `${sourceFormat === "script" ? "剧本" : "分镜"}每个标题就是一集，台词逐字保留`}</span>
+                            <span>{sourceFormat === "novel" ? "按小说原文改编，可调整分集和对白" : `${sourceFormat === "script" ? "剧本" : "分镜"}按原有分集整理，保留台词`}</span>
                         </div>
                         <div className="grid gap-3">
-                            <SourceFormatPicker value={sourceFormat} onChange={setSourceFormat} row formats={sourceFormat === "storyboard" ? undefined : ["script", "novel"]} />
                             {sourceFormat === "storyboard" && (
                                 <label className="drama-import-toggle">
                                     <input type="checkbox" checked={passthrough} onChange={(event) => setPassthrough(event.target.checked)} />
@@ -538,14 +504,7 @@ function DramaCreateForm({ draft, recommendation }: { draft: DramaDraft; recomme
                                     ))}
                                 </div>
                             ) : null}
-                            {sourceFormat === "novel" && perEpisode ? (
-                                <EpisodeGroupField
-                                    value={groupSize}
-                                    onChange={setGroupSize}
-                                    chapterCount={analysis.chapters.length}
-                                    error={oversizedGroup ? `${oversizedGroup.label}合计 ${formatCount(oversizedGroup.chars)} 字，每集原文不超过 ${formatCount(EPISODE_GROUP_CHARS)} 字，请减少每集章数` : undefined}
-                                />
-                            ) : null}
+                            {sourceFormat === "novel" && perEpisode ? <EpisodeGroupField value={groupSize} onChange={setGroupSize} chapterCount={analysis.chapters.length} /> : null}
                         </div>
                     </section>
                     <DramaStylePicker value={styleId} onChange={setStyleId} disabled={create.isPending} />
