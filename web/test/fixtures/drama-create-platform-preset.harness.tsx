@@ -90,7 +90,7 @@ const fetched: string[] = [];
 const submitted: CreateDramaInput[] = [];
 const tasks: unknown[] = [];
 let hasProject: boolean;
-let outline: string;
+let outline: string | Promise<string>;
 let failReading: boolean;
 let host: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
@@ -119,7 +119,7 @@ beforeEach(() => {
             tasks.push(JSON.parse(request.data));
             return respond({ id: "outline", type: "canvas_text", status: "queued" });
         }
-        if (path === "/tasks/outline") return respond({ id: "outline", type: "canvas_text", status: "succeeded", resultJson: JSON.stringify({ text: outline }) });
+        if (path === "/tasks/outline") return respond({ id: "outline", type: "canvas_text", status: "succeeded", resultJson: JSON.stringify({ text: await outline }) });
         if (path === recommendedPath) {
             if (failReading) throw new Error("推荐读取失败");
             return respond(recommended);
@@ -227,15 +227,26 @@ test("空作品库预填示例，剧本和小说使用同一上传和输入区",
     expect(submitted[0]).toMatchObject({ sourceFormat: "script", draft: { sourceText: script } });
 });
 
-test("默认示例无需编辑即可扩写为一集", async () => {
+test("默认示例按紧张悬疑扩写一集，等待时显示文字并阻止重复提交", async () => {
     const channel = createModelChannel({ id: "story", scope: "system", models: ["writer"], modelCosts: [{ model: "writer", capability: "text", logicalModelId: "account-text", billingMode: "fixed_request", unitPriceMicrocredits: 0 }] });
     useConfigStore.setState({ config: normalizeConfigSnapshot({ config: { ...defaultConfig, channels: [channel] } }).config });
     await openPage(false, false);
-    outline = JSON.stringify({ title: "雨夜", synopsis: "照相馆", chapters: [{ title: "夜访", content: "雨夜，一个人敲响了门。" }] });
+    const response = Promise.withResolvers<string>();
+    outline = response.promise;
+    expect(host.textContent).toContain("紧张悬疑");
     expect(tasks).toHaveLength(0);
     await click("扩写为 1 集");
     expect(tasks).toHaveLength(1);
-    expect(tasks[0]).toMatchObject({ input: { metadata: { promptTemplateVariables: { 用户故事: sampleStory, 章节数量: "1" } } } });
+    expect(tasks[0]).toMatchObject({ input: { metadata: { promptTemplateVariables: { 用户故事: sampleStory, 章节数量: "1", 整体基调: "紧张悬疑" } } } });
+    const busy = host.querySelector<HTMLButtonElement>('button[aria-busy="true"]')!;
+    expect(busy.textContent).toContain("扩写中…");
+    expect(busy.classList.contains("ant-btn-loading")).toBe(false);
+    expect(busy.disabled).toBe(true);
+    await act(async () => busy.click());
+    expect(tasks).toHaveLength(1);
+    await act(async () => response.resolve(JSON.stringify({ title: "雨夜", synopsis: "照相馆", chapters: [{ title: "夜访", content: "雨夜，一个人敲响了门。" }] })));
+    await settle();
+    expect(host.textContent).not.toContain("扩写中…");
     expect(textArea("分集正文").value).toContain("雨夜，一个人敲响了门。");
 });
 
@@ -297,6 +308,11 @@ test("从想法提交项目短剧大纲，先编辑正文，按每章一集导�
     const choice = [...document.querySelectorAll<HTMLElement>(".ant-select-item-option")].find((item) => item.title === "2 集");
     expect(choice).toBeTruthy();
     await act(async () => choice!.click());
+    const tone = host.querySelector('[aria-label="整体基调"]')!;
+    await act(async () => tone.dispatchEvent(new MouseEvent("mousedown", { bubbles: true })));
+    const warm = [...document.querySelectorAll<HTMLElement>(".ant-select-item-option")].find((item) => item.title === "温暖治愈");
+    expect(warm).toBeTruthy();
+    await act(async () => warm!.click());
     outline = JSON.stringify({
         title: "雨夜",
         synopsis: "回家路上",
@@ -326,6 +342,8 @@ test("从想法提交项目短剧大纲，先编辑正文，按每章一集导�
     outline = '{"chapters":[]}';
     await click("扩写为 2 集");
     expect(host.textContent).toContain("没有生成可用的分集正文");
+    expect(host.textContent).not.toContain("扩写中…");
+    expect([...host.querySelectorAll("button")].find((item) => item.textContent?.includes("扩写为 2 集"))?.disabled).toBe(false);
     expect(tasks).toHaveLength(2);
     await click("查看上次扩写");
     expect(textArea("分集正文").value).toContain("母亲在等他。");

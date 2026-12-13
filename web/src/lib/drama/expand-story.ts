@@ -10,7 +10,7 @@ export const defaultStorySettings: StorySettings = {
     wordCount: "300",
     structure: "顺叙",
     perspective: "第三人称",
-    tone: "温暖治愈",
+    tone: "紧张悬疑",
     characterScale: "2–3 人",
     chapterLength: "精简紧凑",
 };

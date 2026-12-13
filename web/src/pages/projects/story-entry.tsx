@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { Button, Input, Select } from "antd";
-import { ArrowRight, FileUp, Sparkles } from "lucide-react";
+import { ArrowRight, FileUp, Loader2, Sparkles } from "lucide-react";
 import { defaultStorySettings, expandDramaStory, type StorySettings } from "@/lib/drama/expand-story";
 import { MAX_PROJECT_CHARS } from "@/lib/drama/novel-parse";
 import { modelCapabilityConfigFor } from "@/lib/model-capabilities";
@@ -141,8 +141,16 @@ export function DramaStoryEntry({
                             ) : (
                                 <span className="text-sm text-foreground/60">{preview ? "登录后即可扩写故事。" : "扩写后可编辑分集正文，再选择制作方式。"}</span>
                             )}
-                            <Button type="primary" size="large" icon={<Sparkles className="size-4" />} loading={pending} disabled={preview || !entry.idea.trim()} onClick={() => expand.mutate()}>
-                                {pending ? "正在扩写…" : `扩写为 ${settings.chapterCount} 集`}
+                            <Button
+                                type="primary"
+                                size="large"
+                                className="min-w-32"
+                                icon={pending ? <Loader2 className="size-4 motion-safe:animate-spin" aria-hidden /> : <Sparkles className="size-4" aria-hidden />}
+                                aria-busy={pending}
+                                disabled={pending || preview || !entry.idea.trim()}
+                                onClick={() => expand.mutate()}
+                            >
+                                <span aria-live="polite">{pending ? "扩写中…" : `扩写为 ${settings.chapterCount} 集`}</span>
                             </Button>
                         </div>
                     </section>
