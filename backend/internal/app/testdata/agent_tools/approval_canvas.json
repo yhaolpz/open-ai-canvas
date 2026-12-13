@@ -2947,7 +2947,7 @@
           },
           "sourceText": {
             "description": "刚生成并要写入短剧制作台的原作正文；可包含第一章、第二章等标题",
-            "maxLength": 6000000,
+            "maxLength": 100000,
             "minLength": 1,
             "type": "string"
           },

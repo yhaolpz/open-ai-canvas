@@ -35,8 +35,8 @@ func parseCloudAgentDramaProjectCreate(call cloudAgentCall) (cloudAgentDramaProj
 	if args.SourceText == "" {
 		return args, cloudAgentFieldError("sourceText", "required", "要写入短剧制作台的原作正文不能为空")
 	}
-	if utf8.RuneCountInString(args.SourceText) > 6_000_000 {
-		return args, cloudAgentFieldError("sourceText", "too_long", "原作正文不能超过 600 万字")
+	if utf8.RuneCountInString(args.SourceText) > dramaMaxNovelRunes {
+		return args, cloudAgentFieldError("sourceText", "too_long", dramaSourceLimitError)
 	}
 	if args.SourceFormat != production.SourceNovel && args.SourceFormat != production.SourceScript && args.SourceFormat != production.SourceStoryboard {
 		return args, cloudAgentFieldError("sourceFormat", "invalid_value", "内容类型仅支持 novel、script 或 storyboard")

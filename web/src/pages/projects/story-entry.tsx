@@ -3,6 +3,7 @@ import { useMutation } from "@tanstack/react-query";
 import { Button, Input, Select } from "antd";
 import { ArrowRight, FileUp, Sparkles } from "lucide-react";
 import { defaultStorySettings, expandDramaStory, type StorySettings } from "@/lib/drama/expand-story";
+import { MAX_PROJECT_CHARS } from "@/lib/drama/novel-parse";
 import { modelCapabilityConfigFor } from "@/lib/model-capabilities";
 import { useEffectiveConfig } from "@/stores/use-config-store";
 import { SOURCE_FORMAT_LABEL } from "./drama-shared";
@@ -190,8 +191,8 @@ export function DramaStoryEntry({
                 >
                     <div className={`drama-drop !min-h-0 !gap-2 !py-5 ${dragOver ? "is-over" : ""}`}>
                         <h2>拖入{source.title}文件，剩下的交给流水线</h2>
-                        <p>支持 TXT 或 Markdown，GBK / UTF-8 编码，单个文件最大 40 MB。每个项目最多导入 600 万字、3,000 章。模型按所选章节分批处理。</p>
-                        <p>{mode === "novel" ? "用“第 N 章”标记章节。每章最多 1.2 万字，超长可选「整本导入，自动分集」拆分。对白可摘取原文或口语化改编。" : "用“第 N 集”标记分集，每集最多 1.2 万字。超长请拆成多集，原文台词会用于校对。"}</p>
+                        <p>支持 TXT 或 Markdown，GBK / UTF-8 编码，单个文件最大 40 MB。每个项目最多导入 {MAX_PROJECT_CHARS / 10_000} 万字，含预留章节。模型按所选章节分批处理。</p>
+                        <p>{mode === "novel" ? "用“第 N 章”标记章节。每章最多 1.2 万字，超长章节会自动拆分。对白可摘取原文或口语化改编。" : "用“第 N 集”标记分集，每集最多 1.2 万字。超长请拆成多集，原文台词会用于校对。"}</p>
                         <Button icon={<FileUp className="size-4" />} onClick={() => fileInput.current?.click()}>
                             选择{source.title}文件
                         </Button>

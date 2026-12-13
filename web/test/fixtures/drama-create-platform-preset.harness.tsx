@@ -207,7 +207,7 @@ test("空作品库直接显示想法和七项短大纲参数，剧本和小说�
     for (const mode of ["剧本", "小说原文"]) {
         await click(mode);
         expect(host.querySelector('input[type="file"]')).toBeTruthy();
-        expect(host.textContent).toContain("每个项目最多导入 600 万字");
+        expect(host.textContent).toContain("每个项目最多导入 10 万字");
         expect(host.textContent).toContain("按所选章节分批处理");
         expect(host.textContent).toContain(mode === "剧本" ? "每集最多 1.2 万字" : "每章最多 1.2 万字");
         expectProductionSteps("解析分集", mode === "剧本" ? "拆镜与段提示词" : "改编剧本与段提示词");
@@ -224,6 +224,31 @@ test("空作品库直接显示想法和七项短大纲参数，剧本和小说�
     expect([...host.querySelectorAll('[aria-label="素材类型"] strong')].map((node) => node.textContent)).toEqual(["剧本", "小说原文"]);
     expect(tasks).toHaveLength(0);
     expect(submitted).toHaveLength(0);
+});
+
+test("10 万字无标题小说自动拆分，所有章节原文完整保留", async () => {
+    await openPage(false, false, "/projects/new?source=novel");
+    const text = "晨羽".repeat(50_000);
+    await fill("小说原文", text);
+    await click("解析正文");
+    await click("保存为草稿");
+    const input = submitted[0];
+    expect(input.episodeMode).toBe("auto");
+    expect(input.chapters.map((chapter) => chapter.text).join("")).toBe(text);
+    expect(input.chapters.every((chapter) => chapter.text.length <= 12_000)).toBe(true);
+    expect(input.selectedChapters).toHaveLength(10);
+    expect(tasks).toHaveLength(0);
+});
+
+test("第 100001 字在未选中的剧本分集里也会阻止保存", async () => {
+    await openPage(false, false, "/projects/new?source=script");
+    await fill("剧本", Array.from({ length: 11 }, (_, i) => `第${i + 1}集\n${i === 10 ? "乙" : "甲".repeat(10_000)}`).join("\n"));
+    await click("解析正文");
+    expect(host.textContent).toContain("原文合计超过 10 万字");
+    const save = Array.from(host.querySelectorAll("button")).find((item) => item.textContent?.trim().startsWith("保存为草稿"));
+    expect(save?.disabled).toBe(true);
+    expect(submitted).toHaveLength(0);
+    expect(tasks).toHaveLength(0);
 });
 
 test("已有作品优先显示列表，可从新建短剧进入想法", async () => {

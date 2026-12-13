@@ -412,14 +412,17 @@ func (s *Service) activeProjectForUser(userID string, projectID string) (*model.
 }
 
 func (s *Service) CreateProjectUnit(userID string, projectID string, req CreateProjectUnitRequest) (model.ProjectUnit, error) {
-	if _, err := s.repo.ProjectForUser(userID, projectID); err != nil {
+	project, err := s.repo.ProjectForUser(userID, projectID)
+	if err != nil {
 		return model.ProjectUnit{}, err
 	}
 	unit, err := newProjectUnit(projectID, req, req.Position)
 	if err != nil {
 		return model.ProjectUnit{}, err
 	}
-	if err := s.repo.CreateProjectUnit(&unit); err != nil {
+	if err := s.writeDramaSource(project, "", chapterWords(unit), func(repo *repository.Repository) error {
+		return repo.CreateProjectUnit(&unit)
+	}); err != nil {
 		return model.ProjectUnit{}, err
 	}
 	if err := s.repo.BumpProjectRevision(projectID); err != nil {
@@ -439,8 +442,16 @@ func (s *Service) GetProjectUnit(userID string, projectID string, unitID string)
 	return *unit, nil
 }
 
+func chapterWords(unit model.ProjectUnit) int {
+	if unit.Kind == model.ProjectUnitKindChapter {
+		return unit.WordCount
+	}
+	return 0
+}
+
 func (s *Service) ImportProjectUnits(userID string, projectID string, req ImportProjectUnitsRequest) ([]model.ProjectUnit, error) {
-	if _, err := s.repo.ProjectForUser(userID, projectID); err != nil {
+	project, err := s.repo.ProjectForUser(userID, projectID)
+	if err != nil {
 		return nil, err
 	}
 	if len(req.Units) == 0 || len(req.Units) > 2500 {
@@ -451,14 +462,18 @@ func (s *Service) ImportProjectUnits(userID string, projectID string, req Import
 		return nil, err
 	}
 	units := make([]model.ProjectUnit, 0, len(req.Units))
+	words := 0
 	for index, input := range req.Units {
 		unit, unitErr := newProjectUnit(projectID, input, len(existing)+index)
 		if unitErr != nil {
 			return nil, unitErr
 		}
 		units = append(units, unit)
+		words += chapterWords(unit)
 	}
-	if err := s.repo.ImportProjectUnits(projectID, units); err != nil {
+	if err := s.writeDramaSource(project, "", words, func(repo *repository.Repository) error {
+		return repo.ImportProjectUnits(projectID, units)
+	}); err != nil {
 		return nil, err
 	}
 	return units, nil
@@ -529,7 +544,8 @@ func newProjectUnit(projectID string, req CreateProjectUnitRequest, position int
 }
 
 func (s *Service) UpdateProjectUnit(userID string, projectID string, unitID string, req UpdateProjectUnitRequest) (model.ProjectUnit, error) {
-	if _, err := s.repo.ProjectForUser(userID, projectID); err != nil {
+	project, err := s.repo.ProjectForUser(userID, projectID)
+	if err != nil {
 		return model.ProjectUnit{}, err
 	}
 	unit, err := s.repo.ProjectUnit(projectID, unitID)
@@ -552,7 +568,9 @@ func (s *Service) UpdateProjectUnit(userID string, projectID string, unitID stri
 		unit.Status = status
 	}
 	unit.UpdatedAt = time.Now()
-	if err := s.repo.UpdateProjectUnit(unit, sourceChanged); err != nil {
+	if err := s.writeDramaSource(project, unit.ID, chapterWords(*unit), func(repo *repository.Repository) error {
+		return repo.UpdateProjectUnit(unit, sourceChanged)
+	}); err != nil {
 		return model.ProjectUnit{}, err
 	}
 	return *unit, nil

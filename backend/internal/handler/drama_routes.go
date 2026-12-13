@@ -78,7 +78,7 @@ func registerDramaRoutes(r *gin.RouterGroup, svc *service.Service) {
 		}
 		return svc.EstimateDrama(userID, req)
 	}))
-	// 小说正文随创建请求一次提交；600 万字 UTF-8 约 18MB，留出 JSON 转义余量。保存草稿时还带一份原始正文，上限翻倍。
+	// 请求还包含制作设置及草稿原文。正文总字数由建档服务统一校验。
 	r.POST("/dramas", dramaRoute(svc, 64<<20, func(c *gin.Context, userID string) (any, error) {
 		preset, err := svc.RecommendedDramaSettingsPreset(userID)
 		if err != nil {

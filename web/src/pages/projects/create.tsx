@@ -7,7 +7,7 @@ import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
 import { WorkspacePage } from "@/components/layout/workspace-page";
 import { WorkspaceErrorState, WorkspaceLoadingState } from "@/components/layout/workspace-state";
 import { DEFAULT_DRAMA_STYLE_ID, findDramaStyle } from "@/lib/drama/drama-styles";
-import { analyzeNovel, EPISODE_GROUP_CHARS, EPISODE_SOURCE_CHARS, MAX_CHAPTER_WORDS, sourceChars, titleFromFileName, type NovelAnalysis } from "@/lib/drama/novel-parse";
+import { analyzeNovel, EPISODE_GROUP_CHARS, EPISODE_SOURCE_CHARS, MAX_CHAPTER_WORDS, MAX_PROJECT_CHARS, sourceChars, titleFromFileName, type NovelAnalysis } from "@/lib/drama/novel-parse";
 import { analyzeStoryboardImport, readDramaSourceFile } from "@/lib/drama/storyboard-file";
 import { defaultChapterSelection, groupChapterEpisodes } from "@/lib/drama/chapter-selection";
 import { useRecommendedDramaSettingsPreset } from "@/lib/drama/platform-preset";
@@ -140,7 +140,7 @@ function DramaCreateForm({ draft, recommendation }: { draft: DramaDraft; recomme
         if (!analysis) return "";
         if (analysis.chapters.length > 3000) return "每个项目最多导入 3,000 章，请将原文分成多个项目。";
         const total = analysis.chapters.reduce((count, chapter) => count + sourceChars(chapter.text), 0);
-        return total > 6_000_000 ? "原文合计超过 600 万字，请分成多个项目导入。预留章节也计入总字数。" : "";
+        return total > MAX_PROJECT_CHARS ? `原文合计超过 ${MAX_PROJECT_CHARS / 10_000} 万字，请分成多个项目导入。预留章节也计入总字数。` : "";
     }, [analysis]);
     const episodeGroups = useMemo(
         () =>
@@ -272,6 +272,7 @@ function DramaCreateForm({ draft, recommendation }: { draft: DramaDraft; recomme
             setGroupSize(1);
             setNovelDialogueMode("adapted");
         } else if (format !== "storyboard") {
+            if (format === "novel" && result.issues.some((issue) => issue.kind === "too_long")) setChapterMode("auto");
             setEntry((current) => ({ ...current, mode: format, [format]: text }));
         }
         setSourceFormat(format);

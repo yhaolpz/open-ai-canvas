@@ -8,6 +8,57 @@ import (
 	"yingce/backend/internal/model"
 )
 
+func TestDramaSourceLimit(t *testing.T) {
+	svc, fake := newDramaTestService(t)
+	requireLimit := func(err error) {
+		t.Helper()
+		if err == nil || !strings.Contains(err.Error(), "10 万字") {
+			t.Fatalf("expected 100000 character limit, got %v", err)
+		}
+	}
+	for _, format := range []string{"novel", "script"} {
+		text := strings.Repeat("甲", 9999) + "𠮷"
+		chapters := make([]DramaChapterInput, 10)
+		for i := range chapters {
+			chapters[i].Text = text
+		}
+		req := CreateDramaRequest{Name: format, SourceFormat: format, Chapters: chapters, SelectedChapters: []int{0},
+			Settings: DramaSettings{Models: fakeDramaModels, EpisodeMode: DramaEpisodeModeChapter, ChaptersPerEpisode: 1, MediaMode: DramaMediaManual}}
+		summary, err := svc.CreateDrama("usr-drama", req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if summary.Production.WordCount != 10000 || summary.Production.ReservedWordCount != 90000 {
+			t.Fatal("incorrect character count")
+		}
+		id := summary.Project.ID
+		req.Chapters[9].Text += "乙"
+		_, err = svc.prepareDramaCreation("usr-drama", id, req)
+		requireLimit(err)
+		_, err = svc.AddDramaEpisode("usr-drama", id, AddDramaEpisodeRequest{Text: "乙"})
+		requireLimit(err)
+		outline, err := svc.repo.DramaChapterOutline(id)
+		if err != nil || len(outline) != 10 {
+			t.Fatalf("rejected append changed the project: %v", err)
+		}
+		more := text + "乙"
+		_, err = svc.UpdateDramaChapter("usr-drama", id, outline[9].ID, UpdateDramaChapterRequest{Text: &more})
+		requireLimit(err)
+		_, err = svc.CreateProjectUnit("usr-drama", id, CreateProjectUnitRequest{Title: "追加", SourceText: "乙"})
+		requireLimit(err)
+		_, err = svc.ImportProjectUnits("usr-drama", id, ImportProjectUnitsRequest{Units: []CreateProjectUnitRequest{{Title: "追加", SourceText: "乙"}}})
+		requireLimit(err)
+		_, err = svc.UpdateProjectUnit("usr-drama", id, outline[9].ID, UpdateProjectUnitRequest{SourceText: more})
+		requireLimit(err)
+		if _, err = svc.UpdateDramaChapter("usr-drama", id, outline[9].ID, UpdateDramaChapterRequest{Text: &text}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(fake.requests) != 0 {
+		t.Fatal("import triggered generation")
+	}
+}
+
 func TestDramaLocalSourceWindow(t *testing.T) {
 	choice := DramaModelChoice{ChannelID: studioChannelID, ModelKey: "ahab-qwen38"}
 	for _, limit := range []int{dramaPlanBatchRunes, dramaBibleSampleRunes} {

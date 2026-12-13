@@ -21,7 +21,8 @@ import (
 const (
 	dramaMaxChapters      = 3000
 	dramaMaxChapterRunes  = 60000
-	dramaMaxNovelRunes    = 6_000_000
+	dramaMaxNovelRunes    = 100_000
+	dramaSourceLimitError = "每个项目原文最多 10 万字，含预留章节，请拆分为多个项目"
 	dramaInboxItemLimit   = 99
 	dramaEpisodeJobsLimit = 40
 )
@@ -141,6 +142,9 @@ func (s *Service) prepareDramaCreation(userID string, projectID string, req Crea
 			return nil, BadAuthRequest(fmt.Sprintf("第 %d %s原文 %d 字，单章不超过 %d 字，请在章节标题处拆开", index+1, label, runes, production.ScriptSourceChapterRunes))
 		}
 		totalRunes += runes
+		if totalRunes > dramaMaxNovelRunes {
+			return nil, BadAuthRequest(dramaSourceLimitError)
+		}
 		title := strings.TrimSpace(input.Title)
 		if title == "" {
 			title = "第 " + itoa(index+1) + " 章"
@@ -158,9 +162,6 @@ func (s *Service) prepareDramaCreation(userID string, projectID string, req Crea
 	}
 	if totalRunes == 0 || producedRunes == 0 {
 		return nil, BadAuthRequest("原文为空")
-	}
-	if totalRunes > dramaMaxNovelRunes {
-		return nil, BadAuthRequest("原文不能超过 600 万字")
 	}
 	status := model.DramaStatusDraft
 	if req.Start {
@@ -186,6 +187,7 @@ func (s *Service) prepareDramaCreation(userID string, projectID string, req Crea
 	if !req.Start && req.Draft != nil {
 		form := *req.Draft
 		form.SourceText = strings.TrimSpace(form.SourceText)
+		// 草稿还保留章节标题和排版，正文上限按上面的实际章节统计。
 		if utf8.RuneCountInString(form.SourceText) > dramaMaxNovelRunes*2 {
 			return nil, BadAuthRequest("草稿原文过长")
 		}

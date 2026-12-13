@@ -411,7 +411,7 @@ func cloudAgentAllToolSchemas() []map[string]any {
 	add(agenttool.WorkspaceCanvasCreate, "根据用户要求创建空白个人画布。需要进入时将 open 设为 true。审批后保存。", map[string]any{"title": str("画布名称，1–100 字"), "open": map[string]any{"type": "boolean"}}, "title")
 	add(agenttool.DramaProjectCreate, "把刚刚生成的原作正文直接创建为真实短剧作品，并写入短剧制作台。用户说创建短剧项目、把小说做成短剧或直接写入短剧制作时使用。默认只建档并保留正文，用户明确说立即开始制作时才把 start 设为 true。总是先审批。", map[string]any{
 		"title":              map[string]any{"type": "string", "minLength": 1, "maxLength": 80, "description": "短剧作品名称"},
-		"sourceText":         map[string]any{"type": "string", "minLength": 1, "maxLength": 6000000, "description": "刚生成并要写入短剧制作台的原作正文；可包含第一章、第二章等标题"},
+		"sourceText":         map[string]any{"type": "string", "minLength": 1, "maxLength": dramaMaxNovelRunes, "description": "刚生成并要写入短剧制作台的原作正文；可包含第一章、第二章等标题"},
 		"sourceFormat":       map[string]any{"type": "string", "enum": []string{"novel", "script", "storyboard"}, "description": "novel=小说原文，script=剧本正文，storyboard=已有分镜"},
 		"start":              map[string]any{"type": "boolean", "description": "是否在建档后立即开始改编和制作，默认 false"},
 		"episodeMode":        map[string]any{"type": "string", "enum": []string{"chapter", "auto"}, "description": "小说分集方式，默认按章分集；剧本和分镜固定按章建集"},

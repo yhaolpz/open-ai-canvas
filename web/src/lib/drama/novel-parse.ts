@@ -15,6 +15,7 @@ export type NovelAnalysis = {
 };
 
 export const MAX_CHAPTER_WORDS = 60_000;
+export const MAX_PROJECT_CHARS = 100_000;
 const FALLBACK_CHUNK_WORDS = 3_000;
 const MAX_CHAPTERS = 3_000;
 const SHORT_CHAPTER_WORDS = 300;

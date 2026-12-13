@@ -18,6 +18,37 @@ import (
 
 // 逐集追加、插入与删除集、原文与镜头编辑、上传锁定参考图。修改只把受影响的下游标记过期，不会自动花钱重做媒体。
 
+// 追加和修改共用建档的总字数限制。只读目录并在同一事务中写入，预留章节也计入。
+func (s *Service) writeDramaSource(project *model.Project, replaceID string, words int, write func(*repository.Repository) error) error {
+	if project.Type != "short-drama" || words == 0 {
+		return write(s.repo)
+	}
+	return s.repo.Transaction(func(repo *repository.Repository) error {
+		if _, err := repo.DramaProductionStatusForUpdate(project.ID); errors.Is(err, gorm.ErrRecordNotFound) {
+			// 通用项目没有短剧制作记录。
+			return write(repo)
+		} else if err != nil {
+			return err
+		}
+		chapters, err := repo.DramaChapterOutline(project.ID)
+		if err != nil {
+			return err
+		}
+		total, replaced := 0, 0
+		for _, chapter := range chapters {
+			total += chapter.WordCount
+			if chapter.ID == replaceID {
+				replaced = chapter.WordCount
+			}
+		}
+		// 已有长篇可以保留或缩短原文。
+		if words > replaced && total-replaced+words > dramaMaxNovelRunes {
+			return BadAuthRequest(dramaSourceLimitError)
+		}
+		return write(repo)
+	})
+}
+
 // AddDramaEpisode 新增一集：这段原文直接成为新的一集，调度循环为它写剧本，已有各集的内容不受影响。
 // 不指定锚点时追加到末尾；指定时插到那一集之前或之后，后续集号顺延。
 func (s *Service) AddDramaEpisode(userID, projectID string, req AddDramaEpisodeRequest) (DramaEpisodeDetail, error) {
@@ -61,7 +92,7 @@ func (s *Service) AddDramaEpisode(userID, projectID string, req AddDramaEpisodeR
 	chapter := model.ProjectUnit{ID: newID(), ProjectID: project.ID, Kind: model.ProjectUnitKindChapter, Title: title, SourceText: text, WordCount: runes, Status: model.ProjectUnitStatusReady, CreatedAt: now, UpdatedAt: now}
 	episode := newDramaChapterEpisode(project.ID, 0, chapter, production.NormalizeSourceFormat(req.SourceFormat), now)
 	episode.Passthrough = passthrough
-	if err := s.addDramaEpisodeSource(project.ID, &chapter, &episode, placement); err != nil {
+	if err := s.addDramaEpisodeSource(project, &chapter, &episode, placement); err != nil {
 		switch {
 		case errors.Is(err, repository.ErrDramaPlanPending):
 			if placement != nil {
@@ -81,16 +112,17 @@ func (s *Service) AddDramaEpisode(userID, projectID string, req AddDramaEpisodeR
 }
 
 // addDramaEpisodeSource 写入新集；插入会给后续集改号，期间持有调度租约，不让一轮调度拿着旧集号派发作业或写标签。
-func (s *Service) addDramaEpisodeSource(projectID string, chapter *model.ProjectUnit, episode *model.DramaEpisode, placement *repository.DramaEpisodePlacement) error {
-	if placement == nil {
-		return s.repo.AddDramaEpisodeSource(projectID, chapter, episode, nil)
+func (s *Service) addDramaEpisodeSource(project *model.Project, chapter *model.ProjectUnit, episode *model.DramaEpisode, placement *repository.DramaEpisodePlacement) error {
+	if placement != nil {
+		release, err := s.lockDramaSchedule(project.ID)
+		if err != nil {
+			return err
+		}
+		defer release()
 	}
-	release, err := s.lockDramaSchedule(projectID)
-	if err != nil {
-		return err
-	}
-	defer release()
-	return s.repo.AddDramaEpisodeSource(projectID, chapter, episode, placement)
+	return s.writeDramaSource(project, "", chapter.WordCount, func(repo *repository.Repository) error {
+		return repo.AddDramaEpisodeSource(project.ID, chapter, episode, placement)
+	})
 }
 
 // DeleteDramaEpisode 删除一集：剧本、分镜、剧情段、段视频与成片的版本和调度作业一并删除，后续集号前移一位；
@@ -360,7 +392,9 @@ func (s *Service) UpdateDramaChapter(userID, projectID, chapterID string, req Up
 	if len(fields) == 0 {
 		return *unit, nil
 	}
-	if err := s.repo.UpdateDramaChapterSource(project.ID, unit.ID, fields); err != nil {
+	if err := s.writeDramaSource(project, unit.ID, unit.WordCount, func(repo *repository.Repository) error {
+		return repo.UpdateDramaChapterSource(project.ID, unit.ID, fields)
+	}); err != nil {
 		return model.ProjectUnit{}, err
 	}
 	return *unit, nil
