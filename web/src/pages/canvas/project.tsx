@@ -14,7 +14,7 @@ import { lazy, Suspense, useCallback, useDeferredValue, useEffect, useLayoutEffe
 import type { MouseEvent as ReactMouseEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
-import { loadAssetsForUse, saveRemoteUserDataNow } from "@/services/user-data-sync";
+import { loadAssetsForUse, refreshCanvasAfterAgent, saveRemoteUserDataNow } from "@/services/user-data-sync";
 import { canvasAssetHandoffIds } from "@/lib/canvas/canvas-asset-handoff";
 import { useEffectiveConfig } from "@/stores/use-config-store";
 import { createCanvasGenerationLiveProjectAdapter, registerCanvasGenerationLiveProject } from "@/services/canvas-generation-consumer";
@@ -2852,13 +2852,31 @@ function CanvasViewportPage() {
     // Agent 面板体量很大且已 memo：传入稳定引用，避免画布每次提交视口/拖拽都带着它整棵重渲染。
     const agentSelectedNodeIds = useMemo(() => Array.from(selectedNodeIds), [selectedNodeIds]);
     const agentFocusNodeRef = useRef<(nodeId: string) => void>(() => {});
-    agentFocusNodeRef.current = (nodeId: string) => {
-        const currentNodes = nodesRef.current;
-        const target = currentNodes.find((node) => node.id === nodeId);
+    const pendingAgentFocusRefresh = useRef<Promise<unknown> | null>(null);
+    agentFocusNodeRef.current = async (nodeId: string) => {
+        let currentNodes = nodesRef.current;
+        let target = currentNodes.find((node) => node.id === nodeId);
+        if (!target && (currentProject?.revision ?? 0) > 0) {
+            // The tool receipt can render before its batched canvas changes.
+            const active = () => containerRef.current && getActiveUserScope() === canvasStorageScope && useGlobalAgentStore.getState().canvas?.canvasId === projectId;
+            try {
+                pendingAgentFocusRefresh.current ??= refreshCanvasAfterAgent(projectId).finally(() => {
+                    pendingAgentFocusRefresh.current = null;
+                });
+                await pendingAgentFocusRefresh.current;
+            } catch {
+                if (active()) message.warning("画布同步暂未完成，请稍后重试");
+                return;
+            }
+            if (!active()) return;
+            currentNodes = nodesRef.current;
+            target = currentNodes.find((node) => node.id === nodeId);
+        }
         if (!target) {
-            message.info("该节点已删除或尚未同步到画布");
+            message.info("当前画布中未找到该节点");
             return;
         }
+        if (canvasView === "assets") changeCanvasView("canvas");
         const parent = target.parentId ? currentNodes.find((node) => node.id === target.parentId) : null;
         if (parent?.metadata?.frame?.collapsed) toggleFrameCollapsed(parent.id);
         const batchRootId = target.metadata?.batchRootId;

@@ -753,6 +753,28 @@ describe("定向保存与旧 journal 的真实同步集成", () => {
         expect(journal()).toEqual([]);
         expect(fixture.remote.title).toBe("Local draft");
     });
+    test("后台先读到分镜时同步投影给打开的空画布，同版本的 SSE 到达时不重复写入", async () => {
+        fixture.manualTimers = true;
+        const cached = { ...base(), nodes: [], revision: 1 };
+        useCanvasStore.setState({ projects: [cached] });
+        fixture.remote = cached;
+        await reloadSession();
+        await sync.loadCanvasProjectForEditing("canvas");
+        const storyboard = { ...base().nodes[0], type: "script", id: "storyboard", metadata: { storyboard: { rows: Array.from({ length: 17 }, (_, i) => ({ id: String(i) })) } } } as CanvasProject["nodes"][number];
+        fixture.remote = { ...cached, revision: 2, nodes: [storyboard] };
+        const rendered: string[][] = [];
+        const stop = sync.subscribeAgentCanvasRefresh((next) => rendered.push(next.nodes.map((item) => item.id)));
+        try {
+            await sync.loadCanvasProjectForEditing("canvas");
+            await sync.applyAgentCanvasPatches("canvas", [{ canvasId: "canvas", baseRevision: 1, revision: 2, updatedAt: fixture.remote.updatedAt, nodes: [{ before: null, after: storyboard }], connections: [] }]);
+            expect(live().revision).toBe(2);
+            expect(rendered).toEqual([["storyboard"]]);
+            expect(fixture.writes).toHaveLength(0);
+        } finally {
+            stop();
+        }
+    });
+
     test("旧空缓存打开更新的云端画布不能转成删除节点操作", async () => {
         fixture.manualTimers = true;
         const cached = { ...base(), nodes: [], revision: 7 };

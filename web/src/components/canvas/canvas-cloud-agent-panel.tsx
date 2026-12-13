@@ -491,7 +491,11 @@ export const CanvasCloudAgentPanel = memo(function CanvasCloudAgentPanel() {
             sync.dispose();
             if (canvasSyncRef.current === sync) canvasSyncRef.current = null;
         };
-    }, [runCanvasId]);
+    }, [runCanvasId, userId, accountScope]);
+    useEffect(() => {
+        if (!historyHydrated || !userId || hydratedAccount.current !== `${userId}:${accountScope}`) return;
+        if (runCanvasId && runCanvasId === canvasId && run?.events) canvasSyncRef.current?.replay(run.id, run.events);
+    }, [historyHydrated, userId, accountScope, canvasId, runCanvasId, run?.id, run?.events]);
     const skillPageRequestRef = useRef(false);
     const approvalRequestRef = useRef<string | null>(null);
     const pendingSubmission = useRef<CloudAgentPendingSubmission | null>(null);

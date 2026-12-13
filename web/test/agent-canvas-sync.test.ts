@@ -25,6 +25,44 @@ test("legacy success/failure bursts coalesce into one snapshot", async () => {
     expect(refresh).toHaveBeenCalledTimes(1);
 });
 
+test("storyboard tools without a delta request one snapshot and a later full invalidation is never masked by another patch", async () => {
+    const applyPatches = mock(async () => {}), refresh = mock(async () => {});
+    const sync = createAgentCanvasSync({ canvasId: "canvas", applyPatches, refresh, onError: () => {}, batchMs: 0, refreshIntervalMs: 0 });
+    sync.receive(event("tool_completed", { toolName: "canvas_read_storyboard" }));
+    await sleep();
+    expect(refresh).not.toHaveBeenCalled();
+    sync.receive(event("tool_completed", { toolName: "canvas_create_storyboard" }));
+    sync.receive(event("tool_completed", { toolName: "canvas_edit_storyboard" }));
+    await sleep();
+    expect(refresh).toHaveBeenCalledTimes(1);
+    sync.receive(delta);
+    sync.receive({ ...event("canvas_updated", { requiresRefresh: true }), seq: 2 });
+    await sleep();
+    expect(applyPatches).toHaveBeenCalledTimes(1);
+    expect(refresh).toHaveBeenCalledTimes(2);
+    sync.receive({ ...delta, seq: 3, payload: { ...delta.payload, callId: "created" } });
+    await sleep();
+    sync.receive(event("tool_completed", { toolName: "canvas_create_storyboard", callId: "created" }));
+    await sleep();
+    expect(refresh).toHaveBeenCalledTimes(2);
+    sync.dispose();
+});
+
+test("history and live events share one canvas cursor, scoped to each run and canvas", async () => {
+    const applyPatches = mock(async () => {}), refresh = mock(async () => {});
+    const sync = createAgentCanvasSync({ canvasId: "canvas", applyPatches, refresh, onError: () => {}, batchMs: 0 });
+    sync.receive(delta);
+    const history = [delta, { ...delta, seq: 2 }, { ...delta, seq: 3, payload: { canvasId: "other" } }, { ...event("assistant_delta"), seq: 4 }];
+    sync.replay("run", history);
+    sync.replay("run", history);
+    sync.replay("next", [{ ...delta, runId: "next" }]);
+    await sleep();
+    expect(applyPatches).toHaveBeenCalledTimes(1);
+    expect((applyPatches.mock.calls[0] as unknown as [unknown[]])[0]).toHaveLength(3);
+    expect(refresh).not.toHaveBeenCalled();
+    sync.dispose();
+});
+
 test("in-flight refreshes never overlap; later invalidations produce one trailing refresh", async () => {
     let release!: () => void;
     let active = 0, peak = 0;

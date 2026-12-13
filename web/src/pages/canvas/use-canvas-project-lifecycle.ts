@@ -105,6 +105,9 @@ export function useCanvasProjectLifecycle({
     const renameProject = useCanvasStore((state) => state.renameProject);
     const currentProject = useCanvasStore((state) => state.openProject(projectId));
     const isDraft = useCanvasStore((state) => Boolean(state.getDraftProject(projectId)));
+    // A materialized draft still has revision 0 until its first cloud save.
+    // Polling before that save can hit a 404 and permanently stop the poller.
+    const canPollCloud = Boolean(currentProject && !isDraft && currentProject.revision !== 0);
     const [addedSkills, setAddedSkills] = useState<Skill[]>([]);
     const [loadError, setLoadError] = useState("");
     const [loadAttempt, setLoadAttempt] = useState(0);
@@ -293,6 +296,9 @@ export function useCanvasProjectLifecycle({
                         backgroundMode: project.backgroundMode || DEFAULT_CANVAS_BACKGROUND_MODE,
                         showImageInfo: project.showImageInfo || false,
                     };
+                    // A status refresh may arrive before the matching Agent delta.
+                    // Bring the first nodes into view even when the delta is now stale.
+                    if (!nodesRef.current.length && snapshot.nodes.length) setAgentFocus({ projectId, focus: { nodes: snapshot.nodes, created: true } });
                     nodesRef.current = snapshot.nodes;
                     connectionsRef.current = snapshot.connections;
                     chatSessionsRef.current = snapshot.chatSessions;
@@ -363,7 +369,7 @@ export function useCanvasProjectLifecycle({
     }, [currentProject, draftIntent, isDraft, location, navigate]);
 
     useEffect(() => {
-        if (!projectLoaded || !sessionHydrated || isDraft) return;
+        if (!projectLoaded || !sessionHydrated || !canPollCloud) return;
         const scope = getActiveUserScope();
         let connected = false;
         let agentActive = false;
@@ -409,7 +415,7 @@ export function useCanvasProjectLifecycle({
             stop();
             clearInterval(leaseTimer);
         };
-    }, [isDraft, projectId, projectLoaded, sessionHydrated, userId]);
+    }, [canPollCloud, projectId, projectLoaded, sessionHydrated, userId]);
 
     useEffect(() => {
         if (!projectLoaded || historyPausedRef.current) return;

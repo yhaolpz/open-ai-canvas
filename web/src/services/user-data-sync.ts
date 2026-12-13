@@ -361,7 +361,15 @@ export async function loadCanvasProjectForEditing(id: string, options: { onLoad?
         const local = useCanvasStore.getState().openProject(id);
         const cachedClean = local?.remoteContentHash && local.remoteContentHash === (await canvasContentHash(local));
         const dirty = local && (!verifiedProjects.has(id) && incrementalSession ? !cachedClean : !sameCanvasContent(acknowledgedProjects.get(id), local));
-        let projected = remote;
+        // A background reader can beat the event stream to the next revision.
+        // Publish it before advancing the store, or an equal-revision patch and
+        // all subsequent status polls will skip the open editor.
+        const publish = (next: CanvasProject) => {
+            if (options.onLoad) options.onLoad(next);
+            else if (local && !sameCanvasContent(local, next)) {
+                for (const listener of agentCanvasListeners) listener(next, local, "sync");
+            }
+        };
         if (dirty && !sameCanvasContent(local, remote)) {
             const live = requireUnchangedLocal(local, "画布仍在更新，未确认操作已保留");
             const baseline = acknowledgedProjects.get(id) ?? pendingCanvasMutations.get(id)?.baseline;
@@ -395,7 +403,7 @@ export async function loadCanvasProjectForEditing(id: string, options: { onLoad?
             const currentLive = requireUnchangedLocal(local, "画布仍在更新，正在同步最新编辑");
             merged = { ...merged, viewport: currentLive?.viewport || merged.viewport };
             unbasedProjects.delete(id);
-            options.onLoad?.(merged);
+            publish(merged);
             useCanvasStore.setState((state) => ({ projects: state.projects.map((item) => (item.id === id ? merged : item)) }));
             acknowledgedProjects.set(id, { ...remote, remoteContentHash: hash });
             verifiedProjects.add(id);
@@ -409,7 +417,7 @@ export async function loadCanvasProjectForEditing(id: string, options: { onLoad?
         // Viewport-only updates are not document edits and must not block adopting cloud content.
         const currentLive = requireUnchangedLocal(local, "画布仍在更新，已保留本地内容");
         const project = { ...remote, viewport: currentLive?.viewport || local?.viewport || remote.viewport || { x: 0, y: 0, k: 1 }, remoteContentHash: hash };
-        options.onLoad?.(project);
+        publish(project);
         acknowledgedProjects.set(id, { ...remote, viewport: project.viewport, remoteContentHash: hash });
         verifiedProjects.add(id);
         useCanvasStore.setState((state) => ({ projects: local ? state.projects.map((item) => (item.id === id ? project : item)) : [...state.projects, project] }));

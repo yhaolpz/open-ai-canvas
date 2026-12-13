@@ -179,8 +179,12 @@ mock.module("@/services/user-data-sync", () => ({
         const { canvas, setCanvas } = useGlobalAgentStore.getState();
         if (canvas?.canvasId === canvasId && !canvas.hasCloudRevision) setCanvas({ ...canvas, hasCloudRevision: true });
     },
-    applyAgentCanvasPatches: async () => {},
-    refreshCanvasAfterAgent: async () => {},
+    applyAgentCanvasPatches: async (id: string, patches: { revision: number }[]) => {
+        cloudCalls.push(`patch:${id}:${patches.map((patch) => patch.revision).join(",")}`);
+    },
+    refreshCanvasAfterAgent: async (id: string) => {
+        cloudCalls.push(`refresh:${id}`);
+    },
 }));
 mock.module("@/components/skills/skill-curation-browser", () => ({ useSkillCuration: () => ({ curation: null }), curationQuery: () => ({}) }));
 mock.module("@/components/model-picker", () => ({
@@ -711,13 +715,28 @@ test("同轮历史已追赶到新水位后，延迟的旧 SSE delta 不会再次
     const mounted = await mount(current, [current]);
     try {
         const observation = subscriptions.at(-1)!;
-        remote = [{ ...current, run: { ...current.run!, revision: 2 }, lastEventSeq: 6, messages: [{ id: "live-answer", role: "assistant", text: "完整回答" }] }];
+        const update: AgentEvent = {
+            eventId: "storyboard-write",
+            runId: "streaming",
+            seq: 6,
+            type: "canvas_updated",
+            payload: { canvasId: "shared-canvas", canvasPatch: { canvasId: "shared-canvas", baseRevision: 1, revision: 2, nodes: [{ before: null, after: { id: "storyboard", type: "script" } }], connections: [] } },
+            createdAt: current.updatedAt,
+        };
+        remote = [{ ...current, run: { ...current.run!, revision: 2, events: [update] }, lastEventSeq: 6, messages: [{ id: "live-answer", role: "assistant", text: "完整回答" }] }];
         await focus();
+        await settle();
+        // 对话 GET 抢先送达分镜，不能等到下一次 SSE 才同步画布。
+        expect(cloudCalls.filter((call) => call.startsWith("patch:"))).toEqual(["patch:shared-canvas:2"]);
         expect(conversationUI.messages.find((item: any) => item.id === "live-answer")?.text).toBe("完整回答");
         expect(subscriptions.at(-1)).toBe(observation);
         await act(async () => {
             observation.event({ eventId: "delayed-five", runId: "streaming", seq: 5, type: "assistant_delta", payload: { messageId: "live-answer", text: "重复片段" }, createdAt: current.updatedAt });
+            observation.event(update);
+            await settle();
         });
+        expect(cloudCalls.filter((call) => call.startsWith("patch:"))).toEqual(["patch:shared-canvas:2"]);
+        expect(cloudCalls.some((call) => call.startsWith("refresh:"))).toBe(false);
         expect(conversationUI.messages.find((item: any) => item.id === "live-answer")?.text).toBe("完整回答");
         await act(async () => {
             observation.event({ eventId: "new-seven", runId: "streaming", seq: 7, type: "assistant_delta", payload: { messageId: "live-answer", text: "新内容" }, createdAt: current.updatedAt });
