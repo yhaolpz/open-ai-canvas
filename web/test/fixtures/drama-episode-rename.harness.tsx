@@ -140,6 +140,7 @@ beforeEach(() => {
 
 afterEach(async () => {
     await act(async () => root.unmount());
+    useUserStore.getState().setFeatures();
     host.remove();
     client.clear();
     mock.restore();
@@ -748,6 +749,7 @@ test("项目设置从账号方案预览回填草稿，再由保存设置提交�
     const { MemoryRouter, Route, Routes } = await import("react-router");
     const { DEFAULT_STORYBOARD } = await import("../../src/lib/drama/storyboard");
     useUserStore.setState({ user: { id: "member", username: "member", displayName: "成员", role: "user", status: "active" }, hydrated: true });
+    useUserStore.getState().setFeatures({ ...useUserStore.getState().features, creditsEnabled: false });
     const summary = await getDrama("p1");
     const assets = { mode: "fourview" as const, characterRatio: "16:9", characterPrompt: "人物参考 {name}", scenePrompt: "场景参考 {name}" };
     const settings: DramaSettings = {
@@ -828,12 +830,13 @@ test("项目设置从账号方案预览回填草稿，再由保存设置提交�
     await settle();
     expect(patch).not.toHaveBeenCalled();
     expect(host.textContent).toContain("有未保存的修改");
-    expect(host.querySelector<HTMLInputElement>('[aria-label="预算上限"]')?.value).toBe("12");
+    expect(host.querySelector('[aria-label="预算上限"]')).toBeNull();
+    expect(host.textContent).not.toContain("预算上限");
     await act(async () => button("保存设置").click());
     await settle();
     expect(patch).toHaveBeenCalledWith(
         "/dramas/p1/settings",
-        expect.objectContaining({ expectedRevision: 7, budgetMicrocredits: 12_000_000, settings: expect.objectContaining({ concurrency: 6, episodeSeconds: 90, aspectRatio: "9:16", language: "中文", episodeMode: "auto" }) }),
+        expect.objectContaining({ expectedRevision: 7, budgetMicrocredits: 0, settings: expect.objectContaining({ concurrency: 6, episodeSeconds: 90, aspectRatio: "9:16", language: "中文", episodeMode: "auto" }) }),
     );
 });
 

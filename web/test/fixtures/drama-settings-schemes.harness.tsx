@@ -130,6 +130,7 @@ beforeEach(() => {
 });
 afterEach(async () => {
     await act(async () => root.unmount());
+    useUserStore.getState().setFeatures();
     client.clear();
     host.remove();
 });
@@ -189,7 +190,8 @@ async function importFile(content: string) {
     await settle();
 }
 
-test("打开方案库先预览平台推荐，个人库读取失败仍可套用并保留作品模型和预算", async () => {
+test("个人库读取失败仍可预览并套用平台推荐，无积分模式沿用作品模型并清除旧预算", async () => {
+    useUserStore.getState().setFeatures({ ...useUserStore.getState().features, creditsEnabled: false });
     personalReadFailure = "个人方案暂不可用";
     await mount();
     expect(selectedName()).toBe(recommended.name);
@@ -199,7 +201,8 @@ test("打开方案库先预览平台推荐，个人库读取失败仍可套用�
     expect(preview.textContent).toContain("4 字/秒");
     expect(preview.textContent).toContain("3 / 10");
     expect(preview.textContent).toContain("80 秒85 秒");
-    expect(preview.textContent).toContain("沿用当前模型与预算");
+    expect(preview.textContent).toContain("沿用当前模型，保存设置后生效");
+    expect(preview.textContent).not.toContain("预算");
     expect(document.querySelector('button[aria-label="重命名方案"], button[aria-label="删除方案"]')).toBeNull();
     expect(preview.textContent).not.toContain("导出 JSON");
     expect(document.querySelector('[role="alert"]')?.textContent).toContain(personalReadFailure);
@@ -207,7 +210,7 @@ test("打开方案库先预览平台推荐，个人库读取失败仍可套用�
     await click("套用到当前设置");
     const [applied] = apply.mock.calls[0];
     expect(applied.settings.models).toEqual(settings.models);
-    expect(applied.budgetMicrocredits).toBe(snapshot.budgetMicrocredits);
+    expect(applied.budgetMicrocredits).toBe(0);
     expect(applied.settings.episodeSeconds).toBe(recommended.settings.episodeSeconds);
     expect(applied.settings.episodeMode).toBe(settings.episodeMode);
     expect(applied.settings.storyboard.cameraMotion).toBe(recommended.settings.storyboard.cameraMotion);
