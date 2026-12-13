@@ -32,6 +32,9 @@ const { MemoryRouter, Route, Routes } = await import("react-router");
 const { QueryClient, QueryClientProvider } = await import("@tanstack/react-query");
 const { App, ConfigProvider } = await import("antd");
 const { default: DramaCreatePage } = await import("@/pages/projects/create");
+const { default: DramaListPage } = await import("@/pages/projects");
+const { workspaceRoutePages } = await import("@/lib/workspace-route-modules");
+const { defaultConfig, createModelChannel, normalizeConfigSnapshot, useConfigStore } = await import("@/stores/use-config-store");
 const { DEFAULT_STORYBOARD } = await import("@/lib/drama/storyboard");
 const { apiClient } = await import("@/services/api/request");
 const { useUserStore } = await import("@/stores/use-user-store");
@@ -85,6 +88,9 @@ const draft: DramaDraft = {
 const recommendedPath = "/dramas/settings-presets/recommended";
 const fetched: string[] = [];
 const submitted: CreateDramaInput[] = [];
+const tasks: unknown[] = [];
+let hasProject: boolean;
+let outline: string;
 let failReading: boolean;
 let host: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
@@ -92,6 +98,9 @@ let client: InstanceType<typeof QueryClient>;
 
 beforeEach(() => {
     failReading = false;
+    hasProject = false;
+    tasks.length = 0;
+    outline = "";
     fetched.length = submitted.length = 0;
     host = document.createElement("div");
     document.body.appendChild(host);
@@ -102,6 +111,15 @@ beforeEach(() => {
         const respond = (data: unknown) => ({ status: 200, statusText: "OK", headers: {}, config: request, data: { code: 0, data, msg: "" } });
         const path = request.url ?? "";
         fetched.push(path);
+        if (path === "/dramas" && request.method === "get") {
+            const items = hasProject ? [{ project: { id: "existing", name: "已保存的短剧", updatedAt: "2026-01-01T00:00:00Z" }, status: "draft", episodeCount: 0 }] : [];
+            return respond({ items, total: items.length, statusCounts: { all: items.length } });
+        }
+        if (path === "/tasks" && request.method === "post") {
+            tasks.push(JSON.parse(request.data));
+            return respond({ id: "outline", type: "canvas_text", status: "queued" });
+        }
+        if (path === "/tasks/outline") return respond({ id: "outline", type: "canvas_text", status: "succeeded", resultJson: JSON.stringify({ text: outline }) });
         if (path === recommendedPath) {
             if (failReading) throw new Error("推荐读取失败");
             return respond(recommended);
@@ -129,8 +147,9 @@ async function settle() {
     await act(async () => void (await Bun.sleep(20)));
 }
 
-async function openPage(editDraft = false, withSource = true) {
-    const entry = editDraft ? "/projects/new?draft=draft-one" : { pathname: "/projects/new", state: withSource ? { prefill: { sourceFormat: "novel", text: sourceText, name: "新短剧" } } : null };
+async function openPage(editDraft = false, withSource = true, route?: string) {
+    if (route === "/projects") await workspaceRoutePages.projectCreate.preload();
+    const entry = route ?? (editDraft ? "/projects/new?draft=draft-one" : { pathname: "/projects/new", state: withSource ? { prefill: { sourceFormat: "novel", text: sourceText, name: "新短剧" } } : null });
     await act(async () =>
         root.render(
             <QueryClientProvider client={client}>
@@ -138,6 +157,7 @@ async function openPage(editDraft = false, withSource = true) {
                     <App>
                         <MemoryRouter initialEntries={[entry]}>
                             <Routes>
+                                <Route path="/projects" element={<DramaListPage />} />
                                 <Route path="/projects/new" element={<DramaCreatePage />} />
                                 <Route path="/projects/:id" element={<div>制作台</div>} />
                             </Routes>
@@ -158,6 +178,133 @@ async function click(label: string) {
     await act(async () => button!.click());
     await settle();
 }
+
+function textArea(label: string) {
+    return host.querySelector<HTMLTextAreaElement>(`textarea[aria-label="${label}"]`)!;
+}
+
+function expectProductionSteps(first: string, third: string) {
+    const steps = [...host.querySelectorAll('[aria-label="短剧制作流程"] > span')].map((node) => node.textContent);
+    expect(steps).toEqual([`1${first}`, "2建立角色、道具与场景", `3${third}`, "4按剧情段生成视频", "5合成成片"]);
+}
+
+async function fill(label: string, text: string) {
+    await act(async () => {
+        const field = textArea(label);
+        Object.getOwnPropertyDescriptor(dom.HTMLTextAreaElement.prototype, "value")!.set!.call(field, text);
+        field.dispatchEvent(new dom.Event("input", { bubbles: true }));
+    });
+}
+
+test("空作品库直接显示想法和七项短大纲参数，剧本和小说可分别上传或输入", async () => {
+    await openPage(false, false, "/projects");
+    expect([...host.querySelectorAll('[aria-label="素材类型"] strong')].map((node) => node.textContent)).toEqual(["想法或故事梗概", "剧本", "小说原文"]);
+    expect(textArea("想法或故事梗概")).toBeTruthy();
+    expect(host.querySelectorAll('[role="combobox"]')).toHaveLength(7);
+    expect(host.textContent).toContain("共 1 集，约 300 字");
+    expectProductionSteps("扩写分集故事", "改编剧本与分镜");
+    await fill("想法或故事梗概", "一盏灯");
+    for (const mode of ["剧本", "小说原文"]) {
+        await click(mode);
+        expect(host.querySelector('input[type="file"]')).toBeTruthy();
+        expect(host.textContent).toContain("每个项目最多导入 600 万字");
+        expect(host.textContent).toContain("按所选章节分批处理");
+        expect(host.textContent).toContain(mode === "剧本" ? "每集最多 1.2 万字" : "每章最多 1.2 万字");
+        expectProductionSteps("解析分集", mode === "剧本" ? "拆镜与段提示词" : "改编剧本与段提示词");
+        expect(textArea(mode).value).toBe("");
+        await fill(mode, sourceText + mode);
+    }
+    await click("想法或故事梗概");
+    expectProductionSteps("扩写分集故事", "改编剧本与分镜");
+    expect(textArea("想法或故事梗概").value).toBe("一盏灯");
+    await click("剧本");
+    expect(textArea("剧本").value).toBe(sourceText + "剧本");
+    await click("解析正文");
+    expect(host.textContent).toContain("制作路线");
+    expect([...host.querySelectorAll('[aria-label="素材类型"] strong')].map((node) => node.textContent)).toEqual(["剧本", "小说原文"]);
+    expect(tasks).toHaveLength(0);
+    expect(submitted).toHaveLength(0);
+});
+
+test("已有作品优先显示列表，可从新建短剧进入想法", async () => {
+    hasProject = true;
+    await openPage(false, false, "/projects");
+    expect(host.textContent).toContain("已保存的短剧");
+    expect(textArea("想法或故事梗概")).toBeNull();
+    await click("新建短剧");
+    await settle();
+    expect(textArea("想法或故事梗概")).toBeTruthy();
+});
+
+test("小说入口直接接受文件并按小说解析", async () => {
+    await openPage(false, false, "/projects/new?source=novel");
+    expect(textArea("小说原文")).toBeTruthy();
+    const fileInput = host.querySelector("input[type=file]")!;
+    await act(async () => {
+        Object.defineProperty(fileInput, "files", { value: [new File([sourceText], "雨夜.txt")] });
+        fileInput.dispatchEvent(new dom.Event("change", { bubbles: true }));
+    });
+    await settle();
+    await click("保存为草稿");
+    expect(submitted[0]).toMatchObject({ name: "雨夜", sourceFormat: "novel", draft: { sourceText } });
+});
+
+test("从想法提交项目短剧大纲，先编辑正文，按每章一集导入短章", async () => {
+    const channel = createModelChannel({ id: "story", scope: "system", models: ["writer"], modelCosts: [{ model: "writer", capability: "text", logicalModelId: "account-text", billingMode: "fixed_request", unitPriceMicrocredits: 0 }] });
+    useConfigStore.setState({ config: normalizeConfigSnapshot({ config: { ...defaultConfig, channels: [channel] } }).config });
+    await openPage(false, false);
+    await fill("想法或故事梗概", "  小周回家了。  ");
+    const count = host.querySelector('[aria-label="集数（章节数量）"]')!;
+    await act(async () => count.dispatchEvent(new MouseEvent("mousedown", { bubbles: true })));
+    const choice = [...document.querySelectorAll<HTMLElement>(".ant-select-item-option")].find((item) => item.title === "2 集");
+    expect(choice).toBeTruthy();
+    await act(async () => choice!.click());
+    outline = JSON.stringify({
+        title: "雨夜",
+        synopsis: "回家路上",
+        chapters: [
+            { title: "第一章：归家", content: "小周推开门。" },
+            { title: "留灯", content: "灯还亮着。" },
+        ],
+    });
+    await click("扩写为 2 集");
+    expectProductionSteps("扩写分集故事", "改编剧本与分镜");
+    expect(tasks).toHaveLength(1);
+    expect(tasks[0]).toMatchObject({
+        type: "canvas_text",
+        logicalModelId: "account-text",
+        input: {
+            metadata: {
+                promptTemplateOperation: "short_drama_outline",
+                promptTemplateVariables: { 用户故事: "小周回家了。", 章节数量: "2", 每章字数: "300", 叙事结构: "顺叙", 叙事视角: "第三人称", 整体基调: "温暖治愈", 角色规模: "2–3 人", 章节篇幅: "精简紧凑" },
+            },
+        },
+    });
+    expect(textArea("分集正文").value).toBe("第 1 集 归家\n小周推开门。\n\n第 2 集 留灯\n灯还亮着。");
+    expect(submitted).toHaveLength(0);
+    await fill("分集正文", textArea("分集正文").value + "母亲在等他。");
+    await click("返回调整想法");
+    expect(textArea("想法或故事梗概").value.trim()).toBe("小周回家了。");
+    outline = '{"chapters":[]}';
+    await click("扩写为 2 集");
+    expect(host.textContent).toContain("没有生成可用的分集正文");
+    expect(tasks).toHaveLength(2);
+    await click("查看上次扩写");
+    expect(textArea("分集正文").value).toContain("母亲在等他。");
+    await click("进入制作设置");
+    await click("保存为草稿");
+    expect(submitted[0]).toMatchObject({
+        start: false,
+        name: "雨夜",
+        sourceFormat: "novel",
+        episodeMode: "chapter",
+        settings: { chaptersPerEpisode: 1, novelDialogueMode: "adapted" },
+        chapters: [
+            { title: "第 1 集 归家", text: "小周推开门。" },
+            { title: "第 2 集 留灯", text: "灯还亮着。母亲在等他。" },
+        ],
+    });
+});
 
 test("新建显示推荐来源，可改审阅方式，刷新推荐后保留编辑", async () => {
     await openPage();

@@ -616,7 +616,8 @@ func (s *Service) EstimateDrama(userID string, req DramaEstimateRequest) (DramaE
 		perEpisode := settings.ChaptersPerEpisode
 		episodes = (chapters + perEpisode - 1) / perEpisode
 	} else {
-		planCalls = max((chapters+dramaPlanBatchChapters-1)/dramaPlanBatchChapters, (words+dramaPlanBatchRunes-1)/dramaPlanBatchRunes)
+		limit := dramaSourceWindow(models.textFor(DramaStepPlan), dramaPlanBatchRunes)
+		planCalls = max((chapters+dramaPlanBatchChapters-1)/dramaPlanBatchChapters, (words+limit-1)/limit)
 	}
 	episodes = max(episodes, 1)
 	shotsPerEpisode := settings.Storyboard.ShotTarget(settings.EpisodeSeconds)

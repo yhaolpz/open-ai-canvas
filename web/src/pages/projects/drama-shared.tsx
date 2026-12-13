@@ -140,10 +140,22 @@ export function sourceFormatOf(value: string | undefined): DramaSourceFormat {
     return value === "script" || value === "storyboard" ? value : "novel";
 }
 
-export function SourceFormatPicker({ value, onChange, disabled, row }: { value: DramaSourceFormat; onChange: (value: DramaSourceFormat) => void; disabled?: boolean; row?: boolean }) {
+export function SourceFormatPicker({
+    value,
+    onChange,
+    disabled,
+    row,
+    formats = Object.keys(SOURCE_FORMAT_LABEL) as DramaSourceFormat[],
+}: {
+    value: DramaSourceFormat;
+    onChange: (value: DramaSourceFormat) => void;
+    disabled?: boolean;
+    row?: boolean;
+    formats?: DramaSourceFormat[];
+}) {
     return (
-        <div className={`drama-media-modes ${row ? "is-row" : ""}`} role="radiogroup" aria-label="素材类型">
-            {(Object.keys(SOURCE_FORMAT_LABEL) as DramaSourceFormat[]).map((format) => (
+        <div className={`drama-media-modes ${row ? "is-row" : ""} ${formats.length === 2 ? "is-two" : ""}`} role="radiogroup" aria-label="素材类型">
+            {formats.map((format) => (
                 <button key={format} type="button" role="radio" aria-checked={value === format} className="drama-media-mode" disabled={disabled} onClick={() => onChange(format)}>
                     <span className="drama-radio" />
                     <span>

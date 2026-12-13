@@ -586,6 +586,15 @@ type dramaPlanPayload struct {
 	InvalidOutput string `json:"invalidOutput,omitempty"`
 }
 
+// Leave room for the writing instructions, cast, and output in the local
+// 32K context. Bound source characters, not the number of imported chapters.
+func dramaSourceWindow(choice DramaModelChoice, fallback int) int {
+	if choice.ChannelID == studioChannelID && choice.ModelKey == "ahab-qwen38" && choice.LogicalModelID == "" {
+		return production.ScriptSourceChapterRunes
+	}
+	return fallback
+}
+
 // plan 根据业务对象的当前状态推导需要的工作；它是幂等的，重复执行只会跳过已排队项。
 func (r *dramaRun) plan() error {
 	p := r.production
@@ -607,7 +616,8 @@ func (r *dramaRun) plan() error {
 			}
 		} else if !r.active[dramaJobKey(model.DramaJobPlan, "", "", "")] {
 			end, runes := p.PlanCursor, 0
-			for end < len(chapters) && end-p.PlanCursor < dramaPlanBatchChapters && (runes == 0 || runes+chapters[end].WordCount <= dramaPlanBatchRunes) {
+			limit := dramaSourceWindow(r.settings.Models.textFor(DramaStepPlan), dramaPlanBatchRunes)
+			for end < len(chapters) && end-p.PlanCursor < dramaPlanBatchChapters && (runes == 0 || runes+chapters[end].WordCount <= limit) {
 				runes += chapters[end].WordCount
 				end++
 			}
@@ -2139,7 +2149,8 @@ func (r *dramaRun) submitBible(job *model.DramaJob, reading *dramaSkillReading) 
 	if len(chapters) > 0 {
 		method.focus = fmt.Sprintf("从《%s》到《%s》共 %d 章提取角色、造型、道具与场景。作品画风《%s》。", chapters[0].Title, chapters[len(chapters)-1].Title, len(chapters), r.settings.StyleName)
 	}
-	prompt := production.BiblePrompt(r.project.Name, r.settings.Settings, chapters, dramaBibleSampleRunes, method.promptSkill())
+	sample := dramaSourceWindow(r.settings.Models.textFor(DramaStepBible), dramaBibleSampleRunes)
+	prompt := production.BiblePrompt(r.project.Name, r.settings.Settings, chapters, sample, method.promptSkill())
 	if notes := strings.TrimSpace(r.settings.WorldNotes); notes != "" {
 		prompt = "【作者指定的作品世界锚卡】\n" + notes + "\n本卡优先于画风和推测。\n" + prompt
 	}

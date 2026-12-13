@@ -8,6 +8,15 @@ import (
 	"yingce/backend/internal/model"
 )
 
+func TestDramaLocalSourceWindow(t *testing.T) {
+	choice := DramaModelChoice{ChannelID: studioChannelID, ModelKey: "ahab-qwen38"}
+	for _, limit := range []int{dramaPlanBatchRunes, dramaBibleSampleRunes} {
+		if dramaSourceWindow(choice, limit) != 12000 || dramaSourceWindow(DramaModelChoice{ModelKey: "other"}, limit) != limit {
+			t.Fatal("the smaller source window is specific to the local Qwen workflow")
+		}
+	}
+}
+
 func TestDramaAutoPlanUsesOriginalChapterNumbers(t *testing.T) {
 	svc, fake := newDramaTestService(t)
 	settings := DramaSettings{Models: fakeDramaModels, EpisodeMode: DramaEpisodeModeAuto, MediaMode: DramaMediaManual}

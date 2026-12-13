@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useRef, useState, type DragEvent } from "react";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { App, Button, Input, Select } from "antd";
-import { AlertTriangle, ArrowLeft, BookOpenText, ClipboardPaste, FileUp, Cpu, Play } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Cpu, Play } from "lucide-react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
 
 import { WorkspacePage } from "@/components/layout/workspace-page";
@@ -40,7 +40,7 @@ import {
     type DramaSoundMode,
 } from "@/services/api/drama";
 
-import { EpisodeGroupField, formatCount, MEDIA_MODE_LABEL, NovelDialogueField, SOURCE_FORMAT_LABEL, SourceFormatPicker, VIDEO_CONTINUITY_LABEL } from "./drama-shared";
+import { EpisodeGroupField, formatCount, MEDIA_MODE_LABEL, NovelDialogueField, SourceFormatPicker, VIDEO_CONTINUITY_LABEL } from "./drama-shared";
 import { AssetSchemePicker, defaultAssetSettings, useAssetSchemes } from "./asset-scheme";
 import { DramaModelPicker, useDramaModelCatalog } from "./drama-model-picker";
 import { DramaAssetImageModels, DramaTextSteps, VideoResolutionField } from "./step-settings";
@@ -48,6 +48,7 @@ import { DramaSoundField, WorldNotesField } from "./drama-shared";
 import { EpisodeDurationInput, StoryboardRules } from "./storyboard-rules";
 import { DramaStylePicker } from "./style-picker";
 import { ChapterPickList } from "./chapter-pick-list";
+import { DramaStoryEntry, initialStoryEntry } from "./story-entry";
 import "./drama.css";
 
 const MAX_FILE_BYTES = 40 * 1024 * 1024;
@@ -110,12 +111,11 @@ function DramaCreateForm({ draft, recommendation }: { draft: DramaDraft; recomme
     const canUseSkills = useSkillLibraryAccess();
     const preview = !draft && !recommendation;
     const initial = draft?.settings ?? recommendation?.settings ?? previewSettings;
-    const fileInputRef = useRef<HTMLInputElement>(null);
-    const [dragOver, setDragOver] = useState(false);
+    const queryClient = useQueryClient();
     const location = useLocation();
+    const atLibrary = location.pathname.replace(/\/$/, "") === "/projects";
     const [searchParams] = useSearchParams();
-    const [pasteMode, setPasteMode] = useState(searchParams.get("paste") === "1");
-    const [pasteText, setPasteText] = useState("");
+    const [entry, setEntry] = useState(() => initialStoryEntry(searchParams));
     const draftId = draft?.projectId;
     const [sourceText, setSourceText] = useState(draft?.form.sourceText ?? "");
     const [sourceFormat, setSourceFormat] = useState<DramaSourceFormat>(draft?.sourceFormat ?? "novel");
@@ -136,6 +136,12 @@ function DramaCreateForm({ draft, recommendation }: { draft: DramaDraft; recomme
     const selectedIndexes = useMemo(() => [...selection].filter((index) => analysis && index < analysis.chapters.length).sort((left, right) => left - right), [analysis, selection]);
     const selectedWords = useMemo(() => selectedIndexes.reduce((sum, index) => sum + (analysis?.chapters[index]?.words || 0), 0), [analysis, selectedIndexes]);
     const allSelected = Boolean(analysis) && selectedIndexes.length === analysis?.chapters.length;
+    const importIssue = useMemo(() => {
+        if (!analysis) return "";
+        if (analysis.chapters.length > 3000) return "每个项目最多导入 3,000 章，请将原文分成多个项目。";
+        const total = analysis.chapters.reduce((count, chapter) => count + sourceChars(chapter.text), 0);
+        return total > 6_000_000 ? "原文合计超过 600 万字，请分成多个项目导入。预留章节也计入总字数。" : "";
+    }, [analysis]);
     const episodeGroups = useMemo(
         () =>
             analysis && perEpisode
@@ -249,24 +255,32 @@ function DramaCreateForm({ draft, recommendation }: { draft: DramaDraft; recomme
             JSON.stringify(resolvedModels || {}),
         ],
         queryFn: ({ signal }) => estimateDrama({ chapterCount: selectedIndexes.length, wordCount: selectedWords, settings, episodeMode }, signal),
-        enabled: !preview && Boolean(analysis && resolvedModels && selectedIndexes.length),
+        enabled: !preview && !importIssue && Boolean(analysis && resolvedModels && selectedIndexes.length),
         staleTime: 30_000,
     });
     const estimate = estimateQuery.data;
 
-    const loadText = (text: string, fileName?: string) => {
-        const result = strictImport || /\.(xlsx|csv|tsv|json)$/i.test(fileName || "") ? analyzeStoryboardImport(text) : analyzeNovel(text, { perEpisode });
+    const loadText = (text: string, format: DramaSourceFormat, storyTitle?: string, fileName?: string) => {
+        const result = format === "storyboard" && passthrough ? analyzeStoryboardImport(text) : analyzeNovel(text, { perEpisode: Boolean(storyTitle) || format !== "novel" || chapterMode === "chapter" });
         if (!result.chapters.length) {
             message.error("没有读取到正文，请检查文件内容");
             return;
         }
+        if (storyTitle) {
+            // 大纲给出的是故事正文，按章节改编，避免自动分集把短章合并。
+            setChapterMode("chapter");
+            setGroupSize(1);
+            setNovelDialogueMode("adapted");
+        } else if (format !== "storyboard") {
+            setEntry((current) => ({ ...current, mode: format, [format]: text }));
+        }
+        setSourceFormat(format);
         setSourceText(text);
-        if (fileName && !name) setName(titleFromFileName(fileName));
-        if (!fileName && !name) setName(result.chapters[0]?.title.slice(0, 20) || "未命名短剧");
+        if (!name) setName(storyTitle || (fileName ? titleFromFileName(fileName) : result.chapters[0]?.title.slice(0, 20)) || "未命名短剧");
     };
-    const loadFile = async (file: File) => {
-        if (!/\.(txt|md|markdown|xlsx|csv|tsv|json)$/i.test(file.name)) {
-            message.warning("支持 TXT、Markdown、Excel (.xlsx)、CSV、TSV 或分镜 JSON");
+    const loadFile = async (file: File, format: "novel" | "script" = "novel") => {
+        if (!/\.(txt|md|markdown)$/i.test(file.name)) {
+            message.warning("请选择 TXT 或 Markdown 文件");
             return;
         }
         if (file.size > MAX_FILE_BYTES) {
@@ -275,11 +289,7 @@ function DramaCreateForm({ draft, recommendation }: { draft: DramaDraft; recomme
         }
         try {
             const text = await readDramaSourceFile(file);
-            if (/\.(xlsx|csv|tsv|json)$/i.test(file.name)) {
-                setSourceFormat("storyboard");
-                setPassthrough(true);
-            }
-            loadText(text, file.name);
+            loadText(text, format, undefined, file.name);
         } catch (error) {
             message.error(error instanceof Error ? error.message : "文件读取失败");
         }
@@ -295,8 +305,7 @@ function DramaCreateForm({ draft, recommendation }: { draft: DramaDraft; recomme
         handedRef.current = true;
         if (handedFile) void loadFile(handedFile);
         else if (prefill) {
-            if (prefill.sourceFormat) setSourceFormat(prefill.sourceFormat);
-            loadText(prefill.text);
+            loadText(prefill.text, prefill.sourceFormat ?? "novel");
             // loadText 在没有名称时会取首章标题，这里在它之后设置，以画布带来的名称为准。
             if (prefill.name?.trim()) setName(prefill.name.trim().slice(0, 80));
             linkCanvasRef.current = prefill.canvasId;
@@ -304,12 +313,6 @@ function DramaCreateForm({ draft, recommendation }: { draft: DramaDraft; recomme
         // 文件与预填内容只用于首次进入，清掉路由状态避免刷新或返回时重复解析。
         navigate(".", { replace: true, state: null });
     }, [handedFile, prefill]); // eslint-disable-line react-hooks/exhaustive-deps
-    const onDrop = (event: DragEvent<HTMLDivElement>) => {
-        event.preventDefault();
-        setDragOver(false);
-        const file = event.dataTransfer.files?.[0];
-        if (file) void loadFile(file);
-    };
 
     // start=false 保存为草稿（status=draft），连同原始正文与画风一起保存，之后从作品列表回到这里继续编辑。
     const create = useMutation({
@@ -335,6 +338,7 @@ function DramaCreateForm({ draft, recommendation }: { draft: DramaDraft; recomme
                 const { warning } = await linkCanvasToDrama(canvasId, summary.project.id);
                 if (warning) message.warning(warning);
             }
+            if (!draftId) void queryClient.invalidateQueries({ queryKey: ["dramas"], refetchType: "none" });
             if (start) {
                 navigate(`/projects/${summary.project.id}`, { replace: true });
                 return;
@@ -347,7 +351,7 @@ function DramaCreateForm({ draft, recommendation }: { draft: DramaDraft; recomme
         },
         onError: (error) => message.error(error instanceof ApiError || error instanceof Error ? error.message : "创建失败"),
     });
-    const tooLong = longSelected > 0 || Boolean(oversizedGroup);
+    const tooLong = Boolean(importIssue) || longSelected > 0 || Boolean(oversizedGroup);
     // 草稿不要求模型齐全（服务端只在开工时检查），但画幅与续接方式仍会被服务端校验；分辨率给不出时按模型默认。
     const canSaveDraft = !preview && Boolean(analysis && selectedIndexes.length && name.trim() && resolvedModels && !videoRatioProblem && !tailFrameProblem && !tooLong && !create.isPending);
     const canStart = canSaveDraft && missingCapabilities.length === 0;
@@ -358,11 +362,15 @@ function DramaCreateForm({ draft, recommendation }: { draft: DramaDraft; recomme
         if (!analysis) return [];
         const list: Array<{ key: string; message: string; blocking: boolean }> = analysis.issues.filter((issue) => issue.kind !== "too_long").map((issue) => ({ key: issue.kind, message: issue.message, blocking: false }));
         const limit = `${chapterLimit / 10_000} 万字`;
-        if (longSelected) list.push({ key: "too_long_selected", message: `选中的 ${longSelected} ${perEpisode && chaptersPerEpisode === 1 ? "集" : "章"}原文超过 ${limit}，请用“第 N 集”标题拆开，或先取消选中`, blocking: true });
+        if (importIssue) list.unshift({ key: "import_limit", message: importIssue, blocking: true });
+        if (longSelected) {
+            const action = sourceFormat === "novel" ? "可切换到「整本导入，自动分集」拆分，或先取消选中" : "请用“第 N 集”标题拆开，或先取消选中";
+            list.push({ key: "too_long_selected", message: `选中的 ${longSelected} ${sourceFormat === "novel" ? "章" : "集"}原文超过 ${limit}，${action}`, blocking: true });
+        }
         const longReserved = longChapters.length - longSelected;
         if (longReserved) list.push({ key: "too_long_reserved", message: `另有 ${longReserved} 章原文超过 ${limit}，暂未选中；加入制作前需要拆开`, blocking: false });
         return list;
-    }, [analysis, chaptersPerEpisode, longChapters.length, longSelected, perEpisode, chapterLimit]);
+    }, [analysis, importIssue, sourceFormat, longChapters.length, longSelected, chapterLimit]);
     const chapterItems = useMemo(
         () =>
             (analysis?.chapters || []).map((chapter, index) => ({
@@ -377,7 +385,6 @@ function DramaCreateForm({ draft, recommendation }: { draft: DramaDraft; recomme
     const previewChapter = analysis?.chapters[previewIndex];
     const reset = () => {
         setSourceText("");
-        setPasteText("");
         setName("");
         setPreviewIndex(0);
         setPicked(null);
@@ -386,94 +393,17 @@ function DramaCreateForm({ draft, recommendation }: { draft: DramaDraft; recomme
     if (!analysis) {
         return (
             <WorkspacePage fluid scroll={false} className="drama-create-page">
-                <div className="drama-root drama-compose-empty">
+                <div className="drama-root drama-compose-empty thin-scrollbar overflow-y-auto">
                     <header className="drama-compose-head">
-                        <Link to="/projects">
-                            <Button type="text" shape="circle" icon={<ArrowLeft className="size-4" />} aria-label="返回作品列表" />
-                        </Link>
+                        {!atLibrary && (
+                            <Link to="/projects">
+                                <Button type="text" shape="circle" icon={<ArrowLeft className="size-4" />} aria-label="返回作品列表" />
+                            </Link>
+                        )}
                         <h1>新建短剧</h1>
                         {recommendation && <span className="drama-step-note">平台推荐 · {recommendation.name}</span>}
                     </header>
-                    <div className="drama-compose-formats">
-                        <SourceFormatPicker value={sourceFormat} onChange={setSourceFormat} row />
-                        {sourceFormat === "storyboard" && (
-                            <label className="drama-import-toggle">
-                                <input type="checkbox" checked={passthrough} onChange={(event) => setPassthrough(event.target.checked)} />
-                                直通保真导入 · 保留镜号、分段、时长和台词
-                            </label>
-                        )}
-                    </div>
-                    <div
-                        className={`drama-drop ${dragOver ? "is-over" : ""}`}
-                        onDragOver={(event) => {
-                            event.preventDefault();
-                            setDragOver(true);
-                        }}
-                        onDragLeave={() => setDragOver(false)}
-                        onDrop={onDrop}
-                    >
-                        {pasteMode ? (
-                            <div className="grid w-full max-w-[860px] gap-3">
-                                <Input.TextArea
-                                    autoFocus
-                                    value={pasteText}
-                                    onChange={(event) => setPasteText(event.target.value)}
-                                    placeholder={`${SOURCE_FORMAT_LABEL[sourceFormat].placeholder}\n\n包含“第一章 / 第1集 / Chapter 1”这类标题时会自动拆分；${sourceFormat === "novel" ? "" : "每个标题就是一集，"}也可以只放第 1 集，之后在制作台逐集追加。`}
-                                    autoSize={{ minRows: 14, maxRows: 24 }}
-                                />
-                                <div className="flex justify-end gap-2">
-                                    <Button onClick={() => setPasteMode(false)}>取消</Button>
-                                    <Button type="primary" disabled={!pasteText.trim()} onClick={() => loadText(pasteText)}>
-                                        解析正文
-                                    </Button>
-                                </div>
-                            </div>
-                        ) : (
-                            <>
-                                <span className="drama-drop-icon">
-                                    <BookOpenText className="size-7" />
-                                </span>
-                                <h2>拖入{SOURCE_FORMAT_LABEL[sourceFormat].title}文件，剩下的交给流水线</h2>
-                                <p>
-                                    {strictImport
-                                        ? "支持 Excel (.xlsx)、CSV、TSV、带表头的 TXT / Markdown 和分镜 JSON。每镜填写时长，例如 4.5s。每张工作表对应一集，连续同段号的镜头合成一个视频。"
-                                        : `TXT 或 Markdown 支持 GBK / UTF-8 编码，按“第 N 章 / 第 N 集”识别标题。${sourceFormat === "novel" ? "可按原文摘句，也可选择有原文出处的口语化改编。" : "原文台词用于校对。"}`}
-                                </p>
-                                <Button type="primary" size="large" icon={<FileUp className="size-4" />} onClick={() => fileInputRef.current?.click()}>
-                                    选择{SOURCE_FORMAT_LABEL[sourceFormat].title}文件
-                                </Button>
-                                <button type="button" className="drama-link inline-flex items-center gap-1" onClick={() => setPasteMode(true)}>
-                                    <ClipboardPaste className="size-3.5" />
-                                    没有文件？直接粘贴
-                                </button>
-                                <div className="drama-drop-steps">
-                                    {[
-                                        sourceFormat === "storyboard" ? "导入分镜" : "解析分集",
-                                        "建立角色、道具与场景",
-                                        strictImport ? "采用原表分段与台词" : sourceFormat === "novel" ? "改编剧本与段提示词" : "拆镜与段提示词",
-                                        "按剧情段生成视频",
-                                        "合成成片",
-                                    ].map((step, index) => (
-                                        <span key={step}>
-                                            <b>{index + 1}</b>
-                                            {step}
-                                        </span>
-                                    ))}
-                                </div>
-                                <input
-                                    ref={fileInputRef}
-                                    type="file"
-                                    accept=".txt,.md,.markdown,.csv,.tsv,.xlsx,.json,text/plain,text/markdown"
-                                    className="hidden"
-                                    onChange={(event) => {
-                                        const file = event.target.files?.[0];
-                                        if (file) void loadFile(file);
-                                        event.target.value = "";
-                                    }}
-                                />
-                            </>
-                        )}
-                    </div>
+                    <DramaStoryEntry entry={entry} onChange={setEntry} onContinue={loadText} onFile={loadFile} preview={preview} />
                 </div>
             </WorkspacePage>
         );
@@ -485,9 +415,13 @@ function DramaCreateForm({ draft, recommendation }: { draft: DramaDraft; recomme
                 {/* 左：小说目录 */}
                 <aside className="drama-compose-novel">
                     <header className="drama-compose-head">
-                        <Link to="/projects">
-                            <Button type="text" shape="circle" icon={<ArrowLeft className="size-4" />} aria-label="返回作品列表" />
-                        </Link>
+                        {atLibrary ? (
+                            <Button type="text" shape="circle" icon={<ArrowLeft className="size-4" />} aria-label="返回素材编辑" onClick={reset} />
+                        ) : (
+                            <Link to="/projects">
+                                <Button type="text" shape="circle" icon={<ArrowLeft className="size-4" />} aria-label="返回作品列表" />
+                            </Link>
+                        )}
                         <h1>{draftId ? "编辑草稿" : "新建短剧"}</h1>
                         <Button size="small" type="text" className="!ml-auto" onClick={reset}>
                             换素材
@@ -576,10 +510,10 @@ function DramaCreateForm({ draft, recommendation }: { draft: DramaDraft; recomme
                     <section>
                         <div className="drama-section-title">
                             <h2>素材与分集</h2>
-                            <span>{sourceFormat === "novel" ? "选择章节组织和对白处理方式" : "剧本与分镜每个标题就是一集，台词逐字保留"}</span>
+                            <span>{sourceFormat === "novel" ? "选择章节组织和对白处理方式" : `${sourceFormat === "script" ? "剧本" : "分镜"}每个标题就是一集，台词逐字保留`}</span>
                         </div>
                         <div className="grid gap-3">
-                            <SourceFormatPicker value={sourceFormat} onChange={setSourceFormat} row />
+                            <SourceFormatPicker value={sourceFormat} onChange={setSourceFormat} row formats={sourceFormat === "storyboard" ? undefined : ["script", "novel"]} />
                             {sourceFormat === "storyboard" && (
                                 <label className="drama-import-toggle">
                                     <input type="checkbox" checked={passthrough} onChange={(event) => setPassthrough(event.target.checked)} />
@@ -785,19 +719,25 @@ function DramaCreateForm({ draft, recommendation }: { draft: DramaDraft; recomme
                         ) : null}
                     </div>
                     <footer className="drama-compose-launch">
-                        {preview ? <p className="drama-cfg-note" role="status">当前可以预览和调整制作设置。</p> : <>
-                        <div className="drama-compose-estimate">
-                            <div>
-                                <b>{estimate ? `${estimate.episodes} 集` : "—"}</b>
-                                <span>约 {estimate?.durationMinutes ?? "—"} 分钟</span>
-                            </div>
-                            <div>
-                                <b>{estimate ? formatCount(estimate.shots) : "—"}</b>
-                                <span>镜头</span>
-                            </div>
-                        </div>
-                {mediaMode === "manual" ? <p className="drama-step-note">先生成剧本、设定与分镜提示词，确认后再逐集生成参考图和视频。</p> : null}
-                        </>}
+                        {preview ? (
+                            <p className="drama-cfg-note" role="status">
+                                当前可以预览和调整制作设置。
+                            </p>
+                        ) : (
+                            <>
+                                <div className="drama-compose-estimate">
+                                    <div>
+                                        <b>{estimate ? `${estimate.episodes} 集` : "—"}</b>
+                                        <span>约 {estimate?.durationMinutes ?? "—"} 分钟</span>
+                                    </div>
+                                    <div>
+                                        <b>{estimate ? formatCount(estimate.shots) : "—"}</b>
+                                        <span>镜头</span>
+                                    </div>
+                                </div>
+                                {mediaMode === "manual" ? <p className="drama-step-note">先生成剧本、设定与分镜提示词，确认后再逐集生成参考图和视频。</p> : null}
+                            </>
+                        )}
                         {!selectedIndexes.length ? <div className="text-[var(--fs-tiny)] text-[var(--status-error)]">请至少选择 1 章</div> : null}
                         <Button type="primary" size="large" block icon={<Play className="size-4" />} disabled={!canStart} loading={create.isPending && create.variables === true} onClick={() => create.mutate(true)}>
                             {productionRoute?.start ?? (mediaMode === "manual" ? "开始改编剧本与分镜" : "按自定义路线开工")}

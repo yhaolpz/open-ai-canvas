@@ -1,7 +1,7 @@
 import { useDeferredValue, useEffect, useRef, useState, type DragEvent } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { App, Button, Dropdown } from "antd";
-import { ArrowUpRight, BookOpenText, ClipboardPaste, Clapperboard, ExternalLink, FileUp, MoreHorizontal, Plus, Trash2 } from "lucide-react";
+import { ArrowUpRight, ClipboardPaste, Clapperboard, ExternalLink, FileUp, MoreHorizontal, Plus, Trash2 } from "lucide-react";
 import { ListSearchInput } from "@/components/ui/base/list-search-input";
 import { agentCommandRef } from "@/lib/agent-page-controls";
 import { Link, useNavigate } from "react-router";
@@ -13,13 +13,13 @@ import { deleteDrama, listDramas, type DramaListItem, type DramaStatus } from "@
 
 import { MediaThumb, STATUS_LABEL } from "./drama-shared";
 import { dramaSummaryQuery } from "@/lib/drama/drama-summary-query";
-import { preloadWorkspaceRoute } from "@/lib/workspace-route-modules";
+import { preloadWorkspaceRoute, workspaceRoutePages } from "@/lib/workspace-route-modules";
 import { RelativeTime } from "@/components/ui/product/relative-time";
 import { useUserStore } from "@/stores/use-user-store";
 import "./drama.css";
 
 const PAGE_SIZES = [24, 48, 96];
-const PIPELINE = ["解析章节", "建立角色、道具与场景", "分集改编与段提示词", "按剧情段生成视频", "合成成片"];
+const DramaCreatePage = workspaceRoutePages.projectCreate;
 const STATUS_FILTERS: Array<{ value: DramaStatus | "all"; label: string }> = [
     { value: "all", label: "全部" },
     { value: "running", label: "制作中" },
@@ -60,7 +60,7 @@ export default function DramaListPage() {
     });
     const data = query.data;
     const counts = data?.statusCounts || {};
-    const total = counts.all ?? 0;
+    const total = counts.all ?? data?.total ?? 0;
     const filtered = Boolean(search || status !== "all");
     const openFile = (file: File) => navigate("/projects/new", { state: { file } });
     const confirmDelete = (item: DramaListItem) => {
@@ -106,13 +106,18 @@ export default function DramaListPage() {
             </WorkspacePage>
         );
 
+    if (!total && !filtered && !keyword) return <DramaCreatePage />;
+
     const actions = (
         <div className="collection-header-actions">
             <Button ref={agentCommandRef("pasteScript")} icon={<ClipboardPaste />} onClick={() => navigate("/projects/new?paste=1")}>
                 粘贴正文
             </Button>
-            <Button type="primary" icon={<Plus />} onClick={() => fileRef.current?.click()}>
+            <Button icon={<FileUp />} onClick={() => fileRef.current?.click()}>
                 上传小说
+            </Button>
+            <Button type="primary" icon={<Plus />} onClick={() => navigate("/projects/new")}>
+                新建短剧
             </Button>
         </div>
     );
@@ -121,37 +126,33 @@ export default function DramaListPage() {
         <WorkspacePage className="studio-collection-page drama-library">
             <div className="drama-root" {...dragProps}>
                 <div className="studio-band">
-                    <PageHeader title="短剧" description="上传一本小说，流水线自动改编、拆集、建角色、出分镜并合成成片。" meta={<span className="app-projects-header-meta">{total} 部</span>} actions={total ? actions : undefined} />
-                    {total ? (
-                        <CollectionToolbar
-                            label="短剧浏览工具"
-                            active={filtered}
-                            onReset={() => {
-                                setKeyword("");
-                                setStatus("all");
-                            }}
-                        >
-                            <ListSearchInput value={keyword} placeholder="搜索作品名" aria-label="搜索作品名" onValueChange={setKeyword} />
-                            <div className="drama-library-status" role="radiogroup" aria-label="按状态筛选">
-                                {STATUS_FILTERS.map((item) => {
-                                    const count = item.value === "all" ? total : counts[item.value] || 0;
-                                    if (item.value !== "all" && !count && status !== item.value) return null;
-                                    return (
-                                        <button key={item.value} type="button" role="radio" aria-checked={status === item.value} className={`drama-library-status-item is-${item.value}`} onClick={() => setStatus(item.value)}>
-                                            {item.value !== "all" ? <span className="drama-dot" /> : null}
-                                            {item.label}
-                                            <b>{count}</b>
-                                        </button>
-                                    );
-                                })}
-                            </div>
-                        </CollectionToolbar>
-                    ) : null}
+                    <PageHeader title="短剧" description="从想法、剧本或小说开始，制作你的短剧。" meta={<span className="app-projects-header-meta">{total} 部</span>} actions={actions} />
+                    <CollectionToolbar
+                        label="短剧浏览工具"
+                        active={filtered}
+                        onReset={() => {
+                            setKeyword("");
+                            setStatus("all");
+                        }}
+                    >
+                        <ListSearchInput value={keyword} placeholder="搜索作品名" aria-label="搜索作品名" onValueChange={setKeyword} />
+                        <div className="drama-library-status" role="radiogroup" aria-label="按状态筛选">
+                            {STATUS_FILTERS.map((item) => {
+                                const count = item.value === "all" ? total : counts[item.value] || 0;
+                                if (item.value !== "all" && !count && status !== item.value) return null;
+                                return (
+                                    <button key={item.value} type="button" role="radio" aria-checked={status === item.value} className={`drama-library-status-item is-${item.value}`} onClick={() => setStatus(item.value)}>
+                                        {item.value !== "all" ? <span className="drama-dot" /> : null}
+                                        {item.label}
+                                        <b>{count}</b>
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    </CollectionToolbar>
                 </div>
 
-                {!total ? (
-                    <UploadHero onPick={() => fileRef.current?.click()} onPaste={() => navigate("/projects/new?paste=1")} />
-                ) : data?.items.length ? (
+                {data?.items.length ? (
                     <>
                         <div className={`drama-library-grid ${query.isPlaceholderData ? "is-stale" : ""}`}>
                             {data.items.map((item) => (
@@ -204,35 +205,6 @@ export default function DramaListPage() {
                 />
             </div>
         </WorkspacePage>
-    );
-}
-
-/** 还没有作品时的上传引导；有作品后整页都可拖入，不再常驻占位。 */
-function UploadHero({ onPick, onPaste }: { onPick: () => void; onPaste: () => void }) {
-    return (
-        <div className="drama-drop drama-library-hero">
-            <span className="drama-drop-icon">
-                <BookOpenText className="size-7" />
-            </span>
-            <h2>拖入一本小说，开始做短剧</h2>
-            <p>支持 TXT / Markdown，最多 600 万字。确认风格、参考图方案和审阅方式后，系统自动改编、拆集、建角色、出分镜并合成成片。</p>
-            <div className="flex flex-wrap justify-center gap-2">
-                <Button type="primary" size="large" icon={<FileUp className="size-4" />} onClick={onPick}>
-                    选择小说文件
-                </Button>
-                <Button size="large" icon={<ClipboardPaste className="size-4" />} onClick={onPaste}>
-                    粘贴正文
-                </Button>
-            </div>
-            <div className="drama-drop-steps">
-                {PIPELINE.map((step, index) => (
-                    <span key={step}>
-                        <b>{index + 1}</b>
-                        {step}
-                    </span>
-                ))}
-            </div>
-        </div>
     );
 }
 

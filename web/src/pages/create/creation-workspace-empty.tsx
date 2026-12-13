@@ -154,12 +154,20 @@ export function CreationEmptySuggest({ onStartPrompt, onOpenLibrary, onRequireLo
         const list: BentoSpotlightSlide[] = [];
         if (features.shortDramaEnabled) {
             list.push({
-                id: "drama",
+                id: "drama-idea",
+                tag: "短剧制作工作台",
+                title: "从一个想法或故事梗概到成片",
+                desc: "自动扩写分集 · 生成剧本和分镜 · 合成成片",
+                cover: "/short-drama-styles/storybook-fantasy.jpg",
+                to: "/projects/new",
+            });
+            list.push({
+                id: "drama-novel",
                 tag: "短剧制作工作台",
                 title: "一站成片 · 从小说到成片",
                 desc: "智能分段 · 造型锁定 · 精修画布与剪映导出",
                 cover: "/short-drama-styles/space-opera.jpg",
-                to: "/projects",
+                to: "/projects/new?source=novel",
             });
         }
         list.push({
@@ -289,7 +297,7 @@ export function CreationEmptySuggest({ onStartPrompt, onOpenLibrary, onRequireLo
                                     type="button"
                                     role="tab"
                                     aria-selected={index === slideIndex % slides.length}
-                                    aria-label={slide.tag}
+                                    aria-label={`${slide.tag} · ${slide.title}`}
                                     className={index === slideIndex % slides.length ? "is-active" : undefined}
                                     onClick={() => setSlideIndex(index)}
                                 />
