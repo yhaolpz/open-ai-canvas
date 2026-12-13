@@ -1,5 +1,5 @@
 /**
- * 灵感库的本地管理状态：用户的增删改、收藏与隐藏。
+ * 灵感库的本地管理状态。保留旧版收藏记录，避免读写本地数据时丢失。
  *
  * 灵感内容包与项目原创目录始终只读，
  * 这里只保存叠加层，重新导入外部目录后用户的改动仍然对得上 id。
@@ -56,7 +56,6 @@ type InspirationStore = {
     /** 自建条目真删，内置条目转为隐藏——内置数据来自外部目录，删了下次同步还会回来。 */
     removeEntry: (id: string) => void;
     restoreEntry: (id: string) => void;
-    toggleFavorite: (id: string) => void;
     exportPayload: () => string;
     importPayload: (text: string) => InspirationImportResult;
     resetCustomizations: () => void;
@@ -155,11 +154,6 @@ export const useInspirationStore = create<InspirationStore>()(
             },
 
             restoreEntry: (id) => set((state) => ({ hidden: state.hidden.filter((item) => item !== id) })),
-
-            toggleFavorite: (id) => {
-                if (!id) throw new Error("缺少要收藏的灵感 ID");
-                set((state) => ({ favorites: state.favorites.includes(id) ? state.favorites.filter((item) => item !== id) : [id, ...state.favorites] }));
-            },
 
             exportPayload: () => {
                 const state = get();

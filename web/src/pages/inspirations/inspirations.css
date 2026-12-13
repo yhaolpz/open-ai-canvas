@@ -283,7 +283,7 @@
     line-height: 1.7;
 }
 
-/* 操作与详情按钮是兄弟节点；收藏和展开的菜单始终可见。 */
+/* 已隐藏条目的恢复按钮与详情入口分开。 */
 .inspiration-card-actions {
     position: absolute;
     top: var(--space-2);
@@ -296,7 +296,6 @@
     transition: opacity var(--user-motion);
 }
 
-.inspiration-card-actions.is-visible,
 .inspiration-card:hover .inspiration-card-actions,
 .inspiration-card:focus-within .inspiration-card-actions {
     opacity: 1;
@@ -325,13 +324,8 @@
 .inspiration-card-action > span {
     display: inline-flex;
 }
-.inspiration-card-action:hover,
-.inspiration-card-action[aria-expanded="true"] {
+.inspiration-card-action:hover {
     background: var(--user-surface-hover);
-}
-.inspiration-card-action[aria-pressed="true"] {
-    color: var(--control-selected-fg);
-    background: var(--control-selected-bg);
 }
 
 .inspiration-card-action:focus-visible {
@@ -422,41 +416,6 @@
     font-size: var(--fs-tiny);
 }
 
-/* 详情图标按钮使用 span 与 data-icon-only，避开共享按钮的装饰 hover。 */
-.inspiration-icon-button {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: var(--space-8);
-    height: var(--space-8);
-    padding: 0;
-    border: 0;
-    border-radius: var(--r-full);
-    color: var(--user-ink-muted);
-    background: var(--user-surface-muted);
-    cursor: pointer;
-    touch-action: manipulation;
-    transition:
-        color var(--user-motion),
-        background-color var(--user-motion);
-}
-
-.inspiration-icon-button > span {
-    display: inline-flex;
-}
-.inspiration-icon-button:hover {
-    color: var(--user-ink);
-    background: var(--user-surface-hover);
-}
-.inspiration-icon-button[aria-pressed="true"] {
-    color: var(--control-selected-fg);
-    background: var(--control-selected-bg);
-}
-.inspiration-icon-button:focus-visible {
-    outline: var(--stroke-2) solid var(--control-focus-ring);
-    outline-offset: var(--space-half);
-}
-
 .inspiration-detail-layout {
     display: flex;
     height: min(780px, 82vh);
@@ -490,16 +449,6 @@
     min-width: 0;
     min-height: 0;
     flex-direction: column;
-}
-
-.inspiration-detail-heading {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
-}
-
-.inspiration-detail-actions {
-    justify-content: flex-start;
 }
 
 .inspiration-detail-content {
@@ -626,8 +575,7 @@
         opacity: 1;
         pointer-events: auto;
     }
-    .inspiration-card-action,
-    .inspiration-icon-button {
+    .inspiration-card-action {
         width: var(--space-10);
         height: var(--space-10);
     }
@@ -637,7 +585,6 @@
     .inspiration-card,
     .inspiration-card-actions,
     .inspiration-card-action,
-    .inspiration-icon-button,
     .inspiration-hall-filter-toggle > svg:last-child {
         transition: none;
     }

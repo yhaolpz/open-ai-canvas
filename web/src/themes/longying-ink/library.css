@@ -160,7 +160,7 @@
         background: transparent;
         pointer-events: auto;
     }
-    :root[data-skin="longying-ink"] :is(.inspiration-card-action:hover, .inspiration-card-action[aria-expanded="true"], .inspiration-card-action[aria-pressed="true"]) {
+    :root[data-skin="longying-ink"] .inspiration-card-action:hover {
         background: transparent;
     }
     :root[data-skin="longying-ink"] .inspiration-card-action > span {
@@ -172,10 +172,6 @@
         background: var(--ly-raised);
         box-shadow: 0 0 0 1px var(--ly-hair);
         color: var(--ly-ink);
-    }
-    :root[data-skin="longying-ink"] .inspiration-card-action[aria-pressed="true"] > span {
-        background: var(--ly-ink);
-        color: var(--ly-raised);
     }
     :root[data-skin="longying-ink"] .inspiration-card-source {
         max-width: calc(100% - 90px);

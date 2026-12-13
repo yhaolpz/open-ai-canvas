@@ -1,8 +1,7 @@
 import { Button } from "antd";
-import { Copy, ExternalLink, Heart, ArrowUpRight } from "lucide-react";
+import { Copy, ExternalLink, ArrowUpRight } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
-import { Tooltip } from "@/components/ui/base/tooltip";
 import { AppModal } from "@/components/ui/product/app-modal";
 import { MediaPlaceholder } from "@/components/ui/product/media-placeholder";
 import { inspirationSourceOf, type CreationInspiration } from "@/lib/inspirations/catalog";
@@ -21,18 +20,14 @@ function MetaRow({ label, children }: { label: string; children: React.ReactNode
 export function InspirationDetailModal({
     item,
     categoryLabel,
-    favorite,
     onClose,
     onUse,
-    onToggleFavorite,
     onCopy,
 }: {
     item: CreationInspiration | null;
     categoryLabel: (item: CreationInspiration) => string;
-    favorite: boolean;
     onClose: () => void;
     onUse: (item: CreationInspiration) => void;
-    onToggleFavorite: (item: CreationInspiration) => void;
     onCopy: (text: string, label: string) => void;
 }) {
     const showSources = useUserStore((state) => state.features.inspirationSourcesVisible);
@@ -60,20 +55,9 @@ export function InspirationDetailModal({
 
                     <div className="inspiration-detail-panel">
                         <div className="inspiration-detail-content">
-                            <div className="inspiration-detail-heading">
-                                <div className="min-w-0">
-                                    <h2 className="text-[var(--fs-heading,16px)] font-semibold leading-6 text-foreground">{item.title}</h2>
-                                    {item.description ? <p className="mt-1 text-xs leading-5 text-foreground/58">{item.description}</p> : null}
-                                </div>
-                                <div className="inspiration-detail-actions flex shrink-0 items-center gap-2">
-                                    <Tooltip title={favorite ? "取消收藏" : "收藏"}>
-                                        <button type="button" data-icon-only className="inspiration-icon-button" aria-label={favorite ? "取消收藏灵感" : "收藏灵感"} aria-pressed={favorite} onClick={() => onToggleFavorite(item)}>
-                                            <span aria-hidden="true">
-                                                <Heart className="size-4" fill={favorite ? "currentColor" : "none"} />
-                                            </span>
-                                        </button>
-                                    </Tooltip>
-                                </div>
+                            <div className="min-w-0">
+                                <h2 className="text-[var(--fs-heading,16px)] font-semibold leading-6 text-foreground">{item.title}</h2>
+                                {item.description ? <p className="mt-1 text-xs leading-5 text-foreground/58">{item.description}</p> : null}
                             </div>
 
                             <div className="flex flex-col gap-2">
