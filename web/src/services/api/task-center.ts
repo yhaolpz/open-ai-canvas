@@ -559,9 +559,8 @@ async function waitForGenerationTaskTextEvents(id: string, options: WaitForGener
     const intervalMs = options.intervalMs || 1000;
     let lastTask = options.initialTask;
     let lastEventId = 0;
-    // Agent subscriptions replay from cursor 0; an existing draft must not be
-    // prepended to the same persisted deltas when reopening a conversation.
-    let fullText = options.textEventsSource === "agent" ? "" : lastTask?.textDraft || "";
+    // 首次订阅从游标 0 重放，草稿可能已包含这些增量。重连时同时保留正文和游标。
+    let fullText = "";
     let lastStreamError: unknown;
     if (!lastTask) {
         lastTask = await queryGenerationTask(id, { signal: options.signal });

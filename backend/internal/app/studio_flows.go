@@ -128,7 +128,7 @@ func studioRequest(key string, f studioFlow) ChannelModelRequest {
 		}
 	}
 	if t := c.Text; t != nil {
-		stream := false
+		stream := true
 		t.Streaming = &stream
 		t.ContextWindowTokens = 32768
 		t.MaxOutputTokens = 4096

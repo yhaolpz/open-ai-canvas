@@ -301,7 +301,11 @@ func (s *Service) runStudioWorkflow(ctx context.Context, in canvasGenerationInpu
 }
 
 func (s *Service) executeStudioGraph(ctx context.Context, c studioComfy, graph studioGraph, in canvasGenerationInput) (map[string]any, error) {
-	body, err := json.Marshal(studioSubmission(ctx, graph, in))
+	submission := studioSubmission(ctx, graph, in)
+	if stop := c.openTextStream(ctx, submission, in); stop != nil {
+		defer stop()
+	}
+	body, err := json.Marshal(submission)
 	if err != nil {
 		return nil, err
 	}

@@ -77,6 +77,14 @@ func (p *taskTextStreamPublisher) flushLocked() {
 		return
 	}
 	content := p.buffer.String()
+	// A line break can be the only token in a slow batch. The text replay
+	// store rejects whitespace-only events, so carry it into the next batch.
+	if p.sink == nil && strings.TrimSpace(content) == "" {
+		if p.closed || len(content) >= taskTextStreamFlushBytes {
+			p.buffer.Reset()
+		}
+		return
+	}
 	p.buffer.Reset()
 	var err error
 	if p.sink != nil {

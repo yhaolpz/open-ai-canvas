@@ -309,7 +309,7 @@ func (s *Service) runCloudAgentModelStep(ctx context.Context, userID, runID stri
 				"model":           firstNonEmpty(state.Request.ChannelModelKey, state.Request.Model),
 			},
 			"textOptions": map[string]any{
-				"stream":          true,
+				"stream":          !compactionSummary,
 				"thinkingLevel":   cloudAgentPiStepThinkingLevel(thinkingLevel, state.Policy.ReasoningMode, state.ForceThinkingOff),
 				"maxOutputTokens": cloudAgentStepOutputBudget(state.StepLimits, state.BoostStepOutputBudget),
 			},

@@ -39,7 +39,7 @@ afterEach(() => {
         });
 });
 
-test("text reconnect queries the same task with the last event sequence and deduplicates replay", async () => {
+test("text replay skips the initial draft and resumes at the last sequence without duplicate deltas", async () => {
     const urls: string[] = [];
     const texts: string[] = [];
     const queries: string[] = [];
@@ -65,7 +65,7 @@ test("text reconnect queries the same task with the last event sequence and dedu
         });
     }) as typeof fetch;
     const result = await waitForGenerationTask(running.id, {
-        initialTask: running,
+        initialTask: { ...running, type: "canvas_text", textDraft: "hello" },
         useTextEvents: true,
         intervalMs: 1,
         timeoutMs: 1000,
@@ -75,6 +75,20 @@ test("text reconnect queries the same task with the last event sequence and dedu
     expect(urls).toEqual(["/api/tasks/existing-task/text-events", "/api/tasks/existing-task/text-events?after=1"]);
     expect(texts).toEqual(["hello", "hello world"]);
     expect(queries).toEqual(["/tasks/existing-task"]);
+});
+
+test("a terminal snapshot delivers the full text even when no deltas remain and the draft already matches", async () => {
+    const texts: string[] = [];
+    const task = { ...terminal, type: "canvas_text", resultJson: JSON.stringify({ text: "完整答复" }) };
+    apiClient.defaults.adapter = async (config) => ({ config, status: 200, statusText: "", headers: {}, data: { code: 0, data: task, msg: "ok" } });
+    globalThis.fetch = (async () => new Response('event: terminal\ndata: {"finalText":"完整答复"}\n\n', { headers: { "content-type": "text/event-stream" } })) as typeof fetch;
+    const result = await waitForGenerationTask(task.id, {
+        initialTask: { ...running, type: "canvas_text", textDraft: "完整答复" },
+        timeoutMs: 1000,
+        onTextDelta: (text) => texts.push(text),
+    });
+    expect(texts).toEqual(["完整答复"]);
+    expect(result.resultJson).toBe(task.resultJson);
 });
 
 test("polling stops after five network failures but can resume the original task without creation", async () => {

@@ -88,6 +88,9 @@ func TestCloudAgentPiCompactionSummaryUsesStandardStepWithoutAssistantEvent(t *t
 	if err := json.Unmarshal([]byte(task.InputJSON), &input); err != nil {
 		t.Fatalf("decode scheduled model input: %v", err)
 	}
+	if options, _ := input["textOptions"].(map[string]any); options["stream"] != false {
+		t.Fatal("internal context summaries must not be streamed to the assistant")
+	}
 	agentRequests, _ := input["agentRequests"].(map[string]any)
 	canonical, _ := agentRequests["canonical"].(map[string]any)
 	canonicalMessages, _ := canonical["messages"].([]any)
