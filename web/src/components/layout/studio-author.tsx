@@ -3,7 +3,7 @@ import { Popover } from "antd";
 import { ArrowUpRight, Info } from "lucide-react";
 
 const douyinUrl = "https://www.douyin.com/user/MS4wLjABAAAApi3ohs8bSI4ythXAd2-OuD8fAqb99vjDrp8rO5FQrz3SG9wvRKYnMCoEARVDOO50";
-const guideUrl = "https://gx7htjb4xp.feishu.cn/wiki/LrJLwt06SiCkDpklzK5cF1OSnre";
+const guideUrl = "https://gx7htjb4xp.feishu.cn/wiki/LrJLwt06SiCkDpklzK5cF1OSnre#ARIRd1pMqowEZixaQHVcpxlGnHf";
 
 function SidebarLink({ href, label }: { href: string; label: string }) {
     return (
@@ -22,15 +22,13 @@ export function StudioAuthor({ collapsed }: { collapsed: boolean }) {
         <div className="max-w-52 space-y-1.5 text-xs leading-5 text-foreground/80">
             <nav aria-label={title} className="space-y-1">
                 <div>
-                    <SidebarLink href={douyinUrl} label={zh ? "抖音交流群" : "Douyin community"} />
-                </div>
-                <div>
                     <SidebarLink href={guideUrl} label={zh ? "创作台使用说明" : "Studio user guide"} />
                 </div>
+                <div>
+                    <SidebarLink href={douyinUrl} label={zh ? "抖音交流群" : "Douyin community"} />
+                </div>
             </nav>
-            <div className="text-balance text-[11px] leading-4 text-red-500 dark:text-red-400">
-                {zh ? "禁止基于此创作台做二次开发和发布。" : "Further development and redistribution of this studio are prohibited."}
-            </div>
+            <div className="text-balance text-[11px] leading-4 text-red-500 dark:text-red-400">{zh ? "禁止基于此创作台做二次开发和发布。" : "Further development and redistribution of this studio are prohibited."}</div>
         </div>
     );
     return collapsed ? (
