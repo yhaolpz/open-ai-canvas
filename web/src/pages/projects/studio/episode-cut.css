@@ -599,11 +599,19 @@
 }
 .cut-cursor-track i {
     position: absolute;
+    pointer-events: auto;
+    cursor: ew-resize;
+    touch-action: none;
     top: 0;
     bottom: 0;
     width: 2px;
     background: var(--workspace-accent);
     transform: translateX(-1px);
+}
+.cut-cursor-track i::after {
+    content: "";
+    position: absolute;
+    inset: 0 -4px;
 }
 .cut-cursor-track i::before {
     content: "";
@@ -619,6 +627,9 @@
     height: 26px;
     display: flex;
     align-items: flex-start;
+    cursor: pointer;
+    touch-action: none;
+    user-select: none;
 }
 .cut-ruler input {
     position: absolute;
@@ -627,8 +638,7 @@
     width: 100%;
     height: 100%;
     margin: 0;
-    cursor: crosshair;
-    touch-action: none;
+    pointer-events: none;
 }
 .cut-ruler:focus-within {
     outline: 1px solid var(--workspace-accent);

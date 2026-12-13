@@ -55,6 +55,12 @@ const { http } = await import("../../src/services/api/request");
 
 const { serializeEditableValue } = await import("../../src/components/canvas/canvas-mention-editable");
 
+// 只为预览播放时钟提供帧调度，不在组件库初始化时启用模拟 DOM 的原生动画。
+for (const key of ["requestAnimationFrame", "cancelAnimationFrame"] as const) {
+    globals.set(key, Object.getOwnPropertyDescriptor(globalThis, key));
+    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value: dom[key].bind(dom) });
+}
+
 function request(seconds: number, resolution: string) {
     return {
         operation: "reference_to_video" as const,
@@ -695,6 +701,74 @@ test("从分镜打开时间线时使用各段已标记出点，旧素材使用�
     expect(host.querySelector('[aria-label="时间线播放头"]')?.getAttribute("max")).toBe("3700");
     expect(probe).not.toHaveBeenCalled();
 });
+
+for (const playing of [false, true]) {
+    test(playing ? "播放中拖动播放头跨段，松手从新位置续播且不调整片段顺序" : "暂停时拖动时间尺跨段，松手保留目标画面且不调整片段顺序", async () => {
+        spyOn(cutMedia, "readCutDraft").mockResolvedValue(null);
+        const save = spyOn(cutMedia, "writeCutDraft").mockImplementation(async (_key, cut) => cut);
+        spyOn(cutMedia, "cutAssetUrl").mockImplementation(async (asset) => ({ url: `/test/${asset.id}.mp4`, release: () => {} }));
+        const segments = detail.segments.slice(0, 2).map((segment, index) => ({ ...segment, videoDurationMs: index === 0 ? 2000 : 4000 }));
+        await act(async () =>
+            root.render(
+                <App>
+                    <FinalView projectId="p1" title="短剧" detail={{ ...detail, segments }} aspectRatio="9:16" onOpenStudio={() => {}} onOpenSegment={() => {}} onFinalSaved={() => {}} />
+                </App>,
+            ),
+        );
+        const ruler = host.querySelector<HTMLElement>(".cut-ruler")!;
+        const scroll = host.querySelector<HTMLElement>(".cut-track-scroll")!;
+        scroll.getBoundingClientRect = ruler.getBoundingClientRect = () => new dom.DOMRect(50, 0, 600, 40) as DOMRect;
+        const head = host.querySelector<HTMLInputElement>("input[data-cut-playhead]")!;
+        const order = () => [...host.querySelectorAll(".cut-block")].map((clip) => clip.getAttribute("aria-label"));
+        const initial = order();
+        expect(initial).toEqual(["选择片段 1 第 1 段 · 场景1", "选择片段 2 第 2 段 · 场景2"]);
+        async function pointer(target: Element, type: string, clientX: number) {
+            await act(async () => {
+                target.dispatchEvent(new dom.PointerEvent(type, { bubbles: true, clientX, pointerId: 1, isPrimary: true, button: 0 }) as unknown as Event);
+                if (type === "pointermove") await new Promise((resolve) => dom.requestAnimationFrame(resolve));
+            });
+        }
+        async function loadPreview() {
+            const video = host.querySelector<HTMLVideoElement>('video[aria-label="剪辑预览"]')!;
+            Object.defineProperty(video, "readyState", { configurable: true, value: 1 });
+            await act(async () => video.dispatchEvent(new Event("loadedmetadata")));
+            return video;
+        }
+        const first = await loadPreview();
+        await pointer(ruler, "pointerdown", 170);
+        await pointer(ruler, "pointerup", 170);
+        expect(head.value).toBe("1200");
+        expect(first.currentTime).toBeCloseTo(1.2);
+        if (playing) await act(async () => host.querySelector<HTMLButtonElement>('[aria-label="播放剪辑"]')!.click());
+        expect(first.paused).toBe(!playing);
+
+        const handle = playing ? host.querySelector(".cut-cursor-track i")! : ruler;
+        await pointer(handle, "pointerdown", 170);
+        expect(handle.hasPointerCapture(1)).toBe(true);
+        await pointer(handle, "pointermove", 410);
+        expect(head.value).toBe("3600");
+        const second = await loadPreview();
+        expect(second.getAttribute("src")).toBe("/test/video-1.mp4");
+        expect(second.currentTime).toBeCloseTo(1.6);
+        expect(second.paused).toBe(true);
+        await pointer(handle, "pointerup", 530);
+        expect(handle.hasPointerCapture(1)).toBe(false);
+        expect(head.value).toBe("4800");
+        expect(second.currentTime).toBeCloseTo(2.8);
+        expect(second.paused).toBe(!playing);
+
+        await pointer(handle, "pointerdown", 530);
+        await pointer(handle, "pointermove", 410);
+        expect(second.currentTime).toBeCloseTo(1.6);
+        await pointer(handle, "pointercancel", 410);
+        expect(handle.hasPointerCapture(1)).toBe(false);
+        expect(head.value).toBe("4800");
+        expect(second.currentTime).toBeCloseTo(2.8);
+        expect(second.paused).toBe(!playing);
+        expect(order()).toEqual(initial);
+        expect(save).not.toHaveBeenCalled();
+    });
+}
 
 test("段详情区分同一素材的历史剪点、当前入片时长和待测实长", async () => {
     const sample = { ...detail.segments[0], videoSeconds: 15, videoDurationMs: 14970, videoContentDurationMs: 9200 };

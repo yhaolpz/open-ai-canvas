@@ -2,9 +2,10 @@ import { useEffect, useRef, type PointerEvent as ReactPointerEvent } from "react
 
 export type CutDragPoint = { offset: number; delta: number; width: number; alt: boolean };
 type CutDragActions = {
+    immediate?: boolean;
     preview: (point: CutDragPoint) => void;
     commit: (point: CutDragPoint) => void;
-    clear: () => void;
+    clear: (cancelled: boolean) => void;
 };
 
 export function useCutTrackDrag(disabled: boolean) {
@@ -58,7 +59,7 @@ export function useCutTrackDrag(disabled: boolean) {
             if (Math.abs(clientX - initialX) >= 4) moved = true;
             schedule();
         }
-        function clean() {
+        function clean(cancelled: boolean) {
             cancel.current = null;
             if (frame !== null) window.cancelAnimationFrame(frame);
             target.removeEventListener("pointermove", move);
@@ -69,19 +70,19 @@ export function useCutTrackDrag(disabled: boolean) {
             window.removeEventListener("blur", abort);
             window.removeEventListener("keydown", escape, true);
             if (target.hasPointerCapture(pointerId)) target.releasePointerCapture(pointerId);
-            actions.clear();
+            actions.clear(cancelled);
         }
         function finish(next: PointerEvent) {
             if (next.pointerId !== pointerId) return;
             move(next);
             const finalPoint = point();
             suppressClick.current = moved;
-            clean();
-            if (moved) actions.commit(finalPoint);
+            clean(false);
+            if (moved || actions.immediate) actions.commit(finalPoint);
         }
         function abort() {
             suppressClick.current = true;
-            clean();
+            clean(true);
         }
         function lost(next: PointerEvent) {
             if (next.pointerId === pointerId) abort();
@@ -101,6 +102,7 @@ export function useCutTrackDrag(disabled: boolean) {
         window.addEventListener("blur", abort);
         window.addEventListener("keydown", escape, true);
         cancel.current = abort;
+        if (actions.immediate) actions.preview(point());
     }
 
     function allowClick(detail: number) {

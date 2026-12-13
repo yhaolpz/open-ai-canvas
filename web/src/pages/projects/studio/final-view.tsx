@@ -99,10 +99,10 @@ export function FinalView({
     const hasVideo = duration > 0 || reviewing;
     const loadingCut = !hasVideo && (editor.readingDraft || (!editor.hasDraft && editor.measuring));
     const saveLabel = !busy && !reviewing && (editor.measuring && !editor.hasDraft && duration > 0 ? `正在读取镜头 ${editor.assets.length} / ${editor.sources.length}` : editor.storageStatus);
-    function seek(ms: number) {
+    function seek(ms: number, resume = false) {
         setFramingPreview(null);
         setPreviewChoice("cut");
-        setPlaying(false);
+        setPlaying(resume && ms < duration);
         setHead(Math.max(0, Math.min(duration, ms)));
         setSeekSerial((current) => current + 1);
     }
@@ -774,6 +774,7 @@ export function FinalView({
                         layout={layout}
                         active={reviewing ? undefined : active}
                         position={position}
+                        playing={playing}
                         duration={duration}
                         music={cut.music}
                         layers={cut.audioLayers}

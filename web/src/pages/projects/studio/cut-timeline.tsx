@@ -1,4 +1,4 @@
-import { Fragment, useState } from "react";
+import { Fragment, useRef, useState, type PointerEvent } from "react";
 import { Button } from "antd";
 import { AudioLines, Captions, Copy, Diamond, Film, Magnet, Music2, PictureInPicture2, Plus, Redo2, Trash2, Undo2, ZoomIn, ZoomOut } from "lucide-react";
 import { CUT_FPS, clipOffsetAt, cutInsertionTime, cutTimecode, type cutLayout, type CutAudioLayer, type CutCue, type CutEdit, type CutMusic, type CutOverlay } from "@/lib/drama/episode-cut";
@@ -7,6 +7,7 @@ import { CutPictureLane } from "./cut-picture-lane";
 import { CutSplitTools } from "./cut-split-tools";
 import { CutTitleCardTool } from "./cut-title-card-tool";
 import { CutTimedBlock, CutWaveform } from "./cut-track-block";
+import { useCutTrackDrag, type CutDragPoint } from "./cut-track-drag";
 
 type Layout = ReturnType<typeof cutLayout>;
 
@@ -15,6 +16,7 @@ export function CutTimeline({
     layout,
     active,
     position,
+    playing,
     duration,
     music,
     layers,
@@ -42,6 +44,7 @@ export function CutTimeline({
     layout: Layout;
     active?: Layout[number];
     position: number;
+    playing: boolean;
     duration: number;
     music: CutMusic | null;
     layers?: CutAudioLayer[];
@@ -53,7 +56,7 @@ export function CutTimeline({
     onMoveCue: (cue: CutCue, startMs: number) => void;
     onTitleCard: (atMs: number, text: string, durationMs: number) => void;
     onOverlay: () => void;
-    onSeek: (ms: number) => void;
+    onSeek: (ms: number, resume?: boolean) => void;
     onKeyframe: (ms: number) => void;
     onChange: (edit: CutEdit) => void;
     onMusic: () => void;
@@ -69,6 +72,23 @@ export function CutTimeline({
     const [snap, setSnap] = useState(true);
     const [fileOver, setFileOver] = useState("");
     const [waveRequests, setWaveRequests] = useState<string[]>([]);
+    const ruler = useRef<HTMLDivElement>(null);
+    const scrub = useCutTrackDrag(disabled);
+    function beginScrub(event: PointerEvent<HTMLElement>) {
+        if (!ruler.current || !duration || disabled || !event.isPrimary || event.button !== 0) return;
+        event.preventDefault();
+        ruler.current.querySelector<HTMLInputElement>("[data-cut-playhead]")?.focus({ preventScroll: true });
+        const timeAt = ({ offset, width }: CutDragPoint) => (width > 0 ? Math.round((offset / width) * duration) : position);
+        // Capture the playback state before the first seek pauses the preview.
+        scrub.begin(event, ruler.current, {
+            immediate: true,
+            preview: (point) => onSeek(timeAt(point)),
+            commit: (point) => onSeek(timeAt(point), playing),
+            clear(cancelled) {
+                if (cancelled) onSeek(position, playing);
+            },
+        });
+    }
     const anchors = snap ? [0, ...layout.map((row) => row.end), position] : [];
     const insertionTime = active ? cutInsertionTime(active, position) : position;
     function fileDrop(kind: "overlay" | "audio") {
@@ -144,7 +164,7 @@ export function CutTimeline({
             <div className="cut-track-scroll thin-scrollbar">
                 <div className="cut-tracks" style={{ width: `calc(${zoom * 100}% - ${zoom - 1} * var(--cut-gutter))`, minWidth: `${zoom * (layout.length * 64) + 72}px` }}>
                     <div className="cut-lane-title">时间</div>
-                    <div className="cut-ruler">
+                    <div className="cut-ruler" ref={ruler} onPointerDown={beginScrub}>
                         <div className="cut-ticks" aria-hidden>
                             {ticks.map((time) => (
                                 <span key={time}>{formatClock(time)}</span>
@@ -326,7 +346,7 @@ export function CutTimeline({
                     ))}
                     {duration > 0 && (
                         <div aria-hidden className="cut-cursor-track">
-                            <i style={{ left: `${(100 * position) / duration}%` }} />
+                            <i style={{ left: `${(100 * position) / duration}%` }} onPointerDown={beginScrub} />
                         </div>
                     )}
                 </div>
