@@ -1021,6 +1021,10 @@ func (r *dramaRun) dispatch(allowGeneration bool) error {
 			return nil
 		}
 		task, skip, err := r.submit(job)
+		if repository.IsSQLiteBusy(err) {
+			// 任务与作业绑定在同一事务内回滚。保留排队状态，下轮重读，避免误记为模型拒绝。
+			return nil
+		}
 		if errors.Is(err, errDramaVideoWaiting) {
 			continue
 		}
@@ -2515,6 +2519,9 @@ func (s *Service) persistDramaTask(job *model.DramaJob, task *model.Task, order 
 	// 读到的状态时生效；期间被取消或重试则整笔回滚，不留下已扣费却没人认领的任务。
 	s.storageMu.Lock()
 	err = s.repo.Transaction(func(repo *repository.Repository) error {
+		if err := repo.LockDramaTaskAdmission(); err != nil {
+			return err
+		}
 		if !job.RunWhilePaused {
 			status, err := repo.DramaProductionStatusForUpdate(job.ProjectID)
 			if err != nil {

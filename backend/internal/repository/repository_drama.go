@@ -841,6 +841,15 @@ func (r *Repository) RecordDramaJobCost(job *model.DramaJob, previousAttempts st
 // ErrDramaJobChanged 表示作业在读取后已被取消、重试或绑定到其他任务，本次写入作废。
 var ErrDramaJobChanged = errors.New("短剧作业已变化，请重新读取")
 
+// LockDramaTaskAdmission 必须在派发事务的第一次查询前调用。SQLite 不执行 FOR UPDATE，
+// 先用零行更新取得写锁，让竞争写入等待 busy_timeout，避免将过期读快照升级为写事务。
+func (r *Repository) LockDramaTaskAdmission() error {
+	if r.Dialect() != "sqlite" {
+		return nil
+	}
+	return r.db.Exec("UPDATE tasks SET progress = progress WHERE 1 = 0").Error
+}
+
 // BindDramaJobTask 只在作业仍是派发前读到的状态与任务时写入新的绑定（整行写回），
 // 防止用户在派发期间取消或重试后被覆盖回运行中，或复活已删除的作业。
 func (r *Repository) BindDramaJobTask(job *model.DramaJob, expectedStatus, expectedTaskID string) error {
