@@ -77,3 +77,20 @@ test("both readers and commands use the same server action", () => {
 test("a missing episode list fails at the boundary, not at render time", () => {
     expect(() => normalizeDramaSummary({ ...response(), episodes: undefined } as unknown as DramaSummaryResponse)).toThrow("作品摘要缺少制作数据");
 });
+
+test("缺少完整制作轨迹时，参考图失败只影响共享资产，视频失败仍定位到视频", () => {
+    const raw = response();
+    raw.inbox = [{ id: "cast", kind: "cast_failed", severity: "error", title: "参考图失败", detail: "重试参考图", segmentIndex: 0 }];
+    raw.inboxCount = raw.inboxFailureCount = raw.inboxRetryCounts.images = 1;
+    const blocked = () =>
+        normalizeDramaSummary(raw)
+            .workflow.steps.filter((step) => step.state === "blocked")
+            .map((step) => step.key);
+    expect(blocked()).toEqual([]);
+    raw.episodes[0].stage = "queued";
+    expect(blocked()).toEqual([]);
+    raw.inbox.push({ id: "video", kind: "segment_failed", severity: "error", media: "video", episodeId: raw.episodes[0].id, title: "视频失败", detail: "重试视频", segmentIndex: 0 });
+    raw.inboxCount = raw.inboxFailureCount = 2;
+    raw.inboxRetryCounts.videos = 1;
+    expect(blocked()).toEqual(["media"]);
+});

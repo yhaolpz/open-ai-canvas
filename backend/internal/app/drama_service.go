@@ -517,6 +517,14 @@ func (s *Service) DramaSummary(userID string, projectID string) (DramaSummary, e
 	}
 	var castErrors map[string]string
 	for _, cast := range casts {
+		switch cast.ImageStatus {
+		case model.DramaMediaReady:
+			if cast.ImageResourceID != "" {
+				summary.CastImagesReady++
+			}
+		case model.DramaMediaQueued, model.DramaMediaRunning:
+			summary.CastImagesPending++
+		}
 		if cast.ImageStatus != model.DramaMediaFailed {
 			continue
 		}
@@ -545,7 +553,7 @@ func (s *Service) DramaSummary(userID string, projectID string) (DramaSummary, e
 		reason := segment.VideoError
 		if segment.PromptStatus == model.DramaMediaFailed {
 			media = "prompt"
-			reason = segment.PromptError
+			reason = dramaPromptErrorText(segment.PromptError)
 		}
 		summary.Inbox = append(summary.Inbox, DramaInboxItem{ID: "segment:" + segment.ID, Kind: "segment_failed", Severity: "error", Title: fmt.Sprintf("第 %d 集 · 第 %d 段", numberByEpisode[segment.EpisodeID], segment.SegmentIndex+1), Detail: reason, EpisodeID: segment.EpisodeID, EpisodeNumber: numberByEpisode[segment.EpisodeID], SegmentIndex: segment.SegmentIndex, Media: media})
 	}
@@ -1261,6 +1269,16 @@ func buildDramaSegmentDrafts(settings DramaSettings, meta dramaBibleMeta, shots 
 	return drafts
 }
 
+// 旧版本已落库的锁冲突只转换展示文案，保留作业记录中的原始错误。
+func dramaPromptErrorText(reason string) string {
+	switch reason {
+	case "database is locked", "database table is locked":
+		return "数据库正忙，提示词未保存。可单独重试本段。"
+	default:
+		return reason
+	}
+}
+
 // buildDramaSegmentViews 合并分段与已保存的提示词：改写优先，其次是模型撰写的版本。
 func buildDramaSegmentViews(settings DramaSettings, drafts []dramaSegmentDraft, rows []model.DramaSegment) []DramaSegmentView {
 	rowByIndex := map[int]model.DramaSegment{}
@@ -1277,7 +1295,7 @@ func buildDramaSegmentViews(settings DramaSettings, drafts []dramaSegmentDraft, 
 				view.AudioReferenceMode = "custom"
 			}
 			view.ID, view.Revision, view.UpdatedAt = row.ID, row.Revision, row.UpdatedAt.Format(time.RFC3339)
-			view.Generated, view.PromptError = strings.TrimSpace(row.VideoPrompt), row.PromptError
+			view.Generated, view.PromptError = strings.TrimSpace(row.VideoPrompt), dramaPromptErrorText(row.PromptError)
 			view.VideoStatus, view.VideoResourceID, view.TailFrameResourceID, view.VideoError = row.VideoStatus, row.VideoResourceID, row.TailFrameResourceID, row.VideoError
 			view.VideoSeconds, view.VideoContentDurationMs = row.VideoSeconds, row.VideoContentDurationMs
 			view.VideoModel = segmentVideoChoice(row, settings.Models.Video)

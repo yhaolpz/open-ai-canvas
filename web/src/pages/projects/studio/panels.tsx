@@ -235,8 +235,8 @@ export function CastPanel({
                         <div className="drama-banner is-ready is-flush">
                             <Clapperboard className="size-5 shrink-0 text-[var(--workspace-accent)]" />
                             <div className="drama-banner-text">
-                                <strong>参考图还没有生成</strong>
-                                <span>先核对角色、道具、场景与造型的名称和外观描述，满意后再生成参考图；也可以点开卡片单独点「生成参考图」。参考图会随剧情段视频请求一起发送，保持人物和道具一致。</span>
+                                <strong>有资产待生成参考图</strong>
+                                <span>提示词可以先按文字设定撰写。参考图用于保持视频里的人物和场景一致。核对外观后可单独或批量生成，也可以在放行本集时补齐所需参考图。</span>
                             </div>
                             <Button type="primary" icon={<Play className="size-4" />} loading={releasing} onClick={onReleaseAssets}>
                                 生成全部参考图

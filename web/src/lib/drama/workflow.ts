@@ -93,7 +93,7 @@ function fallbackWorkflow(summary: DramaSummaryResponse, action: DramaNextAction
     });
     for (const item of inbox) {
         const episode = episodes.find((row) => row.id === item.episodeId);
-        const key = item.kind === "cast_failed" ? "media" : episode && episodeIssueStep(item, episode);
+        const key = episode && episodeIssueStep(item, episode);
         const step = steps.find((row) => row.key === key);
         if (step) {
             step.state = "blocked";
@@ -103,7 +103,12 @@ function fallbackWorkflow(summary: DramaSummaryResponse, action: DramaNextAction
     const reviewEpisode = episodes.find((episode) => episode.id === action.nextEpisodeId);
     const focusKey = action.action === "edit_final" ? "final" : action.action === "review" ? (action.nextSegmentIndex == null && reviewEpisode?.stage === "done" ? "final" : "prompts") : action.action === "release_media" ? "media" : undefined;
     const focus = focusKey ? steps.find((step) => step.key === focusKey) : steps.find((step) => step.state === "todo");
-    if (focus && !["start", "resume", "complete"].includes(action.action) && !steps.some((step) => step.state === "blocked")) focus.state = phase === "blocked" ? "blocked" : "active";
+    // 参考图失败归项目共享资产，不能归到第一个尚未完成的分集步骤。
+    const assetFailure = summary.inboxRetryCounts.images > 0 || inbox.some((item) => item.kind === "cast_failed");
+    if (focus && !["start", "resume", "complete"].includes(action.action) && !steps.some((step) => step.state === "blocked")) {
+        if (phase !== "blocked") focus.state = "active";
+        else if (!assetFailure) focus.state = "blocked";
+    }
     return {
         phase,
         phaseLabel,

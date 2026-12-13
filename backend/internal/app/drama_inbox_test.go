@@ -22,6 +22,40 @@ func TestDramaInboxSegmentListLimit(t *testing.T) {
 	}
 }
 
+func TestDramaSummaryTracksProjectImagesSeparately(t *testing.T) {
+	svc, _ := newDramaTestService(t)
+	project := createTestDramaWithMedia(t, svc, DramaReviewEvery, DramaMediaManual).Project.ID
+	casts := []model.DramaCast{
+		{ImageStatus: model.DramaMediaReady, ImageResourceID: "image"},
+		{ImageStatus: model.DramaMediaReady},
+		{ImageStatus: model.DramaMediaQueued},
+		{ImageStatus: model.DramaMediaRunning},
+		{ImageStatus: model.DramaMediaFailed},
+		{},
+	}
+	for i := range casts {
+		casts[i].ID, casts[i].ProjectID, casts[i].Kind = newID(), project, "character"
+		casts[i].Name = casts[i].ID
+	}
+	if err := svc.repo.CreateDramaCasts(casts); err != nil {
+		t.Fatal(err)
+	}
+	view, err := svc.DramaSummary("usr-drama", project)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if view.CastCount != len(casts) || view.CastImagesReady != 1 || view.CastImagesPending != 2 || view.InboxRetryCounts.Images != 1 {
+		t.Fatalf("images: total=%d ready=%d pending=%d failed=%d", view.CastCount, view.CastImagesReady, view.CastImagesPending, view.InboxRetryCounts.Images)
+	}
+	view.Production.Status, view.Production.PauseReason = model.DramaStatusPaused, "参考图生成失败"
+	markDramaWorkflowStepBlocked(view.Workflow.Steps, view)
+	for _, step := range view.Workflow.Steps {
+		if step.State == "blocked" {
+			t.Fatalf("a reference image failure must not mark an episode step as failed: %+v", step)
+		}
+	}
+}
+
 func TestDramaInboxCapsFailedSegmentsAndReportsTotal(t *testing.T) {
 	svc, fake := newDramaTestService(t)
 	settings := DramaSettings{ReviewMode: DramaReviewAuto, MediaMode: DramaMediaManual, Concurrency: 16, Models: fakeDramaModels, EpisodeMode: DramaEpisodeModeChapter, ChaptersPerEpisode: 1}

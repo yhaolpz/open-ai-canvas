@@ -89,7 +89,7 @@ export function StudioInspector({ detail, onEditPrompt, onOpenAssets }: { detail
                             <span>参考图</span>
                             <span className="ml-auto text-[var(--drama-faint)]">{references.length || 0} 张</span>
                         </div>
-                        {references.length ? <InspectorReferences references={references} onOpenAssets={onOpenAssets} /> : <p className="drama-inspector-note">当前段没有可用参考图，先核对项目资产。</p>}
+                        {references.length ? <InspectorReferences references={references} onOpenAssets={onOpenAssets} /> : <p className="drama-inspector-note">本段暂未附图，仍可按文字设定撰写提示词。</p>}
                     </div>
 
                     <div className="drama-inspector-block">

@@ -34,7 +34,7 @@ export function segmentState(segment: DramaSegment): { tone: SegmentTone; label:
     if (segment.promptStatus === "review") return { tone: "blocked", label: "AI 新稿待采用", detail: segment.promptError };
     if (segment.promptStatus === "conflict") return { tone: "blocked", label: "提示词待核对", detail: segment.promptError };
     const writing = segment.promptStatus === "queued" || segment.promptStatus === "running";
-    if (segment.promptStatus === "failed") return { tone: "failed", label: "提示词撰写失败" };
+    if (segment.promptStatus === "failed") return { tone: "failed", label: "提示词撰写失败", detail: segment.promptError };
     // 视频已入库但尾帧等后处理失败：视频本身可看，重试只重新处理已有视频。
     if (segment.videoStatus === "failed") return segment.videoReprocessable ? { tone: "failed", label: "视频后处理失败" } : { tone: "failed", label: "视频生成失败" };
     // 撰写作业已排队但还没提交（同时生成数或账号上限已满）：显示真实原因，不冒充“撰写中”。

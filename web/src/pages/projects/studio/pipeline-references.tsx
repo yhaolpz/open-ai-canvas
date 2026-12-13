@@ -40,7 +40,7 @@ export function ReferencePool({ segment, onOpenModal }: { segment: DramaSegment;
     return (
         <div className="drama-sheet-pool">
             {references.length ? (
-                <button type="button" className="drama-sheet-pool-open" aria-label={`管理 ${references.length} 个关联资产`} onClick={onOpenModal}>
+                <button type="button" className="drama-sheet-pool-open" aria-label={`管理 ${references.length} 个关联资产`} title="写提示词可用文字设定，生成视频时再附上可用的参考图" onClick={onOpenModal}>
                     <span className="drama-sheet-thumbstrip">
                         {references.slice(0, 3).map((ref) => (
                             <AssetThumb key={ref.castId || ref.resourceId} resource={ref.resourceId} name={ref.name} />
@@ -130,7 +130,7 @@ export function PipelineReferenceModal({
                         <AssetThumb resource={ref.resourceId} name={ref.name} />
                         <span className="drama-sheet-ref-meta">
                             <b>{ref.name}</b>
-                            <small>{ref.sent ? ref.label : ref.resourceId ? "仅文字带入" : "缺参考图"}</small>
+                            <small>{ref.sent ? ref.label : ref.resourceId ? "仅文字带入" : "仅文字设定"}</small>
                         </span>
                     </button>
                 </AssetPeek>

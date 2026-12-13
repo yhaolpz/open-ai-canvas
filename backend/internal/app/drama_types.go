@@ -705,6 +705,8 @@ type DramaSummary struct {
 	InboxFailureCount int                   `json:"inboxFailureCount"`
 	InboxRetryCounts  DramaInboxRetryCounts `json:"inboxRetryCounts"`
 	CastCount         int                   `json:"castCount"`
+	CastImagesReady   int                   `json:"castImagesReady"`
+	CastImagesPending int                   `json:"castImagesPending"`
 }
 
 type DramaChapterRef struct {

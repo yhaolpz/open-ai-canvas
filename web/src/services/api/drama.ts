@@ -281,6 +281,8 @@ export type DramaSummary = {
     inboxFailureCount: number;
     inboxRetryCounts: Record<Exclude<DramaRetryScope, "all">, number>;
     castCount: number;
+    castImagesReady?: number;
+    castImagesPending?: number;
 };
 
 export type DramaShot = {

@@ -89,11 +89,15 @@ export function ProjectOverview({
         <section className="drama-overview" aria-label="项目总览">
             <div className="drama-overview-inner">
                 <DramaRunTrace
-                    workflow={workflow}
+                    summary={summary}
                     actionLabel={actionLabel}
                     actionBusy={actionBusy}
                     onContinue={onContinue}
                     onStep={(key) => {
+                        if (key === "assets") {
+                            onOpenStage("assets");
+                            return;
+                        }
                         const state = workflow.steps.find((step) => step.key === key)?.state;
                         if (state === "blocked") {
                             const issues = summary.inbox.filter((item) => {

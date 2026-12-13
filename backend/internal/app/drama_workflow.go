@@ -116,7 +116,8 @@ func dramaWorkflowStep(key, label string, episodes []DramaEpisodeRow, doneWhen f
 func markDramaWorkflowStepBlocked(steps []DramaWorkflowStep, summary DramaSummary) {
 	counts := map[string]int{}
 	for _, item := range summary.Inbox {
-		if item.Severity != "error" {
+		// 参考图在项目资产中单独统计，不代表任一集视频失败。
+		if item.Severity != "error" || item.Kind == "cast_failed" {
 			continue
 		}
 		key := "media"
@@ -138,7 +139,7 @@ func markDramaWorkflowStepBlocked(steps []DramaWorkflowStep, summary DramaSummar
 		steps[index].State = "blocked"
 		steps[index].Detail = fmt.Sprintf("%d 项待处理", count)
 	}
-	if len(counts) > 0 || summary.Production.NextAction.Action == DramaNextActionResume || summary.Production.Status != model.DramaStatusPaused || summary.Production.PauseReason == "" {
+	if len(counts) > 0 || summary.InboxRetryCounts.Images > 0 || summary.Production.NextAction.Action == DramaNextActionResume || summary.Production.Status != model.DramaStatusPaused || summary.Production.PauseReason == "" {
 		return
 	}
 	for index := range steps {
