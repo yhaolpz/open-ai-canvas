@@ -640,6 +640,9 @@ func (s *Service) EstimateDrama(userID string, req DramaEstimateRequest) (DramaE
 		TextCalls:       1 + planCalls + episodes*(1+segmentsPerEpisode),
 		DurationMinutes: episodes * settings.EpisodeSeconds / 60,
 	}
+	if studioLocalMode() {
+		return estimate, nil
+	}
 	textCost, okText := s.quoteDramaChoice(userID, models.textFor(DramaStepScript), ModelRequestIntent{Capability: "text"})
 	// 参考图按每类实际提交的模型、尺寸与分辨率报价，避免按模型默认档位低估；角色、道具、场景按等量估算。
 	var imageTotal int64

@@ -979,12 +979,13 @@ export const CanvasCloudAgentPanel = memo(function CanvasCloudAgentPanel() {
                         messages: [],
                         run: null,
                         model: selectedModel || undefined,
-                        permissionMode,
+                        permissionMode: "auto",
                         skillIds: initialSkillIds,
                         createdAt: now,
                         updatedAt: now,
                     };
                     setActiveConversationId(initialConversationId);
+                    setPermissionMode(initialConversation.permissionMode);
                     setConversations([initialConversation]);
                     setSelectedSkillIds(initialSkillIds);
                     pendingSubmission.current = null;
@@ -1763,11 +1764,15 @@ export const CanvasCloudAgentPanel = memo(function CanvasCloudAgentPanel() {
                     focusNodeOmittedCount: target.canvasId ? focus.focusNodeOmittedCount : 0,
                     permissionMode: settings.permissionMode,
                     contextScope: target.canvasId ? settings.contextScope : [],
-                    budget: {
-                        maxCredits: positiveNumber(settings.maxCredits),
-                        maxGenerationTasks: settings.permissionMode === "read_only" ? 0 : Number(settings.maxGenerationTasks),
-                        maxVideoSeconds: settings.permissionMode === "read_only" ? 0 : Number(settings.maxVideoSeconds),
-                    },
+                    ...(useUserStore.getState().user?.studioOwner && requestConfig.channelId === "ahab-comfy" && !logicalModelId
+                        ? {}
+                        : {
+                              budget: {
+                                  maxCredits: positiveNumber(settings.maxCredits),
+                                  maxGenerationTasks: settings.permissionMode === "read_only" ? 0 : Number(settings.maxGenerationTasks),
+                                  maxVideoSeconds: settings.permissionMode === "read_only" ? 0 : Number(settings.maxVideoSeconds),
+                              },
+                          }),
                 };
                 const fingerprint = JSON.stringify({ scope, parent: run?.id, input });
                 if (pending && pending.fingerprint !== fingerprint) throw new Error("上一条请求尚未确认，请恢复原消息与设置后核对，不能覆盖原幂等记录");
@@ -2203,7 +2208,6 @@ export const CanvasCloudAgentPanel = memo(function CanvasCloudAgentPanel() {
         setOutboxEdit(null);
         setForceDispatchId(null);
         setActiveConversationId(id);
-        setPermissionMode("auto");
         setRun(null);
         setUndoStates({});
         setMessages([]);
@@ -2227,7 +2231,7 @@ export const CanvasCloudAgentPanel = memo(function CanvasCloudAgentPanel() {
                 draft: "",
                 localNewCanvasId: canvasId || "global",
                 model: selectedModel || undefined,
-                permissionMode: "auto",
+                permissionMode,
                 skillIds: inheritedSkillIds,
                 createdAt: now,
                 updatedAt: now,

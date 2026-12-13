@@ -31,7 +31,7 @@ import { AgentActivityFeed, AgentChatMessage, AgentWorkingMessage, type CloudAge
 import type { CanvasResourceReference } from "@/lib/canvas/canvas-resource-references";
 import type { CanvasNodeData } from "@/types/canvas";
 import type { AgentCanvasUndoState, AgentCanvasUndoTarget } from "@/lib/canvas/agent-canvas-undo";
-import type { AgentMediaSettings, AgentPermissionMode, AgentReasoningMode } from "@/services/api/agent";
+import type { AgentApproval, AgentMediaSettings, AgentPermissionMode, AgentReasoningMode } from "@/services/api/agent";
 import { buildAgentFeedSegments } from "@/lib/canvas/agent-operation-feed";
 import { AgentWelcome } from "./canvas-agent-welcome";
 import { useEffectiveConfig } from "@/stores/use-config-store";
@@ -495,7 +495,6 @@ export function AgentContextRing({ view, theme }: { view: AgentContextUsageView;
                     <div className="agent-context-panel-foot">
                         <span>
                             {sourceLabel}
-                            {view.tokenSource === "pi" ? " · 不是计费 Token" : ""}
                         </span>
                         {view.compactAtTokens ? <span>压缩线 {formatContextCount(view.compactAtTokens)}</span> : null}
                     </div>
@@ -953,6 +952,8 @@ export function ApprovalCard({
                   .join("；")
             : "";
     const action = agentApprovalPresentation(approval.detail);
+    const toolName = (approval.detail.call as AgentApproval["call"] | undefined)?.function?.name || approval.detail.toolName;
+    const isMediaGeneration = action.kind === "media_generation" || action.kind === "media_batch" || toolName === "generate_media" || toolName === "generate_media_batch";
     return (
         <section className="canvas-agent-approval-card" aria-label={action.title}>
             <div className="canvas-agent-approval-header">
@@ -988,22 +989,26 @@ export function ApprovalCard({
             ) : null}
             {(imageApproval || videoApproval) && action.kind === "media_batch" ? (
                 <p className="canvas-agent-approval-description" style={{ color: theme.node.muted }}>
-                    模型与规格修改应用于本批次全部项目；修改视频时长会统一各项时长，提交前会重新校验模型能力与费用。
+                    修改模型、规格或视频时长会应用到本批次所有项目。提交前会重新校验模型能力。
                 </p>
             ) : null}
-            <button type="button" className="canvas-agent-approval-reason-toggle" aria-expanded={showReason} onClick={() => setShowReason((value) => !value)} disabled={submitting}>
-                {showReason ? "收起拒绝理由" : "填写拒绝理由（可选）"}
-            </button>
-            {showReason ? (
-                <Input.TextArea
-                    className="canvas-agent-approval-reason"
-                    value={approval.reason}
-                    onChange={(event) => onReasonChange(event.target.value)}
-                    placeholder="告诉 Agent 为什么暂不执行"
-                    autoSize={{ minRows: 2, maxRows: 3 }}
-                    maxLength={2000}
-                    disabled={submitting}
-                />
+            {!isMediaGeneration ? (
+                <>
+                    <button type="button" className="canvas-agent-approval-reason-toggle" aria-expanded={showReason} onClick={() => setShowReason((value) => !value)} disabled={submitting}>
+                        {showReason ? "收起拒绝理由" : "填写拒绝理由（可选）"}
+                    </button>
+                    {showReason ? (
+                        <Input.TextArea
+                            className="canvas-agent-approval-reason"
+                            value={approval.reason}
+                            onChange={(event) => onReasonChange(event.target.value)}
+                            placeholder="告诉 Agent 为什么暂不执行"
+                            autoSize={{ minRows: 2, maxRows: 3 }}
+                            maxLength={2000}
+                            disabled={submitting}
+                        />
+                    ) : null}
+                </>
             ) : null}
             {targetGenerating ? (
                 <p className="canvas-agent-approval-description" role="status" style={{ color: theme.node.muted }}>

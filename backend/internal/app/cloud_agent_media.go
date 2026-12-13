@@ -50,7 +50,11 @@ func (s *Service) cloudAgentModelList(userID string, intent *ModelRequestIntent)
 						continue
 					}
 				}
-				items = append(items, map[string]any{"name": m.DisplayName, "capability": m.Capability, "selection": map[string]any{"channelId": channel.ID, "channelModelKey": m.ModelKey}, "priceLabel": m.PriceLabel, "priceTiers": cloudAgentChannelPriceTiersWithCredits(m.PriceTiers), "options": m.CapabilityConfig, "defaults": m.DefaultOptions})
+				item := map[string]any{"name": m.DisplayName, "capability": m.Capability, "selection": map[string]any{"channelId": channel.ID, "channelModelKey": m.ModelKey}, "options": m.CapabilityConfig, "defaults": m.DefaultOptions}
+				if channel.ID != studioChannelID || !studioLocalMode() {
+					item["priceLabel"], item["priceTiers"] = m.PriceLabel, cloudAgentChannelPriceTiersWithCredits(m.PriceTiers)
+				}
+				items = append(items, item)
 			}
 		}
 	}
@@ -62,13 +66,15 @@ func (s *Service) cloudAgentModelList(userID string, intent *ModelRequestIntent)
 		}
 		item["generationArguments"] = arguments
 	}
-	return map[string]any{
+	result := map[string]any{
 		"source": catalog.Source, "models": items, "intent": intent,
-		"pricingUnit":        "credits",
-		"pricingScale":       CreditScale,
-		"pricingGuidance":    "所有价格字段 unitPriceMicrocredits 和 Token 单价均为微积分；1 积分 = 1,000,000 微积分。优先使用每个价格档的 priceCredits，不要自行猜测或移动小数点。报价、预算和用户回复统一使用 priceCredits / 积分。",
 		"generationGuidance": "复制 generationArguments，补 prompt 和 referenceNodeIds 即可；续用草稿传 nodeId，新节点 ID/标题/连线交执行器。规格默认省略；用户本轮要求改变时传支持值与 configurationChange，其他已有配置继承。不要传 parameters、binding、count 或 image_to_image。",
-	}, nil
+	}
+	if !studioLocalMode() {
+		result["pricingUnit"], result["pricingScale"] = "credits", CreditScale
+		result["pricingGuidance"] = "所有价格字段 unitPriceMicrocredits 和 Token 单价均为微积分；1 积分 = 1,000,000 微积分。优先使用每个价格档的 priceCredits，不要自行猜测或移动小数点。报价、预算和用户回复统一使用 priceCredits / 积分。"
+	}
+	return result, nil
 }
 
 func cloudAgentPriceTiersWithCredits(tiers []PublicLogicalModelPriceTier) []PublicLogicalModelPriceTier {

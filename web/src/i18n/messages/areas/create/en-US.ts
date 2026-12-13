@@ -6,7 +6,7 @@ export const enUS: DeepStringRecord<typeof zhCN> = {
         manage: "Local backups",
         backupsTitle: "Local backups",
         backupsDescription:
-            "Concurrent edits keep a copy of this device's version. Keep the current version or restore a backup as a separate conversation. Original backups stay on this device and remain downloadable. Restoring history does not generate content or charge credits.",
+            "Concurrent edits keep a copy of this device's version. Keep the current version or restore a backup as a separate conversation. Original backups stay on this device and remain downloadable. Restoring history does not generate content.",
         keep: "Keep current version",
         restore: "Restore as new conversation",
         restored: "Restored as new conversation",
@@ -217,6 +217,7 @@ export const enUS: DeepStringRecord<typeof zhCN> = {
         deleteFailed: "Couldn't delete the conversation",
         renameFailed: "Couldn't save the new name",
         regenerateTitle: "The result may already exist",
+        regenerateLocalContent: "The task may still be running. Check the task center before starting another generation.",
         regenerateContent: 'The page may simply have missed the result. Try "Fetch result again" first. Regenerating submits a new task and charges again.',
         regenerateConfirm: "Regenerate anyway",
         regenerateCancel: "Not now",

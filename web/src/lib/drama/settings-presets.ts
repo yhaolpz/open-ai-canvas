@@ -11,9 +11,9 @@ type Group = { key: string; label: string; changes: Change[] };
 const stepLabels = { bible: "资产提取", plan: "分集规划", script: "分镜拆分", prompt: "视频提示词" } as const;
 const modelLabels = { text: "默认文字", image: "默认图片", video: "默认视频", bibleText: "资产提取", scriptText: "分镜拆分", promptText: "视频提示词", characterImage: "角色参考图", propImage: "道具参考图", sceneImage: "场景参考图" } as const;
 
-function modelText(value?: DramaModelChoice) {
+function modelText(value: DramaModelChoice | undefined, creditsEnabled: boolean) {
     const choice = value?.logicalModelId || (value?.channelId && value.modelKey ? `${value.channelId} / ${value.modelKey}` : "");
-    return choice ? [...new Set([value?.label, choice, value?.priceLabel].filter(Boolean))].join(" · ") : "使用默认模型";
+    return choice ? [...new Set([value?.label, choice, creditsEnabled && value?.priceLabel].filter(Boolean))].join(" · ") : "使用默认模型";
 }
 
 function skillText(value?: DramaSkillRef) {
@@ -33,7 +33,7 @@ export function formatDramaPresetBudget(microcredits: number) {
     return `${whole.toLocaleString("zh-CN")}${fraction && `.${fraction}`} 积分`;
 }
 
-function summary({ settings, budgetMicrocredits }: DramaSettingsSnapshot) {
+function summary({ settings, budgetMicrocredits }: DramaSettingsSnapshot, creditsEnabled: boolean) {
     const { assets, storyboard } = settings;
     const thinking: Record<string, string> = {};
     const skills: Record<string, string> = {};
@@ -43,7 +43,7 @@ function summary({ settings, budgetMicrocredits }: DramaSettingsSnapshot) {
         const level = settings.textThinking?.[step]?.trim() || "auto";
         thinking[`${stepLabels[step]}思考等级`] = THINKING_REQUEST_OPTIONS.find(({ value }) => value === level)!.label;
     }
-    for (const key of Object.keys(modelLabels) as Array<keyof typeof modelLabels>) models[`${modelLabels[key]}模型`] = modelText(settings.models[key]);
+    for (const key of Object.keys(modelLabels) as Array<keyof typeof modelLabels>) models[`${modelLabels[key]}模型`] = modelText(settings.models[key], creditsEnabled);
     const unit = (value: number | undefined, suffix: string) => (value === undefined ? "使用预设" : `${value} ${suffix}`);
     const userText = (value: string | undefined, fallback: string) => (value ? `「${value}」` : fallback);
     return {
@@ -86,14 +86,14 @@ function summary({ settings, budgetMicrocredits }: DramaSettingsSnapshot) {
             作品世界锚卡: userText(settings.worldNotes, "从原文提取"),
             同时生成数: String(settings.concurrency),
             每段最多参考图: settings.referenceLimit ? `${settings.referenceLimit} 张` : "按模型上限",
-            预算上限: formatDramaPresetBudget(budgetMicrocredits),
+            预算上限: creditsEnabled ? formatDramaPresetBudget(budgetMicrocredits) : "",
         },
     } satisfies Record<string, Record<string, string>>;
 }
 
 const groupLabels: Record<keyof ReturnType<typeof summary>, string> = { storyboard: "分集与分镜", steps: "写作技能与思考等级", models: "制作模型", assets: "参考图与提示词", production: "制作与预算" };
 
-export function previewDramaSettingsPreset(current: DramaSettingsSnapshot, preset: DramaSettingsSnapshot, { canEditGrouping }: { canEditGrouping: boolean }): DramaSettingsSnapshot & { groups: Group[]; skipped: string[] } {
+export function previewDramaSettingsPreset(current: DramaSettingsSnapshot, preset: DramaSettingsSnapshot, { canEditGrouping, creditsEnabled = true }: { canEditGrouping: boolean; creditsEnabled?: boolean }): DramaSettingsSnapshot & { groups: Group[]; skipped: string[] } {
     const original = current.settings;
     const incoming = preset.settings;
     const settings: DramaSettings = { ...incoming, aspectRatio: original.aspectRatio, styleName: original.styleName, stylePrompt: original.stylePrompt, language: original.language, soundMode: incoming.soundMode || original.soundMode };
@@ -106,9 +106,9 @@ export function previewDramaSettingsPreset(current: DramaSettingsSnapshot, prese
         settings.episodeMode = original.episodeMode;
         settings.chaptersPerEpisode = original.chaptersPerEpisode;
     }
-    const next = { settings, budgetMicrocredits: preset.budgetMicrocredits };
-    const before = summary(current);
-    const after = summary(next);
+    const next = { settings, budgetMicrocredits: creditsEnabled ? preset.budgetMicrocredits : 0 };
+    const before = summary(current, creditsEnabled);
+    const after = summary(next, creditsEnabled);
     const groups: Group[] = [];
     for (const key of Object.keys(groupLabels) as Array<keyof typeof groupLabels>) {
         const changes: Change[] = [];
@@ -116,7 +116,7 @@ export function previewDramaSettingsPreset(current: DramaSettingsSnapshot, prese
         for (const [label, value] of Object.entries(before[key])) {
             if (value !== incomingRows[label]) changes.push({ label, before: value, after: incomingRows[label] });
         }
-        if (changes.length) groups.push({ key, label: groupLabels[key], changes });
+        if (changes.length) groups.push({ key, label: key === "production" && !creditsEnabled ? "制作设置" : groupLabels[key], changes });
     }
     return { ...(groups.length ? next : current), groups, skipped };
 }

@@ -217,6 +217,7 @@ export const frFR: DeepStringRecord<typeof zhCN> = {
         deleteFailed: "Impossible de supprimer la conversation",
         renameFailed: "Impossible d'enregistrer le nouveau nom",
         regenerateTitle: "Le résultat existe peut-être déjà",
+        regenerateLocalContent: "La tâche est peut-être encore en cours. Vérifiez le résultat dans le centre des tâches avant de relancer la génération.",
         regenerateContent: "La page n'a peut-être simplement pas reçu le résultat. Essayez d'abord « Récupérer le résultat ». Régénérer soumet une nouvelle tâche et facture à nouveau.",
         regenerateConfirm: "Régénérer quand même",
         regenerateCancel: "Pas maintenant",

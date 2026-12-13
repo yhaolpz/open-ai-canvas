@@ -217,6 +217,7 @@ export const deDE: DeepStringRecord<typeof zhCN> = {
         deleteFailed: "Unterhaltung konnte nicht gelöscht werden",
         renameFailed: "Neuer Name konnte nicht gespeichert werden",
         regenerateTitle: "Das Ergebnis existiert möglicherweise schon",
+        regenerateLocalContent: "Die Aufgabe läuft möglicherweise noch. Prüfe zuerst das Ergebnis im Aufgabencenter. Neu generieren startet eine neue Aufgabe.",
         regenerateContent: "Die Seite hat das Ergebnis vielleicht nur nicht rechtzeitig erhalten. Versuche zuerst „Ergebnis erneut abrufen“. Neu generieren startet eine neue Aufgabe und wird erneut berechnet.",
         regenerateConfirm: "Trotzdem neu generieren",
         regenerateCancel: "Jetzt nicht",

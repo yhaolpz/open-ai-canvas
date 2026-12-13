@@ -122,7 +122,7 @@ func cloudAgentHandleCanvasPreflight(repo *repository.Repository, userID string,
 					switch {
 					case createErr != nil && strings.Contains(createErr.Error(), "同时排队或运行的任务"):
 						activeLimitHit = true
-						warn("当前同时任务已满，暂时无法核对报价")
+						warn("当前同时任务已满，暂时无法核对生成规格")
 					case createErr != nil:
 						fail("准入未通过：" + cloudAgentSafeToolError(createErr))
 					default:
@@ -135,7 +135,9 @@ func cloudAgentHandleCanvasPreflight(repo *repository.Repository, userID string,
 							}
 							total += amount
 							videoSeconds += plan.Args.Duration
-							entry["quote"] = cloudAgentCreditsLabel(amount)
+							if !state.Request.localStudio() {
+								entry["quote"] = cloudAgentCreditsLabel(amount)
+							}
 							spec := []string{}
 							for _, value := range []string{plan.Args.Size, plan.Args.Quality, plan.Args.ImageResolution} {
 								if strings.TrimSpace(value) != "" {
@@ -167,9 +169,9 @@ func cloudAgentHandleCanvasPreflight(repo *repository.Repository, userID string,
 		"ok": failed == 0, "failed": failed, "warnings": warned, "total": len(items), "items": items,
 	}
 	budgetIssues := []string{}
-	if withModel {
+	if withModel && !state.Request.localStudio() {
 		budget := state.Request.Budget
-		orders, err := repo.BillingOrdersByTaskIDs(userID, state.TaskIDs)
+		orders, err := state.billingOrders(repo, userID)
 		if err != nil {
 			return nil, err
 		}
@@ -201,11 +203,11 @@ func cloudAgentHandleCanvasPreflight(repo *repository.Repository, userID string,
 		summary += "；预算：" + strings.Join(budgetIssues, "；")
 	}
 	if activeLimitHit {
-		summary += "；部分报价因同时任务已满未核对"
+		summary += "；部分规格因同时任务已满未核对"
 	}
 	result["summary"] = summary
 	if result["ok"] == true {
-		result["next"] = "可以用相同参数调用 generate_media_batch 申请一次批准；条目多或模型新时建议 canary=true 先试跑"
+		result["next"] = "可以用相同参数调用 generate_media_batch 按本轮权限提交；条目多或模型新时建议 canary=true 先试跑"
 	} else {
 		result["next"] = "先修正失败项（补提示词、等待参考生成完成、移出已有结果的节点或拆批），再重新体检"
 	}

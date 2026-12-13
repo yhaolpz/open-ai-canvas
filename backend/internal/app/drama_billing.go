@@ -27,6 +27,9 @@ func dramaOrderSpend(order model.BillingOrder) (charged int64, held int64, settl
 }
 
 func (s *Service) dramaBillingTotals(production *model.DramaProduction) (repository.DramaBillingTotals, error) {
+	if studioLocalMode() {
+		return repository.DramaBillingTotals{}, nil
+	}
 	totals, err := s.repo.DramaBillingTotals(production.UserID, []string{production.ProjectID})
 	if err != nil {
 		return repository.DramaBillingTotals{}, err

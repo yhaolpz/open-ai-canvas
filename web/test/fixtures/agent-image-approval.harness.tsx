@@ -76,6 +76,7 @@ for (const toolName of ["generate_media", "generate_media_batch"])
         document.body.append(host);
         const root = createRoot(host);
         let submitted: AgentMediaSettings | undefined;
+        let rejected = 0;
         const transparentBackground = toolName === "generate_media_batch";
         const initial = {
             channelId: channel.id,
@@ -102,21 +103,27 @@ for (const toolName of ["generate_media", "generate_media_batch"])
             expect(JSON.parse(submitted!.imageParameters!)).toEqual({ seed: 42, count: 1, transparentBackground });
             expect(imageParameterRequest(profile, submitted!, true)).toEqual({ size, imageResolution: resolution, quality, seed: 42, count: 1, transparentBackground });
         };
-        const render = (submitting = false) =>
+        const imageDetail = { toolName, arguments: { ...initial, mode: "image", ...(toolName === "generate_media_batch" ? { items: [{ nodeId: "batch-row" }] } : {}) } };
+        const render = (submitting = false, detail: Record<string, unknown> = imageDetail) =>
             root.render(
                 <ApprovalCard
-                    approval={{ approvalId: "image-approval", detail: { toolName, arguments: { ...initial, mode: "image", ...(toolName === "generate_media_batch" ? { items: [{ nodeId: "batch-row" }] } : {}) } }, reason: "" }}
+                    key={String(detail.toolName)}
+                    approval={{ approvalId: "image-approval", detail, reason: detail === imageDetail ? "之前的理由" : "" }}
                     theme={canvasThemes.dark}
                     submitting={submitting}
                     onReasonChange={() => {}}
                     onApprove={(settings) => {
                         submitted = settings;
                     }}
-                    onReject={() => {}}
+                    onReject={() => rejected++}
                 />,
             );
         try {
             await act(async () => render());
+            expect(host.querySelectorAll(".canvas-agent-approval-reason-toggle, .canvas-agent-approval-reason").length).toBe(0);
+            await press("暂不执行");
+            expect(rejected).toBe(1);
+            expect(submitted).toBeUndefined();
             selected("1:1");
             selected("1K");
             await press("16:9");
@@ -170,6 +177,9 @@ for (const toolName of ["generate_media", "generate_media_batch"])
             selected("9:16");
             await press("正在提交");
             expect(submitted).toBeUndefined();
+            await act(async () => render(false, { toolName: "canvas_apply_ops" }));
+            await press("填写拒绝理由（可选）");
+            expect(host.querySelector(".canvas-agent-approval-reason")).not.toBeNull();
         } finally {
             await act(async () => root.unmount());
             host.remove();

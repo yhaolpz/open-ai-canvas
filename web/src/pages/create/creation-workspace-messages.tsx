@@ -165,7 +165,7 @@ function creationMessageState(item: CreationMessage): { tone: CreationMessageSta
     if (item.status === "error") {
         if (creationMessageNeedsResultSync(item)) return { tone: "sync", label: "结果待同步" };
         if (item.mediaRecoverable) return { tone: "sync", label: "保存未完成" };
-        return isGenerationCostUncertainError(item.error) ? { tone: "sync", label: "费用待核对" } : { tone: "error", label: "生成失败" };
+        return isGenerationCostUncertainError(item.error) ? { tone: "sync", label: "结果待核对" } : { tone: "error", label: "生成失败" };
     }
     return null;
 }
@@ -607,6 +607,7 @@ function creationPendingSpecs(item: CreationMessage) {
  * 上游网关超时等费用不确定的失败 → 先核对再决定；后端确认失败 → 重新生成。
  */
 function CreationMediaFailure({ item, refreshing, onRefresh, onRecoverMedia, onRetry }: { item: CreationMessage; refreshing: boolean; onRefresh: () => void; onRecoverMedia: () => void; onRetry: () => void }) {
+    const creditsEnabled = useUserStore((state) => state.features.creditsEnabled);
     const reason = generationErrorMessage(item.error || "生成失败");
     if (item.status === "cancelled") {
         return (
@@ -630,7 +631,7 @@ function CreationMediaFailure({ item, refreshing, onRefresh, onRecoverMedia, onR
                 tone="warning"
                 icon={CloudOff}
                 title={queryUpstream ? "视频结果待取回" : "结果暂未同步"}
-                description={queryUpstream ? "重新获取会查询原视频任务，取回后保存作品并按原订单结算。" : "作品可能已在后台生成，只是页面没有及时拿到。重新获取不会重新生成，也不会重复扣费。"}
+                description={queryUpstream ? "重新获取会查询原视频任务，取回后保存作品。" : "作品可能已在后台生成。重新获取只会同步结果，不会重新生成。"}
                 detail={reason ? `原因：${reason}` : undefined}
                 actions={
                     <>
@@ -651,7 +652,7 @@ function CreationMediaFailure({ item, refreshing, onRefresh, onRecoverMedia, onR
                 tone="warning"
                 icon={AlertTriangle}
                 title="作品已生成，保存未完成"
-                description="保存到素材库时出错。重新保存会接着上次的进度，不会重新生成，也不会重复扣费。"
+                description="保存到素材库时出错。重新保存会接着上次的进度，不会重新生成。"
                 detail={reason ? `原因：${reason}` : undefined}
                 actions={
                     <>
@@ -673,8 +674,8 @@ function CreationMediaFailure({ item, refreshing, onRefresh, onRecoverMedia, onR
             <CreationMediaNotice
                 tone="warning"
                 icon={AlertTriangle}
-                title="上游超时，费用待核对"
-                description="这次请求可能仍在上游执行并产生费用。使用平台积分时，冻结的积分会保留到核对完成后再结算或退回；重新生成会提交新任务并再次计费。"
+                title={creditsEnabled ? "上游超时，费用待核对" : "请求超时，结果待核对"}
+                description={creditsEnabled ? "这次请求可能仍在上游执行并产生费用。使用平台积分时，冻结的积分会保留到核对完成后再结算或退回；重新生成会提交新任务并再次计费。" : "生成可能仍在继续。请先到任务中心查看结果，避免重复提交。"}
                 detail={reason ? `原因：${reason}` : undefined}
                 actions={
                     <CreationNoticeButton icon={RotateCcw} onClick={onRetry}>

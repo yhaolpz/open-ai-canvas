@@ -114,6 +114,7 @@ type cloudAgentApproval struct {
 	Preview   cloudAgentApprovalPreview `json:"preview"`
 	Decision  string                    `json:"decision,omitempty"`
 	Reason    string                    `json:"reason,omitempty"`
+	Automatic bool                      `json:"automatic,omitempty"`
 }
 
 type cloudAgentRuntime struct {

@@ -216,6 +216,7 @@ export const koKR: DeepStringRecord<typeof zhCN> = {
         deleteFailed: "대화를 삭제하지 못했습니다",
         renameFailed: "대화 이름을 저장하지 못했습니다",
         regenerateTitle: "작품이 이미 생성되었을 수 있습니다",
+        regenerateLocalContent: "작업이 아직 진행 중일 수 있습니다. 작업 센터에서 먼저 결과를 확인하세요. 다시 생성하면 새 작업이 시작됩니다.",
         regenerateContent: "페이지가 결과를 제때 받지 못했을 수 있습니다. 먼저 「결과 다시 가져오기」를 눌러 보세요. 다시 생성하면 새 작업이 제출되고 다시 과금됩니다.",
         regenerateConfirm: "그래도 다시 생성",
         regenerateCancel: "나중에",

@@ -37,6 +37,9 @@ func (s *Service) UpdateDramaSettings(userID string, projectID string, req Updat
 	}
 	if req.BudgetMicrocredits != nil {
 		budget := *req.BudgetMicrocredits
+		if studioLocalMode() {
+			budget = 0
+		}
 		if budget < 0 {
 			return DramaSummary{}, BadAuthRequest("预算不能为负数")
 		}

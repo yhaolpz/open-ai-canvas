@@ -427,6 +427,12 @@ func (s *Service) executeCloudAgentRuntimeTool(ctx context.Context, userID, runI
 			return nil, fmt.Errorf("工具调用 %q 没有对应的模型工具调用", call.ID)
 		}
 		expected := state.Calls[state.CallIndex]
+		// A retry may arrive after the draft has normalized the call arguments.
+		// Reuse the durable decision and its single follow-up, never reset it.
+		if state.Approval != nil && (run.Status == "waiting_approval" || state.Approval.Automatic) && expected.ID == call.ID && expected.Function.Name == call.Function.Name {
+			executed = true
+			break
+		}
 		if !cloudAgentToolCallsEquivalent(expected, call) {
 			return nil, fmt.Errorf("工具调用 %q 与模型声明的工具调用不一致", call.ID)
 		}
@@ -459,6 +465,12 @@ func (s *Service) executeCloudAgentRuntimeTool(ctx context.Context, userID, runI
 		}
 		if run.Status == "waiting_approval" && state.Approval != nil {
 			return map[string]any{"pause": true, "approvalId": state.Approval.ID, "content": cloudAgentPiApprovalPauseText}, nil
+		}
+		if approval := state.Approval; approval != nil && approval.Automatic && approval.Call.ID == call.ID && !cloudAgentRunTerminal(run.Status) {
+			if cloudAgentApprovedCallPending(run, &state, approval.ID) {
+				s.startCloudAgentApprovalFollowUp(userID, runID, approval.ID)
+			}
+			return map[string]any{"pause": true, "approvalId": approval.ID, "content": cloudAgentPiAutoMediaPauseText}, nil
 		}
 		if run.Status == "waiting_user" && state.PendingPageObservation != nil {
 			return map[string]any{"pause": true, "reason": "awaiting_browser", "content": "等待浏览器页面回执"}, nil

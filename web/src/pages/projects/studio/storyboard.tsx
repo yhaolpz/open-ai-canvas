@@ -214,7 +214,7 @@ const SegmentCard = memo(function SegmentCard({ segment, segmentShots, position,
                         编辑提示词
                     </Button>
                     {segment.videoReprocessable ? (
-                        <Button size="small" type="primary" icon={<RotateCcw className="size-3" />} disabled={busy} loading={reprocessing} title="只重新处理已生成的视频，不重新生成、不扣费" onClick={() => act().onReprocess(segment.index)}>
+                        <Button size="small" type="primary" icon={<RotateCcw className="size-3" />} disabled={busy} loading={reprocessing} title="只处理已有视频，不会重新生成" onClick={() => act().onReprocess(segment.index)}>
                             重新处理
                         </Button>
                     ) : null}

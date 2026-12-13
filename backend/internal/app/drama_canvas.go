@@ -655,7 +655,7 @@ func (s *Service) dramaTotalSpent(production *model.DramaProduction) (int64, err
 }
 
 func (s *Service) dramaBudgetExhausted(production *model.DramaProduction) (bool, error) {
-	if production.BudgetMicrocredits <= 0 {
+	if production.BudgetMicrocredits <= 0 || studioLocalMode() {
 		return false, nil
 	}
 	spent, err := s.dramaTotalSpent(production)
@@ -667,6 +667,9 @@ func (s *Service) dramaBudgetExhausted(production *model.DramaProduction) (bool,
 
 // ensureDramaCanvasBudget 在画布任务创建时检查关联作品的预算；未关联短剧或不限预算时放行。
 func (s *Service) ensureDramaCanvasBudget(projectID string) error {
+	if studioLocalMode() {
+		return nil
+	}
 	production, err := s.repo.DramaProduction(projectID)
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil

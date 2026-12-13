@@ -492,8 +492,8 @@ func (s *Service) advanceCloudAgentTool(run *model.CloudAgentExecution, state *c
 	allowed := cloudAgentToolAllowed(state.Request, call.Function.Name)
 	binding, _ := cloudAgentRegistry().Lookup(call.Function.Name)
 	toolPolicy := agenttool.Of(call.Function.Name)
-	// 媒体工具在所有模式下都进入审批；其他写入只在 request_approval 下审批。
-	if allowed && toolPolicy.ApprovalRequired(state.Request.PermissionMode) && state.Approval == nil {
+	// 媒体在两种可写模式下都必须先准备草稿和报价，自动执行只省去人工确认。
+	if allowed && (toolPolicy.Media() || toolPolicy.ApprovalRequired(state.Request.PermissionMode)) && state.Approval == nil {
 		if call.Function.Name == agenttool.GenerateMediaBatch {
 			return s.requestCloudAgentMediaBatchApproval(run, state, call)
 		}
@@ -602,6 +602,9 @@ func (s *Service) advanceCloudAgentTool(run *model.CloudAgentExecution, state *c
 			// 走到这里说明模型已在回应上一条恢复提示词；新卡片要清掉它，批准后才会写入本次调用的结果，
 			// 否则同一轮第二次及以后的审批都会把上一次的结果再发给模型。
 			state.PiResumePrompt = ""
+			if preparedMedia != nil && autoApproveCloudAgentMedia(current, state) {
+				return cloudAgentSave(current, state)
+			}
 			current.Status = "waiting_approval"
 			state.event(run.ID, "approval_requested", map[string]any{"approvalId": state.Approval.ID, "callId": call.ID, "toolName": call.Function.Name, "modelName": modelName, "arguments": json.RawMessage(call.Function.Arguments), "preview": preview, "prepared": preparedMedia.publicView(), "text": preview.Description})
 			return cloudAgentSave(current, state)

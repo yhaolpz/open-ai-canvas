@@ -332,9 +332,10 @@ func cloudAgentCanvasStateSelected(repo *repository.Repository, userID, canvasID
 			item["generation"] = generation
 		}
 		if draftRunID := stringValue(meta["agentDraftRunId"]); draftRunID != "" && stringValue(meta["taskId"]) == "" && stringValue(meta["generationTaskId"]) == "" {
-			draft := map[string]any{"submitted": false, "requiresApproval": true, "ownerStatus": "unknown"}
+			draft := map[string]any{"submitted": false, "ownerStatus": "unknown"}
 			owner, err := repo.CloudAgent(userID, draftRunID)
 			if err == nil && owner.CanvasID == canvasID {
+				draft["requiresApproval"] = owner.Status == "waiting_approval"
 				draft["ownerStatus"] = owner.Status
 				draft["cleanupPending"] = owner.CleanupPending
 			}

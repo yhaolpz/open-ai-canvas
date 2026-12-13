@@ -32,6 +32,20 @@ const portable: Omit<DramaSettingsPreset, "id"> = {
     budgetMicrocredits: 35_000_001,
 };
 
+test("本机短剧导入设置时忽略历史预算和价格", () => {
+    const imported = structuredClone(portable);
+    imported.budgetMicrocredits = 1234;
+    imported.settings.models.text.priceLabel = "2 积分";
+    const options = { canEditGrouping: true, creditsEnabled: false };
+    assert.deepEqual(previewDramaSettingsPreset(portable, imported, options).groups, []);
+    imported.settings.concurrency = 3;
+    const preview = previewDramaSettingsPreset(portable, imported, options);
+    assert.equal(preview.budgetMicrocredits, 0);
+    assert.equal(preview.groups.length, 1);
+    assert.equal(preview.groups[0].label, "制作设置");
+    assert.doesNotMatch(JSON.stringify(preview.groups), /积分|预算/);
+});
+
 test("shareable JSON round-trips a typed snapshot without account, work or database fields", () => {
     const privateRow = { ...portable, id: "storage-id", userId: "private-account", projectId: "private-project", spentMicrocredits: 100 };
     const raw = serializeDramaSettingsPresetFile(privateRow);

@@ -177,8 +177,8 @@ func TestCloudAgentRainyAlleyThirdShotReachesMediaApproval(t *testing.T) {
 	args["nodeId"], args["prompt"], args["referenceNodeIds"] = row["imageNodeId"], row["imageGenerationPrompt"], references
 	dispatch("generate_media", "request-keyframe", args)
 	run, state := load()
-	if run.Status != "waiting_approval" || state.Approval == nil || state.Approval.Prepared == nil || state.Approval.Prepared.Quote.AmountMicrocredits <= 0 {
-		t.Fatalf("第 3 镜未进入媒体报价审批: %s %s", run.Status, run.FailureMessage)
+	if run.Status != "running" || state.Approval == nil || !state.Approval.Automatic || state.Approval.Prepared == nil || state.Approval.Prepared.Quote.AmountMicrocredits <= 0 {
+		t.Fatalf("第 3 镜未按自动执行完成媒体报价准备: %s %s", run.Status, run.FailureMessage)
 	}
 	input := state.Approval.Prepared.Input
 	images := creationMaps(input["referenceImages"])

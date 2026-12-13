@@ -16,7 +16,7 @@ export function useRecommendedDramaSettingsPreset(enabled = true) {
     });
 }
 
-export function previewRecommendedDramaSettingsPreset(current: DramaSettingsSnapshot, preset: DramaRecommendedSettingsPreset, options: { canEditGrouping: boolean }) {
+export function previewRecommendedDramaSettingsPreset(current: DramaSettingsSnapshot, preset: DramaRecommendedSettingsPreset, options: { canEditGrouping: boolean; creditsEnabled?: boolean }) {
     const { episodeSeconds, novelDialogueMode, episodeMode, chaptersPerEpisode, reviewMode, mediaMode, videoContinuity, soundMode, storyboard, bibleSkill, scriptSkill, promptSkill } = preset.settings;
     const settings = { ...current.settings, episodeSeconds, novelDialogueMode, episodeMode, chaptersPerEpisode, reviewMode, mediaMode, videoContinuity, soundMode, storyboard, planSkill: undefined, bibleSkill, scriptSkill, promptSkill };
     return previewDramaSettingsPreset(current, { settings, budgetMicrocredits: current.budgetMicrocredits }, options);

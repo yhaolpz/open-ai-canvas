@@ -3,7 +3,7 @@ export const zhCN = {
     historySync: {
         manage: "本机备份",
         backupsTitle: "本机备份",
-        backupsDescription: "同一段对话在多处编辑时，系统会自动保存本机版本。需要时可恢复为新对话，原对话保持不变，恢复不会重新生成或扣费。",
+        backupsDescription: "同一段对话在多处编辑时，系统会自动保存本机版本。需要时可恢复为新对话，原对话保持不变，恢复不会重新生成内容。",
         keep: "保留当前版本",
         restore: "恢复为新对话",
         restored: "已恢复为新对话",
@@ -214,6 +214,7 @@ export const zhCN = {
         deleteFailed: "历史对话删除失败",
         renameFailed: "对话重命名保存失败",
         regenerateTitle: "作品可能已经生成",
+        regenerateLocalContent: "任务可能仍在运行，建议先到任务中心查看结果。重新生成会提交一项新任务。",
         regenerateContent: "页面只是没有及时拿到结果，建议先点「重新获取结果」。重新生成会提交新任务并再次扣费。",
         regenerateConfirm: "仍要重新生成",
         regenerateCancel: "先不",

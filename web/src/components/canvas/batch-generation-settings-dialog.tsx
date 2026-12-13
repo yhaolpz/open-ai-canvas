@@ -12,6 +12,7 @@ import { CanvasCameraControlPopover } from "./canvas-camera-control-popover";
 import type { CameraControlOptions } from "@/lib/canvas/camera-prompt-library";
 import { useActiveTheme } from "@/stores/canvas/use-canvas-theme-store";
 import type { AiConfig } from "@/stores/use-config-store";
+import { useUserStore } from "@/stores/use-user-store";
 
 export type BatchGenerationSettings = Pick<AiConfig, "model" | "imageModel" | "imageResolution" | "imageParameters" | "quality" | "size" | "transparentBackground" | "count"> & { cameraControl?: CameraControlOptions };
 
@@ -27,6 +28,7 @@ type BatchGenerationSettingsDialogProps = {
 export function BatchGenerationSettingsDialog({ open, config, rowCount, concurrency, onClose, onConfirm }: BatchGenerationSettingsDialogProps) {
     const { t } = useTranslation();
     const theme = canvasThemes[useActiveTheme()];
+    const creditsEnabled = useUserStore((state) => state.features.creditsEnabled);
     const [generationConfig, setGenerationConfig] = useState<AiConfig>(config);
     const [cameraControl, setCameraControl] = useState<CameraControlOptions | undefined>(undefined);
 
@@ -60,7 +62,7 @@ export function BatchGenerationSettingsDialog({ open, config, rowCount, concurre
             <div className="flex flex-col gap-4 py-2">
                 <div className="rounded-lg bg-black/5 px-3 py-2 text-sm dark:bg-white/[0.04]">
                     {t("canvasA.batchSettings.summary", { count: rowCount, concurrency })}
-                    <div className="mt-1 text-xs opacity-75">{t("canvasA.batchSettings.costNote")}</div>
+                    {creditsEnabled ? <div className="mt-1 text-xs opacity-75">{t("canvasA.batchSettings.costNote")}</div> : null}
                 </div>
 
                 <div className="space-y-2">

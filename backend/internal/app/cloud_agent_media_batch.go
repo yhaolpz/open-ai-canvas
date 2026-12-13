@@ -478,7 +478,7 @@ func (s *Service) requestCloudAgentMediaBatchApproval(run *model.CloudAgentExecu
 	if args.Mode == "video" && budget.MaxVideoSeconds > 0 && state.VideoSeconds+videoSeconds > budget.MaxVideoSeconds {
 		return s.cloudAgentMediaError(run, state, "admission", false, false, cloudAgentFieldError("items", "item_count", fmt.Sprintf("本批视频共 %d 秒，超过本轮剩余视频时长预算 %d 秒；请拆批，或请用户调高预算", videoSeconds, budget.MaxVideoSeconds-state.VideoSeconds)))
 	}
-	orders, err := s.repo.BillingOrdersByTaskIDs(run.UserID, state.TaskIDs)
+	orders, err := state.billingOrders(s.repo, run.UserID)
 	if err != nil {
 		return err
 	}
@@ -538,6 +538,9 @@ func (s *Service) requestCloudAgentMediaBatchApproval(run *model.CloudAgentExecu
 		state.MediaBatch = batch
 		state.Approval = &cloudAgentApproval{ID: approvalID, Call: call, CallHash: cloudAgentApprovalCallHash(call), Preview: preview, ModelName: batch.ModelName}
 		state.PiResumePrompt = ""
+		if autoApproveCloudAgentMedia(current, state) {
+			return cloudAgentSave(current, state)
+		}
 		current.Status = "waiting_approval"
 		state.event(run.ID, "approval_requested", map[string]any{
 			"approvalId": approvalID, "toolName": call.Function.Name, "modelName": batch.ModelName,
@@ -549,13 +552,20 @@ func (s *Service) requestCloudAgentMediaBatchApproval(run *model.CloudAgentExecu
 }
 
 func cloudAgentMediaBatchApprovalPreview(batch *cloudAgentMediaBatch, prepared []cloudAgentMediaBatchPrepared) cloudAgentApprovalPreview {
+	local := studioLocalMode()
+	for _, entry := range prepared {
+		local = local && entry.plan.Args.ChannelID == studioChannelID && entry.plan.Args.LogicalModelID == ""
+	}
 	descriptor, _ := cloudAgentNodeCapabilityForGenerationMode(batch.Mode)
 	var total int64
 	items := make([]cloudAgentApprovalPreviewItem, 0, len(prepared))
 	for index, entry := range prepared {
 		total += entry.item.Amount
 		args := entry.plan.Args
-		details := []string{fmt.Sprintf("单价：%s", cloudAgentCreditsLabel(entry.item.Amount))}
+		var details []string
+		if !local {
+			details = append(details, "单价："+cloudAgentCreditsLabel(entry.item.Amount))
+		}
 		if label := args.dramaVideoApprovalLabel(); label != "" {
 			details = append(details, label)
 		}
@@ -592,14 +602,24 @@ func cloudAgentMediaBatchApprovalPreview(batch *cloudAgentMediaBatch, prepared [
 	if len(spec) > 0 {
 		description += "，规格 " + strings.Join(spec, " · ")
 	}
-	description += fmt.Sprintf("；预计 %s，并发 %d", cloudAgentCreditsLabel(total), batch.Concurrency)
+	if !local {
+		description += "；预计 " + cloudAgentCreditsLabel(total)
+	}
+	description += fmt.Sprintf("，并发 %d", batch.Concurrency)
 	if batch.MaxRetries > 0 {
-		description += fmt.Sprintf("；每条最多重试 %d 次，本批总额上限 %s", batch.MaxRetries, cloudAgentCreditsLabel(batch.CapMicrocredits))
+		description += fmt.Sprintf("；每条最多重试 %d 次", batch.MaxRetries)
+		if !local {
+			description += "，本批总额上限 " + cloudAgentCreditsLabel(batch.CapMicrocredits)
+		}
 	}
 	if batch.Canary {
 		description += "；先试跑第 1 条，结果交给 Agent 确认后再放行其余条目"
 	}
-	description += "。草稿节点已建好，批准后才提交收费任务，结果逐条回写画布。"
+	if local {
+		description += "。确认后交给本机 ComfyUI 排队生成，结果逐条回写画布。"
+	} else {
+		description += "。草稿节点已建好，批准后才提交收费任务，结果逐条回写画布。"
+	}
 	return cloudAgentApprovalPreview{
 		Kind: "media_batch", Title: fmt.Sprintf("确认批量生成 %d 个%s", len(items), descriptor.Label),
 		Description: description, Items: items,
@@ -839,7 +859,7 @@ func (s *Service) submitCloudAgentMediaBatchItem(run *model.CloudAgentExecution,
 	if batch.Mode == "video" && budget.MaxVideoSeconds > 0 && state.VideoSeconds+item.Duration > budget.MaxVideoSeconds {
 		return s.markCloudAgentMediaBatchItemFailed(run, state, index, "已超过本轮视频时长预算，未提交")
 	}
-	orders, err := s.repo.BillingOrdersByTaskIDs(run.UserID, state.TaskIDs)
+	orders, err := state.billingOrders(s.repo, run.UserID)
 	if err != nil {
 		return err
 	}

@@ -263,7 +263,8 @@ func validateCloudAgentPreparedAdmission(repo *repository.Repository, userID str
 	if prepared == nil || prepared.Version != 1 || prepared.Hash == "" {
 		return creationConflict("缺少已批准的生成准备态，请重新申请审批；未提交任务")
 	}
-	if time.Now().After(prepared.Quote.ExpiresAt) {
+	local := args.ChannelID == studioChannelID && args.LogicalModelID == "" && order == nil && studioLocalMode()
+	if !local && time.Now().After(prepared.Quote.ExpiresAt) {
 		return cloudAgentStaleApprovalError("生成报价已过期，请重新调用 generate_media 申请审批；未提交任务", "retry")
 	}
 	dependency, err := cloudAgentMediaDependencyHash(doc, args)
@@ -297,7 +298,10 @@ func validateCloudAgentPreparedAdmission(repo *repository.Repository, userID str
 	if err != nil {
 		return err
 	}
-	if hash != prepared.ResolvedHash || cloudAgentQuoteHash(order) != prepared.QuoteHash {
+	if local && hash != prepared.ResolvedHash {
+		return cloudAgentStaleApprovalError("模型规格已变化，请重新调用 generate_media；未提交任务", "retry")
+	}
+	if !local && (hash != prepared.ResolvedHash || cloudAgentQuoteHash(order) != prepared.QuoteHash) {
 		return cloudAgentStaleApprovalError("模型规格或价格已变化，请重新调用 generate_media 申请审批；未提交任务", "retry")
 	}
 	if _, err := cloudAgentPreparedReferences(repo, userID, prepared); err != nil {

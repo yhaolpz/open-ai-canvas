@@ -52,6 +52,10 @@ func (s *Service) QuoteChannelModel(userID string, req ChannelModelQuoteRequest)
 	if err != nil {
 		return nil, err
 	}
+	// Older clients may request a quote even when the studio has no wallet.
+	if s.studioUnmetered(req.ChannelID) {
+		return &LogicalModelQuote{BillingMode: "free", Quantity: 1}, nil
+	}
 	config = input["config"].(map[string]any)
 	estimate := estimateTaskBillingTokens(input, req.Intent.Capability)
 	intent := ModelRequestIntentFromTaskInput(input, "canvas_"+req.Intent.Capability, req.Intent.Operation)

@@ -1633,10 +1633,11 @@ export default function CreatePage() {
             void retryFailedMessage(item, index);
             return;
         }
+        const { creditsEnabled } = useUserStore.getState().features;
         modal.confirm({
             className: "workspace-modal workspace-modal-compact",
-            title: t(resultMayExist ? "create.page.regenerateTitle" : "create.page.regenerateUncertainTitle"),
-            content: t(resultMayExist ? "create.page.regenerateContent" : "create.page.regenerateUncertainContent"),
+            title: t(resultMayExist || !creditsEnabled ? "create.page.regenerateTitle" : "create.page.regenerateUncertainTitle"),
+            content: t(!creditsEnabled ? "create.page.regenerateLocalContent" : resultMayExist ? "create.page.regenerateContent" : "create.page.regenerateUncertainContent"),
             okText: t("create.page.regenerateConfirm"),
             cancelText: t("create.page.regenerateCancel"),
             onOk: () => retryFailedMessage(item, index),

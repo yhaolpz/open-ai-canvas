@@ -137,6 +137,10 @@ func compileCloudAgentPolicies(req CloudAgentRequest, agentName string, canvasSu
 		},
 		"maxToolCalls": cloudAgentMaxToolCalls, "maxOutputBytes": cloudAgentMaxOutputBytes,
 	}
+	if req.localStudio() {
+		delete(context, "budget")
+		context["localWorkflows"] = true
+	}
 	if strings.TrimSpace(canvasSummary) != "" {
 		// Callers may provide a catalog for policy-contract tests or other
 		// isolated compilation paths. The production run path deliberately

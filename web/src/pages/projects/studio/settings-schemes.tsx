@@ -33,6 +33,7 @@ export function DramaSettingsSchemes({ open, afterClose, ...props }: Props) {
 
 function SchemesWorkspace({ onClose, current, canEditGrouping, onApply, userId }: Omit<Props, "open" | "afterClose"> & { userId?: string }) {
     const { message } = App.useApp();
+    const creditsEnabled = useUserStore((state) => state.features.creditsEnabled);
     const client = useQueryClient();
     const queryKey = useMemo(() => ["drama-settings-presets", userId], [userId]);
     const list = useQuery({ queryKey, queryFn: ({ signal }) => listDramaSettingsPresets(signal), enabled: Boolean(userId) });
@@ -53,9 +54,9 @@ function SchemesWorkspace({ onClose, current, canEditGrouping, onApply, userId }
     const personal = selection.kind === "new" ? current : selection.kind === "import" ? selection.preset : selected;
     const isPlatform = selection.kind === "platform";
     const preview = useMemo(() => {
-        if (isPlatform) return platform && previewRecommendedDramaSettingsPreset(current, platform, { canEditGrouping });
-        return personal && previewDramaSettingsPreset(current, personal, { canEditGrouping });
-    }, [current, platform, isPlatform, personal, canEditGrouping]);
+        if (isPlatform) return platform && previewRecommendedDramaSettingsPreset(current, platform, { canEditGrouping, creditsEnabled });
+        return personal && previewDramaSettingsPreset(current, personal, { canEditGrouping, creditsEnabled });
+    }, [current, platform, isPlatform, personal, canEditGrouping, creditsEnabled]);
     const snapshot = isPlatform ? preview : personal;
     const newName = name.trim();
     const duplicate = Boolean(newName) && presets.some((preset) => preset.name === newName && !(edit === "rename" && preset.id === selected?.id));
@@ -71,7 +72,7 @@ function SchemesWorkspace({ onClose, current, canEditGrouping, onApply, userId }
 
     const mutation = useMutation({
         mutationFn: async (operation: Write) => {
-            if (operation.kind === "create") return createDramaSettingsPreset({ name: operation.name, settings: operation.snapshot.settings, budgetMicrocredits: operation.snapshot.budgetMicrocredits });
+            if (operation.kind === "create") return createDramaSettingsPreset({ name: operation.name, settings: operation.snapshot.settings, budgetMicrocredits: creditsEnabled ? operation.snapshot.budgetMicrocredits : 0 });
             if (operation.kind === "rename") return renameDramaSettingsPreset(operation.id, operation.name);
             await deleteDramaSettingsPreset(operation.id);
             return null;
@@ -112,7 +113,7 @@ function SchemesWorkspace({ onClose, current, canEditGrouping, onApply, userId }
 
     const exportFile = (preset: PortablePreset) => {
         try {
-            const json = serializeDramaSettingsPresetFile(preset);
+            const json = serializeDramaSettingsPresetFile(creditsEnabled ? preset : { ...preset, budgetMicrocredits: 0 });
             saveAs(new Blob([json], { type: "application/json;charset=utf-8" }), `${downloadName(preset.name)}.json`);
         } catch (error) {
             setNotice(error instanceof Error ? error.message : "导出失败");
@@ -407,7 +408,7 @@ function SchemesWorkspace({ onClose, current, canEditGrouping, onApply, userId }
                                         )}
                                     </div>
                                 )}
-                                {(selected || selection.kind === "new") && <p className="drama-schemes-privacy">分享的 JSON 包含预算、作品世界锚卡及自填提示词。</p>}
+                                {(selected || selection.kind === "new") && <p className="drama-schemes-privacy">分享的 JSON 包含{creditsEnabled ? "预算、" : ""}作品世界锚卡及自填提示词。</p>}
                             </>
                         )}
                     </div>

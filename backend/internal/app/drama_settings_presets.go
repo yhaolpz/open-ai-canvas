@@ -67,6 +67,9 @@ func (s *Service) CreateDramaSettingsPreset(userID string, req CreateDramaSettin
 	if err != nil {
 		return DramaSettingsPreset{}, err
 	}
+	if studioLocalMode() {
+		req.BudgetMicrocredits = new(int64)
+	}
 	if req.BudgetMicrocredits == nil || *req.BudgetMicrocredits < 0 || *req.BudgetMicrocredits > 1<<53-1 {
 		return DramaSettingsPreset{}, BadAuthRequest("设置方案预算须为有效的非负整数")
 	}

@@ -216,6 +216,7 @@ export const jaJP: DeepStringRecord<typeof zhCN> = {
         deleteFailed: "会話を削除できませんでした",
         renameFailed: "会話名を保存できませんでした",
         regenerateTitle: "作品はすでに生成されている可能性があります",
+        regenerateLocalContent: "タスクはまだ実行中の可能性があります。タスクセンターで結果を確認してください。再生成すると新しいタスクが開始されます。",
         regenerateContent: "ページが結果を受け取れていないだけかもしれません。まず「結果を再取得」をお試しください。再生成すると新しいタスクが送信され、再度課金されます。",
         regenerateConfirm: "それでも再生成",
         regenerateCancel: "やめておく",

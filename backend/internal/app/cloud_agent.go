@@ -83,6 +83,20 @@ const cloudAgentMaxConfirmationRounds = 2
 // cloudAgentAskUserMaxFields 让长流程开工前的问卷一次问完，不必拆成多轮确认。
 const cloudAgentAskUserMaxFields = 16
 
+// For this image the assistant runs entirely through the server's local
+// channel. Never infer a free route from a model name, or waive a paid
+// operation: admission keeps its charge ceiling at zero for these runs.
+func (req *CloudAgentRequest) localStudio() bool {
+	return req.ChannelID == studioChannelID && req.LogicalModelID == "" && studioLocalMode()
+}
+
+func (state *cloudAgentRuntime) billingOrders(repo *repository.Repository, userID string) (map[string]model.BillingOrder, error) {
+	if state.Request.localStudio() {
+		return nil, nil
+	}
+	return repo.BillingOrdersByTaskIDs(userID, state.TaskIDs)
+}
+
 func cloudAgentStepLimit(req CloudAgentRequest) int {
 	if req.Budget.MaxSteps > 0 {
 		return min(req.Budget.MaxSteps, cloudAgentMaxStepsLimit)
@@ -241,6 +255,10 @@ func validateCloudAgentRequest(req *CloudAgentRequest) error {
 	} else if req.Model != "" && req.Model != req.ChannelModelKey {
 		return BadAuthRequest("渠道模型标识与 model 不一致")
 	}
+	// Ignore legacy form defaults on both new requests and restored checkpoints.
+	if req.localStudio() {
+		req.Budget.MaxCredits, req.Budget.MaxGenerationTasks, req.Budget.MaxVideoSeconds, req.Budget.MaxSteps = 0, 0, 0, 0
+	}
 	if req.Budget.MaxGenerationTasks < 0 || req.Budget.MaxVideoSeconds < 0 || req.Budget.MaxSteps < 0 {
 		return BadAuthRequest("生成任务、视频秒数和模型调用步数预算不能为负数")
 	}
@@ -270,7 +288,7 @@ func validateCloudAgentRequest(req *CloudAgentRequest) error {
 	if req.CanvasID == "" && (len(req.ContextScope) > 0 || len(req.FocusNodeIDs) > 0 || req.FocusNodeOmittedCount > 0) {
 		return BadAuthRequest("未绑定画布的对话不能读取画布上下文或焦点节点")
 	}
-	if math.IsNaN(req.Budget.MaxCredits) || math.IsInf(req.Budget.MaxCredits, 0) || req.Budget.MaxCredits <= 0 || req.Budget.MaxCredits > 1000000 {
+	if !req.localStudio() && (math.IsNaN(req.Budget.MaxCredits) || math.IsInf(req.Budget.MaxCredits, 0) || req.Budget.MaxCredits <= 0 || req.Budget.MaxCredits > 1000000) {
 		return BadAuthRequest("本轮积分上限必须大于 0 且不超过 1000000")
 	}
 	return nil

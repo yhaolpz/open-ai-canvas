@@ -167,12 +167,17 @@ func cloudAgentHandleDramaGetContext(repo *repository.Repository, userID string,
 		return nil, err
 	}
 	production := summary.Production
-	result["drama"] = map[string]any{
+	drama := map[string]any{
 		"id": summary.Project.ID, "name": summary.Project.Name, "status": production.Status, "pauseReason": production.PauseReason,
-		"aspectRatio": production.Settings.AspectRatio, "budgetCredits": float64(production.BudgetMicrocredits) / 1e6,
-		"spentCredits": float64(production.SpentMicrocredits) / 1e6, "canvasSpentCredits": float64(production.CanvasSpentMicrocredits) / 1e6,
-		"heldCredits": float64(production.HeldMicrocredits) / 1e6,
+		"aspectRatio": production.Settings.AspectRatio,
 	}
+	if !state.Request.localStudio() {
+		drama["budgetCredits"] = float64(production.BudgetMicrocredits) / 1e6
+		drama["spentCredits"] = float64(production.SpentMicrocredits) / 1e6
+		drama["canvasSpentCredits"] = float64(production.CanvasSpentMicrocredits) / 1e6
+		drama["heldCredits"] = float64(production.HeldMicrocredits) / 1e6
+	}
+	result["drama"] = drama
 	episodes := make([]map[string]any, 0, min(len(summary.Episodes), cloudAgentDramaListLimit))
 	for _, episode := range summary.Episodes {
 		if len(episodes) >= cloudAgentDramaListLimit {
@@ -457,7 +462,11 @@ func prepareCloudAgentDramaAdopt(repo *repository.Repository, userID, canvasID s
 			parallel = parseDramaSettings(productionRow.SettingsJSON).parallelVideo()
 		}
 		if args.Cascade && later > 0 && !parallel {
-			item.Details = append(item.Details, fmt.Sprintf("后续 %d 段已生成的视频会重新排队生成以保证衔接，按实际用量计费", later))
+			detail := fmt.Sprintf("后续 %d 段已生成的视频会重新排队生成以保证衔接", later)
+			if !studioLocalMode() {
+				detail += "，按实际用量计费"
+			}
+			item.Details = append(item.Details, detail)
 		} else {
 			item.Details = append(item.Details, "只换本段，后续段保持不变")
 		}

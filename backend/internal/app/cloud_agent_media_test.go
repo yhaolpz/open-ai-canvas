@@ -910,9 +910,8 @@ func TestCloudAgentMediaPreviousDraftRequiresNewApproval(t *testing.T) {
 	}
 }
 
-// 界面承诺“图片、视频始终先创建草稿，再经独立审批才提交”：auto 也必须先审批，
-// 审批前不建任务、不扣费；批准后恰好提交一次。
-func TestCloudAgentAutoMediaRequiresApprovalBeforeSubmit(t *testing.T) {
+// 自动执行仍先准备草稿和报价，下一步自动提交一次，保留全部计费校验。
+func TestCloudAgentAutoMediaSubmitsWithoutManualApproval(t *testing.T) {
 	s, db, a := agentMediaFixture(t)
 	// Omitted size and duration should be filled by the selected model's catalog
 	// defaults during admission instead of producing a repair turn.
@@ -931,17 +930,14 @@ func TestCloudAgentAutoMediaRequiresApprovalBeforeSubmit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if run.Status != "waiting_approval" || state.Approval == nil {
-		t.Fatalf("auto mode submitted media without approval: status=%s", run.Status)
+	if run.Status != "running" || state.Approval == nil || !state.Approval.Automatic || state.Approval.Decision != "approve" {
+		t.Fatalf("auto mode paused for manual approval: status=%s", run.Status)
 	}
 	var pendingTasks, pendingOrders int64
 	db.Model(&model.Task{}).Where("type = ?", "canvas_video").Count(&pendingTasks)
 	db.Model(&model.BillingOrder{}).Count(&pendingOrders)
 	if pendingTasks != 0 || pendingOrders != ordersBefore {
 		t.Fatalf("charged/submitted before approval: tasks=%d orders=%d before=%d", pendingTasks, pendingOrders, ordersBefore)
-	}
-	if err := s.DecideCloudAgentApproval("user", run.ID, state.Approval.ID, "approve", ""); err != nil {
-		t.Fatal(err)
 	}
 	if err := s.advanceCloudAgentByID("user", run.ID); err != nil {
 		t.Fatal(err)

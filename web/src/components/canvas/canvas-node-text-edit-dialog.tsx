@@ -3,6 +3,7 @@ import { Alert, Button, Input, Modal, Spin } from "antd";
 import { FileText, RefreshCw, ScanText, X, Check } from "lucide-react";
 
 import { modelDisplayName, useEffectiveConfig } from "@/stores/use-config-store";
+import { useUserStore } from "@/stores/use-user-store";
 import { canvasTextDetectionModel, canvasTextDetectionPriceLabel, canvasTextDetectionSupportError } from "./canvas-node-text-detection";
 
 export type CanvasImageTextLine = { original: string; text: string; location: string };
@@ -34,7 +35,8 @@ export function CanvasNodeTextEditDialog({
     const [requested, setRequested] = useState(false);
     const model = canvasTextDetectionModel(config);
     const modelName = model ? modelDisplayName(config, model) : "";
-    const priceLabel = canvasTextDetectionPriceLabel(config, model);
+    const creditsEnabled = useUserStore((state) => state.features.creditsEnabled);
+    const priceLabel = creditsEnabled ? canvasTextDetectionPriceLabel(config, model) : "";
     const supportError = canvasTextDetectionSupportError(config, model);
 
     const detect = async () => {
@@ -60,7 +62,7 @@ export function CanvasNodeTextEditDialog({
     }, [dataUrl, open]);
 
     const changed = lines.some((line) => line.text.trim() && line.text !== line.original);
-    const billingNote = modelName ? `识别会调用文字模型「${modelName}」，按该模型计费${priceLabel ? `（${priceLabel}）` : ""}。` : "识别需要先在设置中配置文字模型。";
+    const billingNote = modelName ? `识别会调用文字模型「${modelName}」${creditsEnabled ? `，按该模型计费${priceLabel ? `（${priceLabel}）` : ""}` : ""}。` : "识别需要先在设置中配置文字模型。";
 
     const body = loading ? (
         <div className="flex flex-1 items-center justify-center gap-2 text-sm opacity-65">

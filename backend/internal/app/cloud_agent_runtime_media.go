@@ -1,7 +1,6 @@
 // 画布 Agent 的媒体生成：提交任务、等待结果、处理审批。
 //
-// 涉及扣费的 generate_media 必须先经用户审批（DecideCloudAgentApproval），
-// 审批通过后才真正创建任务；用户直接在节点上生成时审批会被关闭为 superseded_by_node。
+// 自动执行和人工批准共用准备态、报价校验和提交路径。
 
 package app
 
@@ -42,7 +41,7 @@ func cloudAgentMediaCall(call cloudAgentCall) cloudAgentCall {
 }
 
 func (s *Service) enqueueCloudAgentTask(run *model.CloudAgentExecution, state *cloudAgentRuntime, req CreateTaskRequest, media *cloudAgentMediaPlan) error {
-	orders, err := s.repo.BillingOrdersByTaskIDs(run.UserID, state.TaskIDs)
+	orders, err := state.billingOrders(s.repo, run.UserID)
 	if err != nil {
 		return err
 	}
@@ -57,10 +56,10 @@ func (s *Service) enqueueCloudAgentTask(run *model.CloudAgentExecution, state *c
 	approvalID, generationID := "", ""
 	if media != nil {
 		prepared = media.Prepared
-		if prepared == nil && state.Approval != nil {
-			prepared = state.Approval.Prepared
-			if state.Approval != nil {
-				approvalID = state.Approval.ID
+		if state.Approval != nil {
+			approvalID = state.Approval.ID
+			if prepared == nil {
+				prepared = state.Approval.Prepared
 			}
 		}
 		if prepared == nil {
@@ -391,6 +390,86 @@ func (s *Service) advanceCloudAgentMedia(run *model.CloudAgentExecution, state *
 	return s.enqueueCloudAgentTask(run, state, req, plan)
 }
 
+func autoApproveCloudAgentMedia(run *model.CloudAgentExecution, state *cloudAgentRuntime) bool {
+	approval := state.Approval
+	tool := approval.Call.Function.Name
+	if state.Request.PermissionMode != "auto" || !cloudAgentMediaTool(tool) {
+		return false
+	}
+	// Save the exact same checkpoint as a manual decision, without ever exposing
+	// an actionable approval card. The usual executor still validates it on submit.
+	approval.Automatic = true
+	recordCloudAgentDecision(state, "approve", "本轮已选择自动执行")
+	run.Status = "running"
+	state.event(run.ID, "approval_decided", map[string]any{"approvalId": approval.ID, "callId": approval.Call.ID, "toolName": tool, "decision": "approve", "automatic": true, "reason": approval.Reason})
+	return true
+}
+
+func recordCloudAgentDecision(state *cloudAgentRuntime, decision, reason string) {
+	approval := state.Approval
+	approval.Decision, approval.Reason = decision, reason
+	state.Decisions[approval.ID] = decision
+	if decision == "approve" && approval.Prepared != nil {
+		if state.DecisionPreparedHashes == nil {
+			state.DecisionPreparedHashes = map[string]string{}
+		}
+		state.DecisionPreparedHashes[approval.ID] = approval.Prepared.Hash
+	}
+}
+
+// Only a direct user decision may carry a v25 local draft across this
+// deployment. Keep its original manual media boundary for this run. Normal
+// reads, worker retries, and new requests do not enter this migration.
+func (s *Service) cloudAgentForDecision(run *model.CloudAgentExecution, approvalID string) (cloudAgentRuntime, error) {
+	state, err := s.cloudAgentDecodeForExecution(run)
+	if err == nil || run.Status != "waiting_approval" || !state.Request.localStudio() ||
+		state.Request.PermissionMode == "read_only" || state.Approval == nil || state.Approval.ID != approvalID ||
+		state.Approval.Decision != "" || state.Approval.Automatic || !cloudAgentMediaTool(state.Approval.Call.Function.Name) {
+		return state, err
+	}
+	old := state.Policy
+	if old.SystemPolicyVersion != 25 || old.MediaPolicyVersion != 25 ||
+		old.SystemPolicyHash != "0e34bb3d9839b23ffa4bd11c618d47b818815149840aa55a6556e520f5555ee7" ||
+		old.MediaPolicyHash != "0a9405edcc1c278cabadc116017ef1aea166cb123c21caf1817804813535a1b2" {
+		return state, err
+	}
+	var args cloudAgentMediaArgs
+	if json.Unmarshal([]byte(state.Approval.Call.Function.Arguments), &args) != nil ||
+		args.LogicalModelID != "" || !s.studioUnmetered(args.ChannelID) {
+		return state, err
+	}
+	// Re-run the journal, role, and capability checks without relying on the
+	// partially decoded result of an invalid checkpoint.
+	checked, checkErr := cloudAgentDecode(run)
+	if checkErr != nil {
+		return state, err
+	}
+	if err := s.RequireSkillAccess(run.UserID); err != nil {
+		return state, err
+	}
+	if err := s.refreshCloudAgentRoleAuthorization(run.UserID, &checked); err != nil {
+		return state, err
+	}
+	checked.Request.PermissionMode = "request_approval"
+	_, appearance, readErr := s.readAppearance()
+	if readErr != nil {
+		return state, readErr
+	}
+	system, next, compileErr := compileCloudAgentPolicies(checked.Request, appearance.Canvas.AgentName, "", checked.Profile, checked.CreativeAnchor)
+	if compileErr != nil {
+		return state, compileErr
+	}
+	old.SystemPolicyVersion, old.MediaPolicyVersion = next.SystemPolicyVersion, next.MediaPolicyVersion
+	old.SystemPolicyHash, old.MediaPolicyHash = next.SystemPolicyHash, next.MediaPolicyHash
+	if next.SystemPolicyVersion != 26 || old != next {
+		return state, err
+	}
+	checked.Policy, checked.Canonical.SystemPrompt = next, system
+	checked.Canonical.Tools = compileCloudAgentTools(checked.Request, len(checked.Profile.Layers) > 0)
+	checked.Canonical.PromptCacheKey = cloudAgentPromptCacheKeyForRequest(checked.Request.CanvasID, cloudAgentPromptCacheIdentity(checked.Request, next), system, checked.Canonical.Tools)
+	return checked, nil
+}
+
 func (s *Service) DecideCloudAgentApproval(userID, id, approvalID, decision, reason string, mediaSettings ...*CloudAgentMediaSettings) error {
 	// Resource leases are a protection mechanism only. Expiry cleanup is safe to
 	// run on the control-plane path and never changes the approval decision.
@@ -420,7 +499,7 @@ func (s *Service) DecideCloudAgentApproval(userID, id, approvalID, decision, rea
 	if err != nil {
 		return err
 	}
-	state, err := s.cloudAgentDecodeForExecution(run)
+	state, err := s.cloudAgentForDecision(run, approvalID)
 	if err != nil {
 		return err
 	}
@@ -457,7 +536,7 @@ func (s *Service) DecideCloudAgentApproval(userID, id, approvalID, decision, rea
 			if err != nil {
 				return err
 			}
-			state, err = s.cloudAgentDecodeForExecution(run)
+			state, err = s.cloudAgentForDecision(run, approvalID)
 			if err != nil {
 				return err
 			}
@@ -480,20 +559,12 @@ func (s *Service) DecideCloudAgentApproval(userID, id, approvalID, decision, rea
 					return err
 				}
 			}
-			state.Approval.Decision = decision
-			state.Approval.Reason = reason
-			state.Decisions[approvalID] = decision
+			recordCloudAgentDecision(&state, decision, reason)
 			if settings != nil {
 				if state.DecisionSettings == nil {
 					state.DecisionSettings = map[string]string{}
 				}
 				state.DecisionSettings[approvalID] = creationHash(settings)
-			}
-			if decision == "approve" && state.Approval.Prepared != nil {
-				if state.DecisionPreparedHashes == nil {
-					state.DecisionPreparedHashes = map[string]string{}
-				}
-				state.DecisionPreparedHashes[approvalID] = state.Approval.Prepared.Hash
 			}
 			if decision == "reject" {
 				// Rejection is a user control-plane decision, not a failed tool
@@ -504,6 +575,9 @@ func (s *Service) DecideCloudAgentApproval(userID, id, approvalID, decision, rea
 				rejectionEndText := "本轮已结束：已拒绝本次操作"
 				if state.Approval != nil && cloudAgentMediaTool(state.Approval.Call.Function.Name) {
 					rejectionText = "已拒绝本次生成，草稿节点仍保留在画布中；未提交任务、未产生扣费。你可以继续编辑后重新申请。"
+					if state.Request.localStudio() {
+						rejectionText = "已拒绝本次生成，草稿节点仍保留在画布中。你可以继续编辑后重新生成。"
+					}
 					rejectionEndText = "本轮已结束：已拒绝本次生成"
 				}
 				current.Status = "rejected"
@@ -565,12 +639,15 @@ func (s *Service) finishApprovedCloudAgentMedia(ctx context.Context, userID, id,
 	if err != nil {
 		return err
 	}
+	if cloudAgentRunTerminal(latest.Status) {
+		return nil
+	}
 	state, err := cloudAgentDecode(latest)
 	if err != nil {
 		return err
 	}
 	if mediaTask.Status != model.TaskStatusSucceeded {
-		state.PiResumePrompt = "用户已批准该操作，但媒体任务未成功完成。请根据工具结果告知用户，不要重复提交该操作。"
+		state.PiResumePrompt = "媒体任务未成功完成。请根据工具结果告知用户，不要重复提交该操作。"
 	}
 	return s.resumeCloudAgentAfterApproval(userID, id, &state)
 }
@@ -585,22 +662,22 @@ func (s *Service) finishApprovedCloudAgentMedia(ctx context.Context, userID, id,
 // 一并说明，避免恢复后发出空回合。
 func cloudAgentApprovalResumePrompt(state *cloudAgentRuntime) string {
 	if reason, ok := cloudAgentLastAdmissionFailure(state); ok {
-		prompt := "用户已批准刚才等待审批的生成，但提交前校验未通过：" + reason +
-			"\n这次没有提交任务，也没有扣费。需要继续时按原因修正参数或重新读取后再调用一次，新的调用仍会等用户审批；不再需要就向用户说明原因。"
+		prompt := "生成提交前校验未通过：" + reason +
+			"\n这次没有提交任务。需要继续时按原因修正参数或重新读取后再调用一次，新的调用仍按权限审批；不再需要就向用户说明原因。"
 		if state.CallIndex < len(state.Calls) {
 			prompt += " 你上一步同批发出的其余调用未被执行，仍需要请重发。"
 		}
 		return prompt
 	}
 	if receipt, ok := cloudAgentLastToolReceipt(state); ok {
-		prompt := "用户已批准刚才等待审批的操作，已执行完成，结果如下：\n" + receipt +
+		prompt := "当前操作已执行完成，结果如下：\n" + receipt +
 			"\n该操作不要重复调用。结果里是目标对象的最新状态（含 snapshotHash）；继续写同一对象必须基于它，否则会因快照过期被拒绝。"
 		if state.CallIndex < len(state.Calls) {
 			prompt += " 你上一步同批发出的其余调用未被执行（每个审批周期只放行一个操作），仍需要请重发。"
 		}
 		return prompt
 	}
-	return "用户已批准刚才等待审批的操作。业务执行器已执行一次；请根据最新工具结果继续，不要重复调用该操作。"
+	return "业务执行器已执行一次；请根据最新工具结果继续，不要重复调用该操作。"
 }
 
 // cloudAgentLastAdmissionFailure 在历史末尾是"提交前就被拒绝"的工具结果时返回原因。
@@ -806,7 +883,7 @@ func (s *Service) CancelCloudAgent(ctx context.Context, userID, id string) error
 				if firstCancellation {
 					text := "已停止本轮，正在取消尚未提交的任务"
 					if mediaContinues {
-						text = "已停止本轮，Agent 不再继续操作；已提交的生成任务已开始计费，会继续完成并回写画布"
+						text = "已停止本轮，Agent 不再继续操作；已提交的生成任务会继续完成并回写画布"
 					}
 					state.event(id, "run_cancelled", map[string]any{"source": "user_request", "activeTaskId": state.ActiveTaskID, "mediaTaskId": state.MediaTaskID, "mediaContinues": mediaContinues, "text": text})
 					cloudAgentDropInterjections(id, "本轮已结束：用户已取消本轮", &state)
@@ -838,9 +915,15 @@ func (s *Service) CancelCloudAgent(ctx context.Context, userID, id string) error
 	// Publish cancellation before interrupting the process. A dying runner must
 	// observe the durable terminal state rather than mark this user stop failed.
 	s.stopCloudAgentPi(id)
-	latest, err := s.repo.CloudAgent(userID, id)
-	if err != nil {
-		return err
+	// 媒体等待器可能同时回写子任务，只重试清理，避免重复发出取消事件。
+	for attempt := 0; attempt < 3; attempt++ {
+		latest, err := s.repo.CloudAgent(userID, id)
+		if err != nil {
+			return err
+		}
+		if err = s.finishCloudAgentCleanup(ctx, latest); !errors.Is(err, repository.ErrCreationConflict) {
+			return err
+		}
 	}
-	return s.finishCloudAgentCleanup(ctx, latest)
+	return repository.ErrCreationConflict
 }

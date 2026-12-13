@@ -8,6 +8,7 @@ import type { DramaCanvasPresence } from "@/lib/canvas/drama-canvas-projection";
 import { DRAMA_CAST_KIND_LABEL, DRAMA_STATUS_LABEL, dramaCastDisplayName, formatDramaCredits } from "@/lib/drama/drama-format";
 import { dramaKeys } from "@/lib/drama/drama-query-keys";
 import { getDramaEpisode, type DramaCast, type DramaEpisodeRow, type DramaSegment, type DramaSummary } from "@/services/api/drama";
+import { useUserStore } from "@/stores/use-user-store";
 
 // 精修画布的短剧侧栏：列出作品的设定与分集，按需投送到画布或定位已投送的节点。
 // 数据只读，写入都经由画布节点的“采用到短剧”。
@@ -32,6 +33,7 @@ export const CanvasDramaSidebar = memo(function CanvasDramaSidebar({ summary, ca
     const studioPath = `/projects/${encodeURIComponent(dramaId)}`;
     const orderedCast = useMemo(() => [...(cast || [])].sort((left, right) => CAST_ORDER[left.kind] - CAST_ORDER[right.kind] || left.position - right.position), [cast]);
     const { production } = summary;
+    const creditsEnabled = useUserStore((state) => state.features.creditsEnabled);
 
     if (collapsed) {
         return (
@@ -130,7 +132,7 @@ export const CanvasDramaSidebar = memo(function CanvasDramaSidebar({ summary, ca
             </div>
 
             <footer className="canvas-project-sidebar-assets shrink-0 border-t border-border/70 p-2">
-                <div className="px-1 pb-2 text-[var(--fs-micro)] leading-5 text-foreground/50">
+                {creditsEnabled ? <div className="px-1 pb-2 text-[var(--fs-micro)] leading-5 text-foreground/50">
                     <div className="flex items-center justify-between gap-2">
                         <span>已用积分</span>
                         <span className="tabular-nums text-foreground/72">
@@ -144,7 +146,7 @@ export const CanvasDramaSidebar = memo(function CanvasDramaSidebar({ summary, ca
                             <span className="tabular-nums">{formatDramaCredits(production.canvasSpentMicrocredits)}</span>
                         </div>
                     ) : null}
-                </div>
+                </div> : null}
                 <Link to={studioPath} className="canvas-project-sidebar-assets-button flex h-9 w-full items-center gap-2 rounded-md border border-border/45 px-2 text-xs text-foreground/65">
                     <Clapperboard className="size-3.5 text-foreground/42" />
                     <span className="flex-1 text-left">打开短剧制作台</span>

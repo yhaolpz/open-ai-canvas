@@ -355,7 +355,7 @@ function configureModels(ambiguous: boolean, thinking?: TextThinkingConfig) {
                 },
             ],
         });
-    const channels = [entry("paid-channel", "paid-model", 10_000_000), entry("local-test", "local-agent-test", 0), ...(ambiguous ? [entry("another-test", "local-agent-test", 0)] : [])];
+    const channels = [entry("paid-channel", "paid-model", 10_000_000), entry("local-test", "local-agent-test", 0), entry("ahab-comfy", "ahab-qwen38", 0), ...(ambiguous ? [entry("another-test", "local-agent-test", 0)] : [])];
     const config = normalizeConfigSnapshot({ config: { ...defaultConfig, channels, textModel: "paid-channel::paid-model", model: "paid-channel::paid-model" } }).config;
     useConfigStore.setState({ config });
 }
@@ -517,6 +517,8 @@ test("云端发现不能替换未提交草稿，明确新建后不会重新接�
         expect(conversationUI.messages).toHaveLength(0);
         await persist();
         expect(local.find((item) => item.id === activeId)?.localNewCanvasId).toBe("shared-canvas");
+        expect(local.find((item) => item.id === activeId)?.permissionMode).toBe("request_approval");
+        expect(composer.left.props.permissionMode).toBe("request_approval");
         expect(generated).toBe(0);
     } finally {
         await mounted.close();
@@ -543,6 +545,7 @@ test("旧账号云端请求迟到时不得写入已切换账号的面板", async
             await settle();
         });
         expect(conversationUI.messages.map((item: any) => item.text)).not.toContain("结果-secret");
+        expect(composer.left.props.permissionMode).toBe("auto");
         await persist();
         expect(local.some((item) => item.serverConversationId === "shared-session")).toBe(false);
     } finally {
@@ -633,6 +636,28 @@ test("手机后台断线后在前台恢复同一事件订阅，focus与visibilit
     }
 });
 
+test("开源镜像助手保留审批模式且不发送预算", async () => {
+    const cloud = { ...chat("server", { ...makeRun("studio-turn"), model: "ahab-qwen38" }), model: "ahab-qwen38" };
+    const mounted = await mount(chat("new-device", null), [cloud]);
+    const { features, user, setUser } = useUserStore.getState();
+    try {
+        await act(async () => {
+            setUser({ ...user!, studioOwner: true });
+            composer.onPromptChange("按镜头生成关键帧");
+        });
+        expect(useUserStore.getState().features.creditsEnabled).toBe(false);
+        await act(async () => {
+            composer.onSubmit();
+            await settle();
+        });
+        expect(sendInputs[0]).toMatchObject({ channelId: "ahab-comfy", permissionMode: "request_approval" });
+        expect(sendInputs[0]).not.toHaveProperty("budget");
+    } finally {
+        await mounted.close();
+        useUserStore.setState({ user, features });
+    }
+});
+
 test("第二端恢复裸模型key为唯一完整option，续发保持原零积分渠道", async () => {
     const cloud = { ...chat("server", { ...makeRun("mock-turn"), model: "local-agent-test" }), model: "local-agent-test" };
     const mounted = await mount(chat("new-device", null), [cloud]);
@@ -647,6 +672,7 @@ test("第二端恢复裸模型key为唯一完整option，续发保持原零积�
         });
         expect(sendInputs).toHaveLength(1);
         expect(sendInputs[0]).toMatchObject({ model: "local-agent-test", channelId: "local-test", channelModelKey: "local-agent-test" });
+        expect(sendInputs[0].budget.maxCredits).toBe(200);
         expect(generated).toBe(0);
     } finally {
         await mounted.close();

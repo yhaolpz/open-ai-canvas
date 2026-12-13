@@ -493,6 +493,10 @@ func (s *Service) AdminDisableRedeemCode(actor *model.User, batchID string, code
 }
 
 func (s *Service) taskBillingOrder(userID string, task *model.Task, input map[string]any) (*model.BillingOrder, error) {
+	config, _ := input["config"].(map[string]any)
+	if task.LogicalModelID == "" && s.studioUnmetered(stringValue(config["channelId"])) {
+		return nil, nil
+	}
 	enabled, err := s.FeatureEnabled(FeatureCredits)
 	if err != nil {
 		return nil, err
@@ -503,7 +507,6 @@ func (s *Service) taskBillingOrder(userID string, task *model.Task, input map[st
 	if task.LogicalModelID != "" {
 		return s.newLogicalModelBillingOrder(userID, task, input)
 	}
-	config, _ := input["config"].(map[string]any)
 	if config == nil {
 		return nil, nil
 	}
@@ -657,6 +660,9 @@ func (s *Service) ReserveProxyBilling(userID string, channelID string, modelKey 
 }
 
 func (s *Service) ReserveProxyBillingWithBody(userID string, channelID string, modelKey string, capability string, scene string, idempotencyKey string, quantity int64, requestBody []byte) (*model.BillingOrder, error) {
+	if s.studioUnmetered(channelID) {
+		return nil, nil
+	}
 	enabled, err := s.FeatureEnabled(FeatureCredits)
 	if err != nil {
 		return nil, err

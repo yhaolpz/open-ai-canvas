@@ -50,7 +50,7 @@ func agentMediaBatchFixture(t *testing.T, extraNodes ...map[string]any) (*Servic
 func agentMediaBatchRun(t *testing.T, s *Service, args map[string]any, maxGenerations int) (*model.CloudAgentExecution, cloudAgentRuntime) {
 	t.Helper()
 	req := agentTestRequest()
-	req.PermissionMode = "auto"
+	req.PermissionMode = "request_approval"
 	req.Budget.MaxGenerationTasks = maxGenerations
 	req.Budget.MaxVideoSeconds = 60
 	root, err := s.CreateCloudAgentRun("user", req, "")

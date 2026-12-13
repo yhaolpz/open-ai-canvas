@@ -794,15 +794,20 @@ func (s *Service) resolveSystemChannelModelSelection(access *userGroupAccess, in
 	if priceTier == nil {
 		priceTier = channelModelPriceTierForIntent(*channelModel, intent, pricingSpecs...)
 	}
-	if priceTier == nil || !ValidatePriceTierPrice(priceTier, channelModel.Capability, channelModel.Protocol) {
+	local := channel.ID == studioChannelID && channel.BaseURL == studioInternalURL && studioLocalMode()
+	if !local && (priceTier == nil || !ValidatePriceTierPrice(priceTier, channelModel.Capability, channelModel.Protocol)) {
 		return input, ModelPriceNotConfigured("指定的模型未配置当前规格的有效价格")
 	}
 
 	nextConfig["channelId"] = channel.ID
 	nextConfig["model"] = channelModel.ModelKey
 	nextConfig["channelModelKey"] = channelModel.ModelKey
-	nextConfig["priceTierId"] = priceTier.ID
-	nextConfig["providerModelKey"] = firstNonEmpty(priceTier.ProviderModelKey, channelModel.ProviderModelKey, channelModel.ModelKey)
+	nextConfig["providerModelKey"] = firstNonEmpty(channelModel.ProviderModelKey, channelModel.ModelKey)
+	if priceTier != nil {
+		// Preserve stable identifiers for drafts already opened in an older image.
+		nextConfig["priceTierId"] = priceTier.ID
+		nextConfig["providerModelKey"] = firstNonEmpty(priceTier.ProviderModelKey, channelModel.ProviderModelKey, channelModel.ModelKey)
+	}
 	nextConfig["interfaceType"] = string(channelModel.Protocol)
 	nextConfig["protocolRelease"], nextConfig["priceRevision"], nextConfig["profileRevision"] = channelModel.ProtocolRelease, channelModel.PriceVersion, channelModel.CapabilityVersion
 	nextConfig["apiFormat"] = channelAPIFormatForProtocol(channel.APIFormat, channelModel.Protocol)

@@ -27,6 +27,25 @@ type StudioCatalog struct {
 
 var studioFolders = []string{"diffusion_models", "LLM", "checkpoints", "text_encoders", "loras", "vae", "workflows"}
 
+// Only the image's server-side loopback configuration enables the local studio.
+// Request parameters and client-side model labels cannot select this mode.
+func studioLocalMode() bool {
+	u, err := url.Parse(strings.TrimRight(strings.TrimSpace(os.Getenv("AHAB_COMFYUI_URL")), "/"))
+	return err == nil && studioLoopbackURL(u)
+}
+
+func studioLoopbackURL(u *url.URL) bool {
+	return u.Scheme == "http" && net.ParseIP(u.Hostname()).IsLoopback() && u.User == nil && u.Path == "" && u.RawQuery == "" && u.Fragment == "" && u.Port() != ""
+}
+
+func (s *Service) studioUnmetered(channelID string) bool {
+	if channelID != studioChannelID || !studioLocalMode() {
+		return false
+	}
+	channel, err := s.repo.SystemChannel(channelID)
+	return err == nil && channel.Enabled && channel.BaseURL == studioInternalURL
+}
+
 func (s *Service) StudioCatalog(ctx context.Context, actor *model.User) (*StudioCatalog, error) {
 	if err := s.RequireAdmin(actor); err != nil {
 		return nil, err
@@ -44,7 +63,7 @@ func scanStudioCatalog(ctx context.Context, endpoint string) (*StudioCatalog, er
 		return result, nil
 	}
 	u, err := url.Parse(result.Endpoint)
-	if err != nil || u.Scheme != "http" || !net.ParseIP(u.Hostname()).IsLoopback() || u.User != nil || u.Path != "" || u.RawQuery != "" || u.Fragment != "" || u.Port() == "" {
+	if err != nil || !studioLoopbackURL(u) {
 		return nil, errors.New("invalid local ComfyUI endpoint")
 	}
 	ctx, cancel := context.WithTimeout(ctx, 4*time.Second)

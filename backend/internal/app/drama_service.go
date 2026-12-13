@@ -46,6 +46,9 @@ func (s *Service) prepareDramaCreation(userID string, projectID string, req Crea
 	if len(req.Chapters) == 0 || len(req.Chapters) > dramaMaxChapters {
 		return nil, BadAuthRequest("章节数量必须在 1 到 3000 之间")
 	}
+	if studioLocalMode() {
+		req.BudgetMicrocredits = 0
+	}
 	if req.BudgetMicrocredits < 0 {
 		return nil, BadAuthRequest("预算不能为负数")
 	}

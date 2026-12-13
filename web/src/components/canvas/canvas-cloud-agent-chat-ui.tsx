@@ -539,7 +539,7 @@ export const AgentChatMessage = memo(function AgentChatMessage({
                                     icon={retrying ? <LoaderCircle className="size-3.5 animate-spin" /> : <RotateCcw className="size-3.5" />}
                                     disabled={retrying}
                                     onClick={onRetry}
-                                    title="用同样的内容重新发起一轮（会重新计费）"
+                                    title="用同样的内容重新发起一轮"
                                 >
                                     {retrying ? "重试中" : "重试本轮"}
                                 </Button>

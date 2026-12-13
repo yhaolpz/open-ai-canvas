@@ -101,7 +101,9 @@ func cloudAgentReadDramaStudio(repo *repository.Repository, userID string, state
 		"source": "drama_db", "readAt": readAt.Format(time.RFC3339Nano), "pageContext": page, "projectName": target.Project.Name,
 		"status": control.Status, "pauseReason": control.PauseReason, "workflow": summary.Workflow, "inboxCount": summary.InboxCount,
 		"settingsRevision": control.Revision, "settings": values, "aspectRatio": control.Settings.AspectRatio, "models": control.Settings.Models,
-		"budgetMicrocredits": control.BudgetMicrocredits, "spentMicrocredits": control.SpentMicrocredits, "heldMicrocredits": control.HeldMicrocredits,
+	}
+	if !state.Request.localStudio() {
+		result["budgetMicrocredits"], result["spentMicrocredits"], result["heldMicrocredits"] = control.BudgetMicrocredits, control.SpentMicrocredits, control.HeldMicrocredits
 	}
 	if target.Episode != nil {
 		for _, episode := range summary.Episodes {
@@ -300,7 +302,11 @@ func prepareCloudAgentDramaSettings(repo *repository.Repository, userID string, 
 			return nil, BadAuthRequest("当前视频模型不支持该分辨率，可在制作设置中查看可用档位")
 		}
 	}
-	preview := cloudAgentApprovalPreview{Kind: "drama_settings", Title: "修改全剧制作参数", Description: "作用于整部作品的后续制作。模型价格为当前目录参考价，生成时依实际规格报价。运行中开启自动生成或提高并发可能继续消耗积分。", Items: []cloudAgentApprovalPreviewItem{{
+	description := "作用于整部作品的后续制作。"
+	if !studioLocalMode() {
+		description += "模型价格为当前目录参考价，生成时依实际规格报价。运行中开启自动生成或提高并发可能继续消耗积分。"
+	}
+	preview := cloudAgentApprovalPreview{Kind: "drama_settings", Title: "修改全剧制作参数", Description: description, Items: []cloudAgentApprovalPreviewItem{{
 		Operation: "update_drama_settings", NodeTitle: target.Project.Name, NodeTypeLabel: "作品设置", Fields: names, Details: changes, Summary: strings.Join(names, "、"),
 	}}}
 	return &dramaStudioSettingsEdit{ProjectID: target.Project.ID, Revision: target.Production.Revision, Settings: settings, Preview: preview}, nil

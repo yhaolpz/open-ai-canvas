@@ -11,6 +11,10 @@ import (
 // Clients can project it without fetching the entire canvas for every task.
 func cloudAgentCanvasEventRecorder(runID string, state *cloudAgentRuntime) cloudAgentMutationRecorder {
 	return func(repo *repository.Repository, input cloudAgentMutationInput) error {
+		if input.Operation == "generate_media_draft" && input.Preview != nil && state.Request.PermissionMode == "auto" {
+			input.Preview.Title = "正在准备生成"
+			input.Preview.Description = "已创建草稿，将自动提交生成。"
+		}
 		if err := cloudAgentMutationRecorderForRun(runID)(repo, input); err != nil {
 			return err
 		}

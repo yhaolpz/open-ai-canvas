@@ -20,7 +20,7 @@ const (
 	KindRead
 	// KindWrite 修改画布或结构化内容，但不提交收费任务。
 	KindWrite
-	// KindMedia 创建草稿并提交收费生成任务，总是走独立审批。
+	// KindMedia 先准备草稿和报价，再按本轮权限提交生成任务。
 	KindMedia
 	// KindPrepare 生成临时资源或请求，不修改画布也不收费（如标注图、白模预览）。
 	KindPrepare
@@ -126,7 +126,7 @@ func (p Policy) ReadOnly() bool { return p.Kind == KindRead }
 func (p Policy) Media() bool { return p.Kind == KindMedia }
 
 func (p Policy) ApprovalRequired(permissionMode string) bool {
-	return p.Media() || (p.Write() && (p.AlwaysApprove || permissionMode == "request_approval"))
+	return p.Write() && (p.AlwaysApprove || permissionMode == "request_approval")
 }
 
 // 工具名常量。业务包引用这些常量而不是字符串字面量。

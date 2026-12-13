@@ -277,7 +277,11 @@ func cloudAgentFallbackCheckpoint(state *cloudAgentRuntime) agentcontext.Checkpo
 		}
 		checkpoint.Decisions = append(checkpoint.Decisions, fmt.Sprintf("已查看过画面 %s（%s），无需重复看图", asset.NodeID, asset.Type))
 	}
-	checkpoint.Constraints = append(checkpoint.Constraints, fmt.Sprintf("权限模式：%s；本轮预算上限：%.4f credits", state.Request.PermissionMode, state.Request.Budget.MaxCredits))
+	permission := "权限模式：" + state.Request.PermissionMode
+	if !state.Request.localStudio() {
+		permission += fmt.Sprintf("；本轮预算上限：%.4f credits", state.Request.Budget.MaxCredits)
+	}
+	checkpoint.Constraints = append(checkpoint.Constraints, permission)
 	for _, layer := range state.Profile.Layers {
 		if content := strings.TrimSpace(layer.Content); content != "" {
 			checkpoint.UserPreferences = append(checkpoint.UserPreferences, layer.Scope+": "+truncateRunes(content, 2400))

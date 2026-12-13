@@ -148,10 +148,7 @@ func (s *Service) publicSystemChannelCatalog(access *userGroupAccess, intent *Mo
 	if access == nil {
 		return nil, Unauthorized("请先登录")
 	}
-	policy, err := s.creditPolicy()
-	if err != nil {
-		return nil, err
-	}
+	var policy *CreditPolicy
 	channels, err := s.repo.SystemChannels(true)
 	if err != nil {
 		return nil, err
@@ -163,6 +160,14 @@ func (s *Service) publicSystemChannelCatalog(access *userGroupAccess, intent *Mo
 			continue
 		}
 
+		local := channel.ID == studioChannelID && channel.BaseURL == studioInternalURL && studioLocalMode()
+		if !local && policy == nil {
+			value, err := s.creditPolicy()
+			if err != nil {
+				return nil, err
+			}
+			policy = &value
+		}
 		channelModels, err := s.repo.ChannelModels(channel.ID, false)
 		if err != nil {
 			return nil, err
@@ -189,9 +194,14 @@ func (s *Service) publicSystemChannelCatalog(access *userGroupAccess, intent *Mo
 				}
 			}
 
+			if local {
+				cm.PriceTiers = nil
+			}
 			publicModel, sanitizeErr := s.sanitizeChannelModel(&cm)
-			if sanitizeErr == nil {
-				sanitizeErr = s.applyGroupCatalogPricing(policy, access, &cm, &publicModel)
+			if local {
+				publicModel.Available, publicModel.PricingMode, publicModel.PriceLabel = true, "", ""
+			} else if sanitizeErr == nil {
+				sanitizeErr = s.applyGroupCatalogPricing(*policy, access, &cm, &publicModel)
 			}
 			if sanitizeErr != nil {
 				if logging.Every("catalog-omit:"+cm.ID, 10*time.Minute) {

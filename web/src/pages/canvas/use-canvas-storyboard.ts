@@ -32,6 +32,7 @@ import type { Skill } from "@/services/api/skills";
 import { createGenerationTask, waitForGenerationTask } from "@/services/api/task-center";
 import { skillRuntime } from "@/services/skill-runtime";
 import { submitStoryboardTask } from "@/services/storyboard-submission";
+import { useUserStore } from "@/stores/use-user-store";
 import { getActiveUserScope } from "@/lib/user-scope";
 import { modelDisplayName, resolveModelRequestConfig, useConfigStore, useEffectiveConfig } from "@/stores/use-config-store";
 import {
@@ -81,9 +82,10 @@ export function useCanvasStoryboard({
 
     const confirmGenerationSubmission = useCallback((count: number, model: string, taskLabel: string) => new Promise<boolean>((resolve) => {
         if (!count) return resolve(false);
+        const local = useUserStore.getState().user?.studioOwner && resolveModelRequestConfig(effectiveConfig, model).channelId === "ahab-comfy";
         modal.confirm({
             title: `确认提交 ${count} 个${taskLabel}任务`,
-            content: `任务数：${count}；模型：${modelDisplayName(effectiveConfig, model)}。当前没有可用价格数据，将提交 ${count} 个外部模型任务。`,
+            content: local ? `使用${modelDisplayName(effectiveConfig, model)}在本机生成，共 ${count} 个任务。` : `任务数：${count}；模型：${modelDisplayName(effectiveConfig, model)}。当前没有可用价格数据，将提交 ${count} 个外部模型任务。`,
             okText: "确认生成",
             cancelText: "取消",
             centered: true,
@@ -197,7 +199,9 @@ export function useCanvasStoryboard({
                     metadata: { nodeId, ...skillExecution.metadata, studioOperation: "storyboard" },
                 },
             };
-            const managed = Boolean(logicalModelIDForConfig(generationConfig) || resolveModelRequestConfig(generationConfig, generationConfig.model).channelId);
+            const channelId = resolveModelRequestConfig(generationConfig, generationConfig.model).channelId;
+            const local = useUserStore.getState().user?.studioOwner && channelId === "ahab-comfy" && !request.logicalModelId;
+            const managed = !local && Boolean(request.logicalModelId || channelId);
             const task = managed ? await submitStoryboardTask(request, { signal, assertCurrent, confirm: (submission) => new Promise<boolean>((resolve) => {
                 const quote = submission.quote;
                 const dialog = modal.confirm({
@@ -211,7 +215,8 @@ export function useCanvasStoryboard({
                 signal.addEventListener("abort", cancel, { once: true });
                 if (signal.aborted) cancel();
             }) }) : await (async () => {
-                const confirmed = await confirmGenerationSubmission(1, generationConfig.model, `专业拆镜${(scriptNode.metadata?.storyboard?.rows || []).length ? "（替换现有镜头，保留原媒体）" : ""}`);
+                const replacing = Boolean(scriptNode.metadata?.storyboard?.rows?.length);
+                const confirmed = (local && !replacing) || await confirmGenerationSubmission(1, generationConfig.model, `专业拆镜${replacing ? "（替换现有镜头，保留原媒体）" : ""}`);
                 if (!confirmed) return undefined;
                 assertCurrent();
                 return createGenerationTask(request);

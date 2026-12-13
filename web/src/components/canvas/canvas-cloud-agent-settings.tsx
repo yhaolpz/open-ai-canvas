@@ -13,6 +13,7 @@ import AgentMemoryPane from "@/pages/settings/agent-memory-pane";
 import type { AgentPermissionMode, AgentProfileLayer, AgentProfileScope, AgentProfileView, AgentReasoningMode } from "@/services/api/agent";
 import type { Skill, SkillAgentMode } from "@/services/api/skills";
 import type { AiConfig } from "@/stores/use-config-store";
+import { useUserStore } from "@/stores/use-user-store";
 
 const MCPManager = lazy(() => import("@/components/mcp/mcp-manager"));
 
@@ -75,7 +76,7 @@ type AgentSettingsProps = {
 const permissionOptions: Array<{ value: AgentPermissionMode; label: string; short: string; description: string; icon: typeof ShieldCheck; color: string }> = [
     { value: "read_only", label: "只读", short: "只读", description: "只分析和建议", icon: LockKeyhole, color: "var(--status-loading)" },
     { value: "request_approval", label: "请求审批", short: "审批", description: "写入和生成前确认", icon: ShieldCheck, color: "var(--status-warning)" },
-    { value: "auto", label: "自动执行", short: "自动", description: "自动执行已授权操作", icon: CirclePlay, color: "var(--status-success)" },
+    { value: "auto", label: "自动执行", short: "自动", description: "直接提交生成", icon: CirclePlay, color: "var(--status-success)" },
 ];
 
 const contextOptions: Array<{ value: AgentContextKey; label: string; description: string }> = [{ value: "canvas", label: "画布节点目录", description: "每次请求只带节点 id、类型和标题；正文按页读取，不含媒体或未同步修改" }];
@@ -83,7 +84,8 @@ const contextOptions: Array<{ value: AgentContextKey; label: string; description
 export function CanvasCloudAgentSettings(props: AgentSettingsProps) {
     const canUseSkills = useSkillLibraryAccess();
     const [selectedSection, setSection] = useState<SettingsSection>(props.initialSection || "home");
-    const section = !canUseSkills && selectedSection === "skills" ? "home" : selectedSection;
+    const creditsEnabled = useUserStore((state) => state.features.creditsEnabled);
+    const section = (!canUseSkills && selectedSection === "skills") || (!creditsEnabled && selectedSection === "budget") ? "home" : selectedSection;
     const [skillTab, setSkillTab] = useState<"installed" | "market">("installed");
     const [mcpTab, setMcpTab] = useState<AgentMCPSettingsTab>(props.initialMcpTab || "connections");
     const { theme } = props;
@@ -123,6 +125,7 @@ export function CanvasCloudAgentSettings(props: AgentSettingsProps) {
 }
 
 function SettingsHome({ props, theme, onOpen }: { props: AgentSettingsProps; theme: CanvasTheme; onOpen: (section: SettingsSection) => void }) {
+    const creditsEnabled = useUserStore((state) => state.features.creditsEnabled);
     const canUseSkills = useSkillLibraryAccess();
     const thinking = modelCapabilityConfigFor(props.config, props.selectedModel).text?.thinking || LEGACY_TEXT_THINKING_CONFIG;
     return (
@@ -176,7 +179,8 @@ function SettingsHome({ props, theme, onOpen }: { props: AgentSettingsProps; the
                     })}
                 </div>
                 <p className="mt-2 text-xs leading-5" style={{ color: theme.node.muted }}>
-                    新对话默认自动执行已授权的画布操作。图片、视频会先生成草稿，确认后再提交任务。
+                    只读时不生成。请求审批时，提交前请你确认。自动执行时，图片、视频和音频直接生成，批量任务也无需逐项确认。
+                    {creditsEnabled ? "付费任务会按本轮预算直接提交。" : null}
                 </p>
             </section>
             <section>
@@ -349,7 +353,7 @@ function ProfileWorkspace({ props, theme }: { props: AgentSettingsProps; theme: 
             <div className="rounded-xl p-4" style={{ background: theme.node.fill }}>
                 <div className="text-sm font-semibold">长期偏好文档</div>
                 <p className="mt-2 text-xs leading-5" style={{ color: theme.node.muted }}>
-                    这里定义 Agent 的长期工作习惯、语气和输出结构。它不会增加工具、节点、预算或审批权限；安全契约始终由服务端代码控制。
+                    这里定义 Agent 的长期工作习惯、语气和输出结构。长期偏好不会改变可用工具或执行权限。
                 </p>
             </div>
             <div className="mt-4 flex gap-1 rounded-xl p-1" style={{ background: theme.node.fill }}>
