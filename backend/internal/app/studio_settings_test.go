@@ -155,6 +155,40 @@ func TestStudioFlowOptions(t *testing.T) {
 	}
 }
 
+func TestStudioDramaTailReference(t *testing.T) {
+	for _, flow := range []int{1, 2, 3, 4} {
+		key := fmt.Sprintf("ahab-video-%d", flow)
+		in := canvasGenerationInput{
+			Mode: "video", Metadata: map[string]any{}, studioSystem: "{{mode_instruction}}",
+			Config:          providerConfig{Model: key, Size: "9:16", VQuality: "480p", VideoSeconds: "5"},
+			ReferenceImages: []providerMedia{{ID: "first-frame", Role: "reference_image"}, {ID: "cast:actor"}},
+		}
+		request := DramaSegmentRequest{TailFrameAsReference: true, Header: dramaTailReferenceHeader,
+			References: []DramaSegmentReference{{CastID: "actor", Label: "参考图1", Sent: true}}}
+		in.Prompt = request.submissionPrompt(model.DramaSegment{VideoPrompt: "参考图1的人物起身。"}, in.Metadata)
+		g, err := studioBuild(studioFlows()[key], key, in, []string{"tail.png", "character.png"})
+		if err != nil {
+			t.Fatal(key, err)
+		}
+		v := g[[]string{"", "20", "172", "72", "72"}[flow]].Inputs
+		opt := g["optimize"].Inputs
+		if opt["mode"] != "reference" || opt["reference_tags"] != "<Picture 1> <Picture 2>" ||
+			opt["natural_prompt"] != "以参考图1作为本段的开场参考。\n\n参考图2的人物起身。" ||
+			fmt.Sprint(v["ref_images.ref_image_0"]) != "[reference0 0]" || fmt.Sprint(v["ref_images.ref_image_1"]) != "[reference1 0]" ||
+			v["first_frame"] != nil || g["guide0"].Inputs != nil {
+			t.Fatal(key, "tail and character must remain ordered references", v, opt)
+		}
+	}
+	in := canvasGenerationInput{ReferenceImages: []providerMedia{{Role: "reference_image"}}}
+	if p, err := planStudioPictures(in, 1, 2, studioVideoOptions{}); err != nil || p.first != -1 || len(p.refs) != 1 {
+		t.Fatal("explicit reference must not become a pi first frame", p, err)
+	}
+	in.ReferenceImages[0].Role = "unknown"
+	if _, err := planStudioPictures(in, 1, 2, studioVideoOptions{}); err == nil {
+		t.Fatal("unknown role accepted")
+	}
+}
+
 func TestStudioPictureInputs(t *testing.T) {
 	for _, flow := range []int{1, 2, 3, 4} {
 		key := fmt.Sprintf("ahab-video-%d", flow)

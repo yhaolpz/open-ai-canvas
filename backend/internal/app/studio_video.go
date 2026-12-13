@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+
+	"yingce/backend/internal/production"
 )
 
 type studioVideoOptions struct {
@@ -86,7 +88,7 @@ func planStudioPictures(in canvasGenerationInput, n, flow int, o studioVideoOpti
 				return p, fmt.Errorf("图 %d 和图 %d 都是尾帧，请只保留一张尾帧", p.last+1, i+1)
 			}
 			p.last = i
-		case "", "reference":
+		case "", "reference", "reference_image": // 短剧续接时，上一段尾帧也可作为普通参考图。
 			p.refs = append(p.refs, i)
 		default:
 			return p, fmt.Errorf("图 %d 的用途无效", i+1)
@@ -178,6 +180,36 @@ func (p studioPicturePlan) bind(g studioGraph, source, vae string, flow int, ima
 		inputs[field] = g.attach("guide"+strconv.Itoa(anchor.i), "MiniMaxH3AddGuide", sv{"positive": inputs[field], "latent": wire(source, 1), "frame_idx": anchor.frame, "vae": wire(vae, 0), "image": im})
 	}
 	return mode, tags, "\n\n本次图片用途已确定，用户描述中的图片编号以此映射为准。" + strings.Join(notes, "。") + "。仅使用实际分配的素材标签。保留画面起止要求，不要输出编号对照表。", nil
+}
+
+// 短剧用参考图0标记续接尾帧。内置工作流按实际传图顺序从 1 编号，
+// 仅在构图时按媒体 ID 一次性重排，保留编辑器里的原始编号。
+func studioDramaVideoPrompt(in canvasGenerationInput) string {
+	raw, ok := in.Metadata[dramaReferenceBindingsKey]
+	if !ok || len(in.ReferenceImages) == 0 {
+		return in.Prompt
+	}
+	var bindings []dramaReferenceBinding
+	data, err := json.Marshal(raw)
+	if err != nil || json.Unmarshal(data, &bindings) != nil {
+		return in.Prompt
+	}
+	byID := make(map[string]string, len(in.ReferenceImages))
+	for i, img := range in.ReferenceImages {
+		if img.ID != "" {
+			byID[img.ID] = fmt.Sprintf("参考图%d", i+1)
+		}
+	}
+	replacements := make(map[string]string, len(bindings))
+	for _, binding := range bindings {
+		if label := byID[binding.MediaID]; label != "" {
+			replacements[binding.Label] = label
+		}
+	}
+	if len(replacements) == 0 {
+		return in.Prompt
+	}
+	return production.RewriteReferenceTokens(in.Prompt, replacements)
 }
 
 func studioVideoGraph(g studioGraph, pika json.RawMessage, key string, in canvasGenerationInput, files []string) (studioGraph, error) {
@@ -311,6 +343,7 @@ func studioVideoGraph(g studioGraph, pika json.RawMessage, key string, in canvas
 		v["ref_audios.ref_audio_"+s] = audio
 		tags = append(tags, fmt.Sprintf("<Audio %d>", i+1))
 	}
+	in.Prompt = studioDramaVideoPrompt(in)
 	v["prompt"] = in.Prompt
 	if studioConvertH3(in) {
 		system := in.studioSystem
