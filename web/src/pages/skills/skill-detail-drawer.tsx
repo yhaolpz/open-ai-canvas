@@ -5,12 +5,12 @@ import { Tooltip } from "@/components/ui/base/tooltip";
 
 import { SegmentedControl } from "@/components/ui/base/segmented-control";
 import type { DataNode } from "antd/es/tree";
-import { Check, ChevronRight, Code2, ExternalLink, File, FileArchive, FileCode2, FileImage, FileText, Folder, FolderOpen, Heart, Info, Pencil, Plus, RefreshCw, Users } from "lucide-react";
+import { Check, ChevronRight, Code2, ExternalLink, File, FileArchive, FileCode2, FileImage, FileText, Folder, FolderOpen, Heart, Info, Pencil, Plus, RefreshCw } from "lucide-react";
 import { Fragment, useEffect, useMemo, useState, type MouseEvent, type ReactNode } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 
-import { formatSkillCount, formatSkillDate, skillCategoryLabel } from "@/pages/skills/skill-catalog";
+import { formatSkillDate, skillCategoryLabel } from "@/pages/skills/skill-catalog";
 import { useSkillAdministrationAccess } from "@/lib/skill-access";
 import { splitSkillFrontmatter, type SkillFrontmatter } from "@/pages/skills/skill-frontmatter";
 import { SkillShowcaseCover } from "@/pages/skills/skill-showcase-cover";
@@ -224,10 +224,6 @@ export function SkillDetailModal({
                                 )}
                             </div>
                             <div className="skill-package-sidebar-footer">
-                                <span className="inline-flex items-center gap-1">
-                                    <Users className="size-3.5" />
-                                    {formatSkillCount(skill.addedCount)} 人加入
-                                </span>
                                 <span>{skill.isPrivate ? "仅自己可见" : "公开"}</span>
                             </div>
                         </aside>

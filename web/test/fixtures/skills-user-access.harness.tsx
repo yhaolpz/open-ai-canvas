@@ -149,6 +149,12 @@ test("普通用户能在真实技能页浏览正文，旧技能所有者也没�
         ),
     );
     expect(host.textContent).toContain("已有技能");
+    expect(host.textContent).toContain("最新发布");
+    expect(host.textContent).not.toContain("最多加入");
+    expect(host.querySelector(".skill-tile-footer")?.textContent).not.toContain("人加入");
+    const favorite = host.querySelector('.skill-tile button[aria-label="收藏"]');
+    expect(favorite?.getAttribute("aria-pressed")).toBe("false");
+    expect(favorite?.textContent).toBe("");
     expect(host.textContent).toContain("按行业推荐");
     expect(host.textContent).not.toContain("安装技能");
     expect(host.querySelector(".skill-tile-edit")).toBeNull();
@@ -156,6 +162,7 @@ test("普通用户能在真实技能页浏览正文，旧技能所有者也没�
     await act(async () => host.querySelector<HTMLButtonElement>('button[title="已有技能"]')!.click());
     const detail = document.querySelector(".skill-package-shell")!;
     expect(detail.textContent).toContain("工作法正文");
+    expect(detail.textContent).not.toContain("人加入");
     expect(detail.querySelector('button[aria-label="放大查看技能展示图"]')).toBeNull();
     expect(detail.querySelector('button[aria-label="收藏"]')?.getAttribute("aria-pressed")).toBe("false");
     expect(detail.querySelector<HTMLButtonElement>('button[aria-label="我的技能"]')?.disabled).toBe(true);
@@ -380,6 +387,7 @@ test("技能卡片和详情显示首张图片，封面加载失败时仍可打�
         ),
     );
     const card = Array.from(host.querySelectorAll(".skill-tile")).find((tile) => tile.querySelector(".skill-tile-open")?.textContent === catalogSkill.skillName)!;
+    expect(card.querySelector('button[aria-label="取消收藏"]')?.getAttribute("aria-pressed")).toBe("true");
     const cardImage = card.querySelector("img")!;
     expect(cardImage.getAttribute("src")).toBe(cover.showcaseUrl);
     expect(cardImage.getAttribute("loading")).toBe("lazy");

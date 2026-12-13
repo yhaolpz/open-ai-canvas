@@ -28,7 +28,6 @@ import {
     Sparkles,
     Trash2,
     UserRound,
-    Users,
     Info,
     LayoutGrid,
     Store,
@@ -81,7 +80,6 @@ const scopeOptions: { label: string; value: SkillScope; icon: LucideIcon }[] = [
     { label: "我的收藏", value: "favorites", icon: Heart },
 ];
 
-
 /* 分类图标映射：左侧导航里的分类图标，未知分类回退 Boxes。 */
 const categoryIcons: Record<string, LucideIcon> = {
     drama: Clapperboard,
@@ -92,8 +90,8 @@ const categoryIcons: Record<string, LucideIcon> = {
 };
 const categoryIconOf = (value: string) => categoryIcons[value] ?? Boxes;
 
+const defaultSort: SkillSort = "new";
 const sortOptions: { label: string; value: SkillSort }[] = [
-    { label: "最多加入", value: "popular" },
     { label: "最新发布", value: "new" },
     { label: "最近更新", value: "updated" },
 ];
@@ -117,7 +115,7 @@ function BuiltinSkillsPage() {
     const query = search.trim().toLocaleLowerCase();
     const covers: Readonly<Record<string, string>> = builtinSkillCovers;
     const visibleSkills = builtinSkills.filter(({ name, description }) => `${name} ${description}`.toLocaleLowerCase().includes(query));
-    const instruction = selectedSkill ? builtinSkillEntries[selectedSkill.key] ?? "" : "";
+    const instruction = selectedSkill ? (builtinSkillEntries[selectedSkill.key] ?? "") : "";
     const copySkill = async () => {
         try {
             await navigator.clipboard.writeText(instruction);
@@ -142,7 +140,9 @@ function BuiltinSkillsPage() {
                         return (
                             <article key={skill.key} className="product-collection-card skill-tile relative" data-accent={skillAccent(skill.category)}>
                                 <div className="skill-tile-head">
-                                    <span className="skill-tile-glyph" aria-hidden="true">{skillGlyph(skill.name)}</span>
+                                    <span className="skill-tile-glyph" aria-hidden="true">
+                                        {skillGlyph(skill.name)}
+                                    </span>
                                     <div className="skill-tile-heading">
                                         <h3 className="skill-tile-name">{skill.name}</h3>
                                         <span className="skill-tile-chip">{skillCategoryLabel(skill.category)}</span>
@@ -169,13 +169,10 @@ function BuiltinSkillsPage() {
                 onCancel={() => setSelectedSkill(null)}
                 width={760}
                 footer={[
-                    <Button key="copy" disabled={!instruction} onClick={() => void copySkill()}>复制技能正文</Button>,
-                    <Button
-                        key="use"
-                        type="primary"
-                        disabled={!instruction}
-                        onClick={() => navigate("/", { state: { skillDraft: `请按以下技能处理我的创作需求。\n\n${instruction}\n\n我的创作需求：\n` } })}
-                    >
+                    <Button key="copy" disabled={!instruction} onClick={() => void copySkill()}>
+                        复制技能正文
+                    </Button>,
+                    <Button key="use" type="primary" disabled={!instruction} onClick={() => navigate("/", { state: { skillDraft: `请按以下技能处理我的创作需求。\n\n${instruction}\n\n我的创作需求：\n` } })}>
                         用于创作
                     </Button>,
                 ]}
@@ -186,7 +183,9 @@ function BuiltinSkillsPage() {
                         <AIMessageMarkdown>{instruction}</AIMessageMarkdown>
                     </div>
                 ) : (
-                    <p role="status" className="text-sm text-muted-foreground">暂时无法读取技能正文。</p>
+                    <p role="status" className="text-sm text-muted-foreground">
+                        暂时无法读取技能正文。
+                    </p>
                 )}
             </AppModal>
         </WorkspacePage>
@@ -199,7 +198,7 @@ function AccountSkillsPage() {
     const { message, modal } = App.useApp();
     const navigate = useNavigate();
     const [scope, setScope] = useState<SkillScope>("public");
-    const [sort, setSort] = useState<SkillSort>("popular");
+    const [sort, setSort] = useState<SkillSort>(defaultSort);
     const [search, setSearch] = useState("");
     const debouncedSearch = useDebouncedValue(search, 250);
     const [tag, setTag] = useState("all");
@@ -343,13 +342,13 @@ function AccountSkillsPage() {
             ? skillCategoryLabel(tag, categories)
             : scopeLabel;
     const categoryFiltered = isLibraryScope ? libraryCategoryId !== "all" : Boolean(platformCategory) || tag !== "all";
-    const filtersActive = Boolean(search || categoryFiltered || sort !== "popular");
+    const filtersActive = Boolean(search || categoryFiltered || sort !== defaultSort);
     const resetFilters = useCallback(() => {
         setSearch("");
         setTag("all");
         setPlatformCategory("");
         setLibraryCategoryId("all");
-        setSort("popular");
+        setSort(defaultSort);
         setPage(1);
     }, []);
 
@@ -903,8 +902,7 @@ function AccountSkillsPage() {
 }
 
 /**
- * 技能卡：分类色字形 tile + 名称（最多两行）+ 作者行，两行简介，底部是带标签的统计
- * （likeCount = 收藏数，addedCount = 加入技能库的人数）。
+ * 技能卡只显示自己的收藏和加入状态。
  * 整卡由名称按钮的伸展点击区打开详情；右上角常显紧凑的加入开关，编辑/更多在底部 hover 出现。
  */
 function SkillCard({
@@ -942,7 +940,7 @@ function SkillCard({
     const libraryCategoryLabel = currentLibraryCategory?.name || (skill.libraryCategoryId ? "已归类" : "未分类");
     const author = skill.effectiveUser.name || "未知用户";
     const workbenchLabel = skill.sourceType === "github" ? "在工作台查看" : "在工作台编辑";
-    const likeLabel = `${skill.isLike ? "取消收藏" : "收藏"}，${skill.likeCount} 人已收藏`;
+    const likeLabel = skill.isLike ? "取消收藏" : "收藏";
     const menuItems = [
         { key: "detail", label: "查看详情" },
         ...(canManage
@@ -1004,13 +1002,8 @@ function SkillCard({
                 <Tooltip title={likeLabel}>
                     <button type="button" disabled={loading} className="skill-tile-stat is-like" aria-pressed={skill.isLike} aria-label={likeLabel} onClick={onLike}>
                         <Heart aria-hidden="true" />
-                        <span>{formatSkillCount(skill.likeCount)}</span>
                     </button>
                 </Tooltip>
-                <span className="skill-tile-stat" title={`${skill.addedCount} 人已加入技能库`}>
-                    <Users aria-hidden="true" />
-                    <span>{formatSkillCount(skill.addedCount)} 人加入</span>
-                </span>
                 {/* 次要操作：hover / focus-within 显示，触屏常显；菜单展开时保持可见。 */}
                 <div className="skill-tile-actions">
                     {canManage ? (
