@@ -7096,7 +7096,6 @@
 /* ===== 自动制作轨迹 ===== */
 .drama-run-trace {
     --trace-tone: var(--drama-warn);
-    container: drama-trace / inline-size;
     min-width: 0;
     overflow: hidden;
     border: 1px solid var(--drama-line);
@@ -7212,13 +7211,13 @@
 }
 .drama-run-trace-panel {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(220px, 28%);
+    grid-template-columns: minmax(0, 1.2fr) minmax(220px, 0.8fr);
     gap: var(--space-4);
     padding: 0 var(--space-4) var(--space-4);
 }
 .drama-run-trace-plan {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr) repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: var(--space-2);
 }
 .drama-run-trace-step {
@@ -7238,10 +7237,6 @@
 }
 .drama-run-trace-step.is-active {
     --step-tone: var(--trace-tone);
-}
-.drama-run-trace-step.is-assets.is-active,
-.drama-run-trace:is([data-action="blocked"], [data-action="retry_failed"]) .drama-run-trace-step.is-active {
-    --step-tone: var(--drama-run);
 }
 .drama-run-trace-step.is-done {
     --step-tone: var(--drama-ok);
@@ -7322,11 +7317,6 @@
     font-weight: 600;
     white-space: nowrap;
 }
-.drama-run-trace-step.is-assets :is(.drama-run-trace-step-state, small) {
-    white-space: normal;
-    overflow-wrap: anywhere;
-    font-variant-numeric: tabular-nums;
-}
 .drama-run-trace-summary {
     display: grid;
     align-content: center;
@@ -7368,13 +7358,7 @@
     color: var(--foreground);
     font-variant-numeric: tabular-nums;
 }
-@container drama-trace (max-width: 940px) {
-    .drama-run-trace-panel {
-        grid-template-columns: minmax(0, 1fr);
-        gap: var(--space-2);
-    }
-}
-@container drama-trace (max-width: 720px) {
+@media (max-width: 720px) {
     .drama-run-trace-bar {
         flex-wrap: wrap;
     }
@@ -7387,13 +7371,14 @@
     .drama-run-trace-primary {
         min-height: 36px;
     }
+    .drama-run-trace-panel {
+        grid-template-columns: 1fr;
+        gap: var(--space-2);
+    }
 }
-@container drama-trace (max-width: 620px) {
+@media (max-width: 520px) {
     .drama-run-trace-plan {
         grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-    .drama-run-trace-step:last-child {
-        grid-column: 1 / -1;
     }
     .drama-run-trace-step:nth-child(even) .drama-run-trace-step-rail::after {
         display: none;
@@ -7403,15 +7388,6 @@
         justify-items: end;
         gap: 0;
         font-size: var(--fs-label);
-    }
-}
-@container drama-trace (max-width: 300px) {
-    .drama-run-trace-plan {
-        grid-template-columns: minmax(0, 1fr);
-    }
-    .drama-run-trace-copy strong {
-        white-space: normal;
-        overflow-wrap: anywhere;
     }
 }
 @media (prefers-reduced-motion: reduce) {
