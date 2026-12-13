@@ -151,9 +151,10 @@ func defaultPromptDefinitions() []PromptOperationDefinition {
 		},
 		{
 			Operation: OperationShortDramaOutline, Label: "短剧大纲", Category: "项目", OutputType: "json", SchemaKey: "short-drama-outline/v1",
-			Description:    "根据一句话故事生成短剧标题、简介和章节正文，供项目创建导入。",
-			Variables:      []PromptTemplateVariable{{Label: "章节数量", Placeholder: "{{章节数量}}"}, {Label: "叙事结构", Placeholder: "{{叙事结构}}"}, {Label: "每章字数", Placeholder: "{{每章字数}}"}, {Label: "叙事视角", Placeholder: "{{叙事视角}}"}, {Label: "整体基调", Placeholder: "{{整体基调}}"}, {Label: "角色规模", Placeholder: "{{角色规模}}"}, {Label: "章节篇幅", Placeholder: "{{章节篇幅}}"}},
-			DefaultContent: `你是短剧编剧。根据用户的一句话故事，生成一部短剧的标题、一句话简介和 {{章节数量}} 个章节。生成要求：叙事采用{{叙事结构}}结构，每章约 {{每章字数}} 字，使用{{叙事视角}}视角，整体基调{{整体基调}}，主要角色约 {{角色规模}}，章节篇幅{{章节篇幅}}。`,
+			Description: "根据想法或故事梗概生成短剧标题、简介和章节正文，供项目创建导入。",
+			Variables:   []PromptTemplateVariable{{Label: "章节数量", Placeholder: "{{章节数量}}"}, {Label: "叙事结构", Placeholder: "{{叙事结构}}"}, {Label: "每章字数", Placeholder: "{{每章字数}}"}, {Label: "叙事视角", Placeholder: "{{叙事视角}}"}, {Label: "整体基调", Placeholder: "{{整体基调}}"}, {Label: "角色规模", Placeholder: "{{角色规模}}"}, {Label: "章节篇幅", Placeholder: "{{章节篇幅}}"}},
+			DefaultContent: `你是短剧编剧。根据用户的想法或故事梗概，生成一部短剧的标题、一句话简介和 {{章节数量}} 个章节。生成要求：叙事采用{{叙事结构}}结构，每章约 {{每章字数}} 字，使用{{叙事视角}}视角，整体基调{{整体基调}}，主要角色约 {{角色规模}}，章节篇幅{{章节篇幅}}。
+每章正文写出可拍的场景。对手戏中，用简短自然的问答或交锋推动情节，写出对方的回应和随后的行动。以约 300 字的故事为例，有人物互动时可安排 4 至 6 句短对白，分散在关键转折处。用中文引号标出对白，写清每句的说话人。人物独处、无声戏或用户要求少说话时，用动作和表情推进，不强加对白。`,
 		},
 		{
 			Operation: OperationSkillDraft, Label: "技能草稿", Category: "技能", OutputType: "json", SchemaKey: "skill-draft/v1",
@@ -403,7 +404,8 @@ func characterExtractProtectedContext(values map[string]string) string {
 	}, "\n\n")
 }
 
-var studioEnglishV1 = map[string]string{
+var legacyDefaultV1SHA256 = map[string]string{
 	OperationStudioH3System:    "592bd94b3f92ae80b6df58a1689c9ec3f0786bbd7c9f8e4e0ecdaa254a011d37",
 	OperationStudioBoardSystem: "5108167269ea2c9aa4b0b7da3b4be56881915fb11fe8595b409eea3ee5f9c8ef",
+	OperationShortDramaOutline: "88cb88e97a22e5d7a856301490b49b2c08ec92d9ed654bb8c842dcab6a6ff113",
 }

@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 	"yingce/backend/internal/model"
+	"yingce/backend/internal/production"
 	"yingce/backend/internal/prompts"
 )
 
@@ -39,6 +40,12 @@ func TestStudioPromptRouting(t *testing.T) {
 		return ""
 	}
 	b := canvasGenerationInput{Mode: "text", Config: providerConfig{Model: "ahab-qwen38"}, Metadata: sv{"promptTemplateOperation": promptOperationStoryboardPlan}, Prompt: "分成两镜"}
+	run := dramaRun{project: &model.Project{ID: "studio-drama"}}
+	script := b
+	script.Metadata = run.metadata(&model.DramaJob{Kind: model.DramaJobScript, ID: "script-job"})
+	script.Prompt = "用户原文只应进入任务消息"
+	adapted := production.ScriptSystemPrompt(production.SourceNovel, production.NovelDialogueAdapted)
+	script.Config.SystemPrompt = adapted
 	v := canvasGenerationInput{Mode: "video", Config: providerConfig{Model: "ahab-video-1"}, Prompt: "一片叶子"}
 	for op, in := range map[string]canvasGenerationInput{prompts.OperationStudioBoardSystem: b, prompts.OperationStudioH3System: v} {
 		orig := test(in, user.ID)
@@ -54,6 +61,11 @@ func TestStudioPromptRouting(t *testing.T) {
 			if !strings.Contains(got, "QA-"+op) || strings.Contains(got, orig[:50]) != (mode == "append") || test(in, "isolation") != orig {
 				t.Fatal(op, mode, got)
 			}
+			if op == prompts.OperationStudioBoardSystem {
+				if system := test(script, user.ID); !strings.HasPrefix(system, got) || !strings.HasSuffix(system, adapted) {
+					t.Fatalf("lost storyboard customization or drama dialogue rules (%s): %s", mode, system)
+				}
+			}
 		}
 		if e := s.ResetUserPromptCustomization(user, op); e != nil || test(in, user.ID) != orig {
 			t.Fatal(e)
@@ -64,9 +76,33 @@ func TestStudioPromptRouting(t *testing.T) {
 		t.Fatal("double conversion")
 	}
 	b.Metadata = sv{"studioOperation": "storyboard"}
-	if got := test(b, user.ID); !strings.Contains(got, "你是短剧分镜导演") {
+	board := test(b, user.ID)
+	if !strings.Contains(board, "你是短剧分镜导演") {
 		t.Fatal("canvas board missing system")
 	}
+	for _, rules := range []string{
+		adapted,
+		production.ScriptSystemPrompt(production.SourceNovel, production.NovelDialogueVerbatim),
+		production.ScriptSystemPrompt(production.SourceScript, ""),
+		production.ScriptSystemPrompt(production.SourceStoryboard, ""),
+	} {
+		script.Config.SystemPrompt = rules
+		got := test(script, user.ID)
+		if !strings.HasPrefix(got, board) || !strings.Contains(got, "本轮对白模式") || !strings.HasSuffix(got, rules) || strings.Contains(got, script.Prompt) {
+			t.Fatalf("wrong script system: %s", got)
+		}
+	}
+	for _, other := range []string{"", dramaSkillReaderSystem, adapted + script.Prompt} {
+		script.Config.SystemPrompt = other
+		if test(script, user.ID) != board {
+			t.Fatal("skill selection or untrusted text changed the storyboard system")
+		}
+	}
+	b.Config.SystemPrompt = adapted
+	if test(b, user.ID) != board {
+		t.Fatal("ordinary canvas received drama instructions")
+	}
+	b.Config.SystemPrompt = ""
 	b.Metadata = nil
 	ctx := context.WithValue(context.Background(), mediaExecutionTaskKey{}, model.Task{Operation: "storyboard"})
 	if !studioStoryboardTask(ctx, b) || studioJobCode(ctx, b, nil) != 2 {

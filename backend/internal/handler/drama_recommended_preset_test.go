@@ -61,8 +61,11 @@ func TestDramaRecommendedSettingsAcrossAccountsAndCreation(t *testing.T) {
 	if err := json.Unmarshal(preset, &expected); err != nil {
 		t.Fatal(err)
 	}
-	if actual.Storyboard != expected.Settings.Storyboard || actual.Storyboard.SegmentMode != "auto" || actual.Storyboard.Pacing != "standard" || actual.Storyboard.CameraMotion != 3 || actual.Storyboard.SpeechRate != 4 || actual.Storyboard.LineSeconds != 4.5 || actual.EpisodeSeconds != 85 || actual.NovelDialogueMode != "adapted" || actual.EpisodeMode != "chapter" || actual.ChaptersPerEpisode != 1 || actual.MediaMode != "manual" || actual.ReviewMode != "every" || actual.VideoContinuity != "scene_tail" || actual.SoundMode != "on_set" {
+	if actual.Storyboard != expected.Settings.Storyboard || actual.Storyboard.SegmentMode != "auto" || actual.Storyboard.Pacing != "standard" || actual.Storyboard.CameraMotion != 3 || actual.EpisodeSeconds != 85 || actual.NovelDialogueMode != "adapted" || actual.EpisodeMode != "chapter" || actual.ChaptersPerEpisode != 1 || actual.MediaMode != "manual" || actual.ReviewMode != "every" || actual.VideoContinuity != "scene_tail" || actual.SoundMode != "on_set" {
 		t.Fatalf("new work did not inherit the displayed preset: %+v", actual)
+	}
+	if board := actual.Storyboard; board.Dialogue != "custom" || board.SpeechRate != 4 || board.LineSeconds != 4 || board.LineMaxRunes != 14 || board.LinePauseMs != 500 || board.LineTarget(actual.EpisodeSeconds) != 21 {
+		t.Fatalf("unexpected default dialogue timing: %+v", board)
 	}
 	const workflow = "yingce-short-drama-workflow"
 	if actual.BibleSkill == nil || actual.BibleSkill.SkillID != "zen-drama-assets" || actual.ScriptSkill == nil || actual.ScriptSkill.SkillID != workflow || actual.ScriptSkill.Path != "references/studio-storyboard.md" || actual.PromptSkill == nil || actual.PromptSkill.SkillID != workflow || actual.PromptSkill.Path != "references/studio-segment-prompt.md" || actual.PlanSkill != nil {
@@ -71,7 +74,7 @@ func TestDramaRecommendedSettingsAcrossAccountsAndCreation(t *testing.T) {
 	request["name"], request["budgetMicrocredits"], request["episodeMode"] = "车站", 27000, "auto"
 	request["settings"] = gin.H{
 		"models": gin.H{"text": gin.H{"logicalModelId": "text-choice"}}, "episodeSeconds": 64,
-		"promptSkill": nil, "scriptSkill": gin.H{"skillId": "zen-drama-assets"}, "bibleSkill": gin.H{}, "storyboard": gin.H{"cameraMotion": 8, "pacing": "relaxed"},
+		"promptSkill": nil, "scriptSkill": gin.H{"skillId": "zen-drama-assets"}, "bibleSkill": gin.H{}, "storyboard": gin.H{"cameraMotion": 8, "pacing": "relaxed", "lineSeconds": 4.5, "lineMaxRunes": 16},
 	}
 	custom := readWork(call(http.MethodPost, "", "reader", request, http.StatusOK))
 	actual = custom.Production.Settings
@@ -80,6 +83,9 @@ func TestDramaRecommendedSettingsAcrossAccountsAndCreation(t *testing.T) {
 	}
 	if actual.Models.Text.LogicalModelID != "text-choice" {
 		t.Fatalf("user model choice lost: %+v", actual.Models)
+	}
+	if actual.Storyboard.LineSeconds != 4.5 || actual.Storyboard.LineMaxRunes != 16 {
+		t.Fatalf("custom dialogue timing was replaced by the recommendation: %+v", actual.Storyboard)
 	}
 	request["settings"] = gin.H{"episodeMode": "chapter", "chaptersPerEpisode": 2}
 	replaced := readWork(call(http.MethodPut, "/"+custom.Project.ID+"/draft", "reader", request, http.StatusOK))

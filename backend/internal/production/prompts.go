@@ -293,7 +293,7 @@ func ScriptSystemPrompt(sourceFormat, novelDialogueMode string) string {
 	role := "你是短剧导演兼分镜师。你把单集素材拆成可直接拍摄的镜头表，写清每镜的起幅与变化。"
 	if NormalizeSourceFormat(sourceFormat) == SourceNovel {
 		if novelDialogueMode == NovelDialogueAdapted {
-			return role + "依据原文事实把小说写成可表演的场次。对白允许口语化，每句提供可核对的原文出处，保持人物动机、信息边界和事件因果。" + jsonOnly
+			return role + "依据原文事实把小说写成可表演的场次。可以把叙述中人物已知的事实、意图或决定改写成简短对白。对白允许口语化，每句提供可核对的原文出处，保持人物动机、信息边界和事件因果。" + jsonOnly
 		}
 		return role + "小说按本集时长选取能推进冲突的情节，入选台词逐字摘自原文。用表演与画面承接叙述，计算对白和动作实际占用的时间。" + jsonOnly
 	}
@@ -374,6 +374,9 @@ func ScriptPrompt(ctx ScriptContext) string {
 	b.WriteString("基础造型直接使用角色本体；只有原文明示换装且外观与基础造型不同，才允许在 cast 里新增 kind=look，禁止重复创建默认或首次登场造型。\n")
 	b.WriteString(settings.Storyboard.PromptRules(settings.EpisodeSeconds, ctx.Segment, format))
 	if format == SourceNovel {
+		if settings.NovelDialogueMode == NovelDialogueAdapted {
+			b.WriteString(settings.Storyboard.adaptedDialogueGuide())
+		}
 		fmt.Fprintf(&b, "时间预算：本集以约 %d 秒为目标，最多 %d 秒，无需凑整。各镜时长相加与按所选视频模型逐段向上取档后的总秒数都应在这个预算内。镜头节奏、时长和取材范围优先于写作技能。先给冲突与结果预留时间，写完检查每句对白能否说完，再交付镜头。\n", settings.EpisodeSeconds, settings.EpisodeSeconds+episodeTimingAllowanceSeconds(settings.EpisodeSeconds))
 		b.WriteString(segmentBudgetGuide(settings.EpisodeSeconds, ctx.Segment, ctx.VideoDurations))
 		b.WriteString("保留原文的因果和信息揭示顺序，选择值得展开的场次，并交代它对后续剧情的影响。\n")

@@ -94,7 +94,7 @@ func (s *Service) EnsureDefaultPromptTemplates() error {
 		}
 		if count > 0 {
 			// Upgrade only untouched, bundled v1 prompts. Never overwrite user edits.
-			if fingerprint, ok := studioEnglishV1[definition.Operation]; ok {
+			if fingerprint, ok := legacyDefaultV1SHA256[definition.Operation]; ok {
 				active, err := s.repo.ActivePromptTemplate(definition.Operation)
 				if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
 					return err

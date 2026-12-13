@@ -35,6 +35,35 @@ func TestAdaptedNovelRequiresLiteralSourceAnchors(t *testing.T) {
 	}
 }
 
+func TestAdaptedDialogueGuidanceRespectsSourceAndPacing(t *testing.T) {
+	ctx := ScriptContext{SourceFormat: SourceNovel, Settings: Settings{
+		NovelDialogueMode: NovelDialogueAdapted,
+		Storyboard:        StoryboardSettings{Dialogue: DialogueCustom, SpeechRate: 4, LineSeconds: 4, LineMaxRunes: 14, LinePauseMs: 500},
+	}}
+	prompt := ScriptPrompt(ctx)
+	for _, want := range []string{"每 4 秒一句", "12 秒左右的交锋约 3 句", "另一方回应", "sourceQuote 必须逐字连续摘录", "尊重原文的无声要求"} {
+		if !strings.Contains(prompt, want) {
+			t.Errorf("missing dialogue direction %q", want)
+		}
+	}
+	ctx.Settings.Storyboard.Pacing = PacingSlow
+	if !strings.Contains(ScriptPrompt(ctx), "12 秒左右的交锋约 2 句") {
+		t.Error("slow shots should leave space for the performance")
+	}
+	for _, tc := range []struct{ format, mode, density string }{
+		{SourceScript, NovelDialogueAdapted, DialogueDense},
+		{SourceStoryboard, NovelDialogueAdapted, DialogueDense},
+		{SourceNovel, NovelDialogueVerbatim, DialogueDense},
+		{SourceNovel, NovelDialogueAdapted, DialogueSparse},
+		{SourceNovel, NovelDialogueAdapted, DialogueStandard},
+	} {
+		ctx.SourceFormat, ctx.Settings.NovelDialogueMode, ctx.Settings.Storyboard.Dialogue = tc.format, tc.mode, tc.density
+		if strings.Contains(ScriptPrompt(ctx), "【人物对白】") {
+			t.Errorf("unexpected dialogue boost for %+v", tc)
+		}
+	}
+}
+
 func TestPlanAndScriptReadTheSameChapterTail(t *testing.T) {
 	source := []Chapter{{Index: 1, Text: strings.Repeat("春", 8500) + "雪后看见第一列火车"}}
 	plan := PlanPrompt("书", Settings{}, "", source, 2, "", &WritingSkill{Name: "试用分集", Content: "以事件容量估时"})

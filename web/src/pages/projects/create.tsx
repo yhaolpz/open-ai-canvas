@@ -61,7 +61,7 @@ const previewSettings: DramaRecommendedSettingsPreset["settings"] = {
     reviewMode: "every",
     soundMode: "on_set",
     videoContinuity: "scene_tail",
-    storyboard: normalizeStoryboard({ pacing: "standard", dialogue: "custom", lineSeconds: 4.5, lineMaxRunes: 16 }),
+    storyboard: normalizeStoryboard({ pacing: "standard", dialogue: "custom", speechRate: 4, lineSeconds: 4, lineMaxRunes: 14, linePauseMs: 500 }),
 };
 
 /** 从画布“交给短剧自动制作”带来的预填内容；canvasId 是创建后要关联的原画布（已关联项目的画布不带）。 */

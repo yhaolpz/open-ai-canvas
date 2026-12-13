@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 	"yingce/backend/internal/model"
+	"yingce/backend/internal/production"
 	"yingce/backend/internal/prompts"
 )
 
@@ -27,8 +28,30 @@ func (s *Service) applyStudioSystemPrompt(ctx context.Context, userID string, in
 	in.studioSystem = compiled.Content
 	if op == prompts.OperationStudioBoardSystem {
 		in.studioSystem += "\n\n请严格遵循任务消息中规定的 JSON 根结构、字段和时长。只返回所需的 JSON，不加解释。"
+		if rules := studioDramaScriptRules(in); rules != "" {
+			in.studioSystem += "\n\n本轮对白模式以下列短剧分镜规则为准，优先于前面的通用分镜说明。\n" + rules
+		}
 	}
 	return nil
+}
+
+// 技能选章与实际拆镜共用 script 作业。仅匹配服务端生成的完整拆镜规则，
+// 避免将选章指令、用户原文或外部传入的额外内容拼进系统提示词。
+func studioDramaScriptRules(in *canvasGenerationInput) string {
+	if metadataString(in.Metadata, "source") != "drama_production" || metadataString(in.Metadata, "dramaJobKind") != model.DramaJobScript {
+		return ""
+	}
+	for _, rules := range []string{
+		production.ScriptSystemPrompt(production.SourceNovel, production.NovelDialogueAdapted),
+		production.ScriptSystemPrompt(production.SourceNovel, production.NovelDialogueVerbatim),
+		production.ScriptSystemPrompt(production.SourceScript, ""),
+		production.ScriptSystemPrompt(production.SourceStoryboard, ""),
+	} {
+		if in.Config.SystemPrompt == rules {
+			return rules
+		}
+	}
+	return ""
 }
 
 // The canvas submits a storyboard operation with its own schema. Do not set

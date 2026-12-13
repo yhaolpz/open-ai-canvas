@@ -69,7 +69,7 @@ func defaultDramaSettingsPreset() DramaRecommendedSettingsPreset {
 	return DramaRecommendedSettingsPreset{
 		ID:          "dialogue-driven",
 		Name:        "自然叙事 · 智能分段",
-		Description: "按行动和结果推进剧情，给关键反应留出时间。换场另起一段，同场按完整镜头和模型可用时长分段。",
+		Description: "用稍密的短对白和动作推进剧情，平均约每 4 秒一句，给关键反应留出时间。换场另起一段，同场按完整镜头和模型可用时长分段。",
 		Settings: DramaRecommendedSettings{
 			EpisodeSeconds:     85,
 			NovelDialogueMode:  production.NovelDialogueAdapted,
@@ -84,8 +84,8 @@ func defaultDramaSettingsPreset() DramaRecommendedSettingsPreset {
 				Pacing:       production.PacingStandard,
 				Dialogue:     production.DialogueCustom,
 				SpeechRate:   4,
-				LineSeconds:  4.5,
-				LineMaxRunes: 16,
+				LineSeconds:  4,
+				LineMaxRunes: 14,
 				LinePauseMs:  500,
 				Performance:  5,
 				CameraMotion: 3,

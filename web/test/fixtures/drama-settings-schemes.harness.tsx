@@ -59,7 +59,7 @@ const preset: DramaSettingsPreset = { ...snapshot, id: "p1", name: "固定机位
 const recommended: DramaRecommendedSettingsPreset = {
     id: "dialogue-driven",
     name: "自然叙事 · 智能分段",
-    description: "换场另起一段，同场按完整镜头分段。",
+    description: "用稍密的短对白和动作推进剧情，平均约每 4 秒一句，给关键反应留出时间。换场另起一段，同场按完整镜头和模型可用时长分段。",
     settings: {
         episodeSeconds: 85,
         novelDialogueMode: "adapted",
@@ -69,7 +69,7 @@ const recommended: DramaRecommendedSettingsPreset = {
         mediaMode: "manual",
         videoContinuity: "scene_tail",
         soundMode: "on_set",
-        storyboard: { ...DEFAULT_STORYBOARD, segmentMode: "auto", pacing: "standard", performance: 5, cameraMotion: 3, dialogue: "custom", speechRate: 4, linePauseMs: 500, lineSeconds: 4.5, lineMaxRunes: 16 },
+        storyboard: { ...DEFAULT_STORYBOARD, segmentMode: "auto", pacing: "standard", performance: 5, cameraMotion: 3, dialogue: "custom", speechRate: 4, linePauseMs: 500, lineSeconds: 4, lineMaxRunes: 14 },
     },
 };
 const base = "/dramas/settings-presets";
@@ -214,7 +214,7 @@ test("个人库读取失败仍可预览并套用平台推荐，无积分模式�
     expect(applied.settings.episodeSeconds).toBe(recommended.settings.episodeSeconds);
     expect(applied.settings.episodeMode).toBe(settings.episodeMode);
     expect(applied.settings.storyboard.cameraMotion).toBe(recommended.settings.storyboard.cameraMotion);
-    expect(applied.settings.storyboard.lineSeconds).toBe(recommended.settings.storyboard.lineSeconds);
+    expect(applied.settings.storyboard).toMatchObject({ dialogue: "custom", speechRate: 4, lineSeconds: 4, lineMaxRunes: 14, linePauseMs: 500 });
     expect(applied.settings.storyboard.pacing).toBe(recommended.settings.storyboard.pacing);
     expect(applied.settings.storyboard.segmentMode).toBe("auto");
     expect(close).toHaveBeenCalledTimes(1);

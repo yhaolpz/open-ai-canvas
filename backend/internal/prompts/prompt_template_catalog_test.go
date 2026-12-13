@@ -52,6 +52,11 @@ func TestRenderShortDramaTemplateSubstitutesVariables(t *testing.T) {
 	if !strings.Contains(rendered, "5 个章节") || !strings.Contains(rendered, "单线推进") || strings.Contains(rendered, "{{") {
 		t.Fatalf("RenderPromptTemplate() = %q, want interpolated short-drama instruction", rendered)
 	}
+	for _, phrase := range []string{"对手戏", "问答", "回应", "4 至 6 句短对白", "说话人", "中文引号", "独处", "无声戏", "不强加对白"} {
+		if !strings.Contains(rendered, phrase) {
+			t.Errorf("short-drama outline missing %q", phrase)
+		}
+	}
 	protected := protectedPromptContext(OperationShortDramaOutline, map[string]string{"用户故事": "租客发现房东不是人"})
 	if !strings.Contains(protected, "租客发现房东不是人") || !strings.Contains(protected, "short-drama-outline/v1") {
 		t.Fatalf("protectedPromptContext() = %q, want story and JSON contract", protected)

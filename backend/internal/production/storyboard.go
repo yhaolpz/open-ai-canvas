@@ -413,6 +413,16 @@ func (s StoryboardSettings) novelDialogueGuide() string {
 	return guide.String()
 }
 
+// 只为允许改编的故事提供对白节奏示例。按实际场景估算，不按整集目标时长补句。
+func (s StoryboardSettings) adaptedDialogueGuide() string {
+	interval := s.LineEverySeconds()
+	if interval > 4 {
+		return ""
+	}
+	lines := min(s.LineTarget(12), int(math.Round(12/s.AverageShotSeconds())))
+	return fmt.Sprintf("【人物对白】先为有交流的场景安排短对白，再排动作和反应。对手戏可按每 %s 秒一句安排，例如 12 秒左右的交锋约 %d 句。让一方提出要求或疑问，另一方回应、拒绝或反问，关键决定尽量让人物亲口说出。把每句分别写入对应镜头的 speaker 和 dialogue，并用 sourceQuote 标明原文依据。独处、揭示和刻意沉默的镜头可留白，尊重原文的无声要求，避免为凑句数编造对话或添加解说。\n", formatDecimal(interval), lines)
+}
+
 // PromptRules 把分镜规则写成剧本提示词里的硬约束。segment 是已按视频模型时长范围收紧的剧情段约束。
 func (s StoryboardSettings) PromptRules(episodeSeconds int, segment SegmentLimits, sourceFormat string) string {
 	format := NormalizeSourceFormat(sourceFormat)
